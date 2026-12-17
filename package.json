@@ -1,0 +1,28 @@
+{
+  "name": "bloxthumb-studio",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "AI-powered Roblox Thumbnail Studio with code-based rendering and automatic Antigravity, Claude Code, and Codex CLI integration using your account subscription.",
+  "scripts": {
+    "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js\" \"vite\"",
+    "dev:web": "vite",
+    "bridge": "node server/index.js",
+    "build": "vite build",
+    "start": "node server/index.js --serve-dist",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "express": "^4.21.2",
+    "html-to-image": "^1.11.13",
+    "lucide-react": "^0.475.0",
+    "react": "^18.3.1",
+    "react-dom": "^18.3.1"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^4.3.4",
+    "concurrently": "^9.1.2",
+    "vite": "^6.1.0"
+  }
+}
