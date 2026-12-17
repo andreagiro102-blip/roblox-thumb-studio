@@ -237,6 +237,7 @@ export default function App() {
 
           <select
             className="select-pill"
+            style={{ maxWidth: 168 }}
             value={preset.id}
             onChange={(e) => {
               const p = PRESETS.find((x) => x.id === e.target.value);
@@ -246,7 +247,7 @@ export default function App() {
           >
             {PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.shortLabel} — {p.label}
+                {p.shortLabel} • {p.id === 'thumb-16-9' ? '16:9' : p.id === 'icon-1-1' ? 'Icon' : p.id === 'banner-hd' ? 'HD' : '9:16'}
               </option>
             ))}
           </select>
