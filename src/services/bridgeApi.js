@@ -1,27 +1,75 @@
-const STORAGE_KEY = 'bloxthumb.bridgeUrl';
+const BRIDGE_STORAGE_KEY = 'bloxthumb.bridgeUrl';
+const API_CONFIG_STORAGE_KEY = 'bloxthumb.apiConfig';
 const DEFAULT_LOCAL_BRIDGE = 'http://127.0.0.1:3847';
 
+export const DEFAULT_API_CONFIG = {
+  'gemini-api': {
+    label: 'Gemini API',
+    apiKey: '',
+    model: 'gemini-2.5-flash',
+    baseUrl: '',
+    models: ['gemini-2.5-flash', 'gemini-2.5-pro', 'gemini-2.0-flash'],
+  },
+  'anthropic-api': {
+    label: 'Claude API',
+    apiKey: '',
+    model: 'claude-sonnet-4-20250514',
+    baseUrl: 'https://api.anthropic.com',
+    models: ['claude-sonnet-4-20250514', 'claude-opus-4-20250514', 'claude-3-5-haiku-20241022'],
+  },
+  'openai-api': {
+    label: 'OpenAI API',
+    apiKey: '',
+    model: 'gpt-4.1',
+    baseUrl: 'https://api.openai.com/v1',
+    models: ['gpt-4.1', 'gpt-4.1-mini', 'o4-mini', 'gpt-4o'],
+  },
+  'custom-api': {
+    label: 'Custom / OpenRouter',
+    apiKey: '',
+    model: 'openai/gpt-4.1',
+    baseUrl: 'https://openrouter.ai/api/v1',
+    models: [],
+  },
+};
+
+export function loadApiConfig() {
+  try {
+    const raw = localStorage.getItem(API_CONFIG_STORAGE_KEY);
+    if (!raw) return structuredClone(DEFAULT_API_CONFIG);
+    const parsed = JSON.parse(raw);
+    const merged = structuredClone(DEFAULT_API_CONFIG);
+    for (const k of Object.keys(merged)) {
+      if (parsed[k]) merged[k] = { ...merged[k], ...parsed[k] };
+    }
+    return merged;
+  } catch {
+    return structuredClone(DEFAULT_API_CONFIG);
+  }
+}
+
+export function saveApiConfig(config) {
+  try {
+    localStorage.setItem(API_CONFIG_STORAGE_KEY, JSON.stringify(config));
+  } catch {}
+}
+
 export function getInitialBridgeUrl() {
-  const saved = localStorage.getItem(STORAGE_KEY);
+  const saved = localStorage.getItem(BRIDGE_STORAGE_KEY);
   if (saved) return saved;
-  // When running on localhost via Vite dev or Express serve-dist, use same-origin proxy ('')
   if (
     typeof window !== 'undefined' &&
     (window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1')
   ) {
     return '';
   }
-  // When hosted on GitHub Pages or another domain, auto-connect to local companion bridge!
   return DEFAULT_LOCAL_BRIDGE;
 }
 
 export function saveBridgeUrl(url) {
   const cleaned = (url || '').trim().replace(/\/$/, '');
-  if (!cleaned) {
-    localStorage.removeItem(STORAGE_KEY);
-  } else {
-    localStorage.setItem(STORAGE_KEY, cleaned);
-  }
+  if (!cleaned) localStorage.removeItem(BRIDGE_STORAGE_KEY);
+  else localStorage.setItem(BRIDGE_STORAGE_KEY, cleaned);
   return cleaned;
 }
 
@@ -50,11 +98,11 @@ export async function fetchActiveWorkspace(bridgeUrl) {
   return await res.json();
 }
 
-export async function saveActiveWorkspace(bridgeUrl, code) {
+export async function saveActiveWorkspace(bridgeUrl, scene) {
   const res = await fetch(resolveApiUrl(bridgeUrl, '/api/workspace/active'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ code }),
+    body: JSON.stringify({ scene }),
   });
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
   return await res.json();
@@ -68,7 +116,7 @@ export async function lookupRobloxAvatar(bridgeUrl, username, type = 'full') {
   const res = await fetch(url);
   const data = await res.json();
   if (!res.ok || !data.ok) {
-    throw new Error(data.error || 'Impossibile trovare utente Roblox');
+    throw new Error(data.error || 'Utente Roblox non trovato');
   }
   return {
     ...data,
@@ -82,18 +130,197 @@ export async function lookupRobloxAvatar(bridgeUrl, username, type = 'full') {
 export function subscribeWorkspaceWatch(bridgeUrl, onUpdate) {
   const url = resolveApiUrl(bridgeUrl, '/api/workspace/watch');
   const source = new EventSource(url);
-  source.addEventListener('file_updated', (e) => {
+  source.addEventListener('scene_updated', (e) => {
     try {
       const payload = JSON.parse(e.data);
       onUpdate?.(payload);
-    } catch {
-      // ignore parse errors
-    }
+    } catch {}
   });
   return () => source.close();
 }
 
+function extractClientSceneJson(markdownText, previousScene) {
+  if (!markdownText) return null;
+  const candidates = [];
+  for (const m of markdownText.matchAll(/```(?:json)?\s*\r?\n([\s\S]*?)```/gi)) {
+    candidates.push(m[1].trim());
+  }
+  const fb = markdownText.indexOf('{');
+  const lb = markdownText.lastIndexOf('}');
+  if (fb !== -1 && lb > fb) candidates.push(markdownText.slice(fb, lb + 1));
+
+  for (let i = candidates.length - 1; i >= 0; i--) {
+    try {
+      const parsed = JSON.parse(candidates[i]);
+      if (parsed && Array.isArray(parsed.layers)) {
+        if (previousScene?.layers) {
+          const prevMap = new Map(previousScene.layers.map((l) => [l.id, l.src]));
+          for (const layer of parsed.layers) {
+            if (typeof layer.src === 'string' && layer.src.startsWith('__KEEP_UPLOADED_IMAGE_')) {
+              const idMatch = layer.src.replace('__KEEP_UPLOADED_IMAGE_', '').replace(/__$/, '');
+              layer.src = prevMap.get(idMatch) || prevMap.get(layer.id) || '';
+            }
+          }
+        }
+        return parsed;
+      }
+    } catch {}
+  }
+  return null;
+}
+
+// Direct-from-browser fallback when GitHub Pages user uses API Keys without running local bridge
+async function streamBrowserDirectApi({
+  provider,
+  apiKey,
+  baseUrl,
+  model,
+  message,
+  currentScene,
+  previewDataUrl,
+  signal,
+  onStatus,
+  onDelta,
+  onDone,
+  onError,
+}) {
+  if (!apiKey && provider !== 'custom-api') {
+    onError?.('Inserisci una API Key valida.');
+    return;
+  }
+
+  const sanitized = currentScene
+    ? {
+        ...currentScene,
+        layers: (currentScene.layers || []).map((l) =>
+          l.src && l.src.startsWith('data:image/')
+            ? { ...l, src: `__KEEP_UPLOADED_IMAGE_${l.id}__` }
+            : l
+        ),
+      }
+    : null;
+
+  const sysPrompt =
+    'You are BloxThumb Studio AI, an elite Roblox GFX Thumbnail Designer. Reply briefly and always return the COMPLETE updated Scene v2 JSON inside a single ```json code block. Supported layer types: three3d, image (with robloxUser or src), text (3D extruded), badge, vfx, code.';
+  const userPrompt = `Current Scene JSON:\n\`\`\`json\n${JSON.stringify(
+    sanitized,
+    null,
+    2
+  )}\n\`\`\`\n\nUser request: ${message}\nReturn complete valid Scene v2 JSON inside \`\`\`json.`;
+
+  let fullText = '';
+  const emit = (t) => {
+    if (!t) return;
+    fullText += t;
+    onDelta?.(t);
+  };
+
+  try {
+    const imgMatch = previewDataUrl?.match(/^data:(image\/[a-zA-Z0-9.+-]+);base64,(.+)$/);
+
+    if (provider === 'gemini-api') {
+      const m = model || 'gemini-2.5-flash';
+      onStatus?.(`Chiamata diretta Gemini (${m})...`);
+      const parts = [{ text: userPrompt }];
+      if (imgMatch) parts.unshift({ inlineData: { mimeType: imgMatch[1], data: imgMatch[2] } });
+      const res = await fetch(
+        `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          m
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`,
+        {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          signal,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: sysPrompt }] },
+            contents: [{ role: 'user', parts }],
+          }),
+        }
+      );
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || `Gemini HTTP ${res.status}`);
+      const text = data?.candidates?.[0]?.content?.parts?.map((p) => p.text || '').join('') || '';
+      emit(text);
+      onDone?.({ fullText, extractedScene: extractClientSceneJson(fullText, currentScene) });
+      return;
+    }
+
+    if (provider === 'anthropic-api') {
+      const m = model || 'claude-sonnet-4-20250514';
+      onStatus?.(`Chiamata diretta Claude (${m})...`);
+      const content = [];
+      if (imgMatch) {
+        content.push({
+          type: 'image',
+          source: { type: 'base64', media_type: imgMatch[1], data: imgMatch[2] },
+        });
+      }
+      content.push({ type: 'text', text: userPrompt });
+      const res = await fetch('https://api.anthropic.com/v1/messages', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-api-key': apiKey,
+          'anthropic-version': '2023-06-01',
+          'anthropic-dangerous-direct-browser-access': 'true',
+        },
+        signal,
+        body: JSON.stringify({
+          model: m,
+          max_tokens: 4096,
+          system: sysPrompt,
+          messages: [{ role: 'user', content }],
+        }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data?.error?.message || `Anthropic HTTP ${res.status}`);
+      const text = data?.content?.map((b) => b.text || '').join('') || '';
+      emit(text);
+      onDone?.({ fullText, extractedScene: extractClientSceneJson(fullText, currentScene) });
+      return;
+    }
+
+    // OpenAI or OpenAI-compatible
+    const root = (baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
+    const url = root.endsWith('/chat/completions') ? root : `${root}/chat/completions`;
+    const m = model || 'gpt-4.1';
+    onStatus?.(`Chiamata diretta API (${m})...`);
+    const headers = { 'Content-Type': 'application/json' };
+    if (apiKey) headers.Authorization = `Bearer ${apiKey}`;
+    const userContent = previewDataUrl
+      ? [
+          { type: 'text', text: userPrompt },
+          { type: 'image_url', image_url: { url: previewDataUrl } },
+        ]
+      : userPrompt;
+    const res = await fetch(url, {
+      method: 'POST',
+      headers,
+      signal,
+      body: JSON.stringify({
+        model: m,
+        messages: [
+          { role: 'system', content: sysPrompt },
+          { role: 'user', content: userContent },
+        ],
+      }),
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data?.error?.message || `API HTTP ${res.status}`);
+    const text = data?.choices?.[0]?.message?.content || '';
+    emit(text);
+    onDone?.({ fullText, extractedScene: extractClientSceneJson(fullText, currentScene) });
+  } catch (err) {
+    if (err.name === 'AbortError') {
+      onDone?.({ fullText, extractedScene: null });
+      return;
+    }
+    onError?.(err.message || 'Errore chiamata API diretta');
+  }
+}
+
 export async function streamAiChat({
+  bridgeOnline,
   bridgeUrl,
   payload,
   signal,
@@ -103,6 +330,19 @@ export async function streamAiChat({
   onDone,
   onError,
 }) {
+  // If user chose API Key mode and local bridge is offline (e.g. GitHub Pages standalone), call API directly from browser!
+  if (payload.mode === 'api' && !bridgeOnline) {
+    await streamBrowserDirectApi({
+      ...payload,
+      signal,
+      onStatus,
+      onDelta,
+      onDone,
+      onError,
+    });
+    return;
+  }
+
   const res = await fetch(resolveApiUrl(bridgeUrl, '/api/ai/chat'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -122,21 +362,16 @@ export async function streamAiChat({
   const reader = res.body.getReader();
   const decoder = new TextDecoder('utf-8');
   let buffer = '';
-  let currentEvent = 'message';
 
   const processBlock = (block) => {
     const lines = block.split(/\r?\n/);
     let eventName = 'message';
     const dataLines = [];
     for (const line of lines) {
-      if (line.startsWith('event:')) {
-        eventName = line.slice(6).trim();
-      } else if (line.startsWith('data:')) {
-        dataLines.push(line.slice(5).trim());
-      }
+      if (line.startsWith('event:')) eventName = line.slice(6).trim();
+      else if (line.startsWith('data:')) dataLines.push(line.slice(5).trim());
     }
     if (!dataLines.length) return;
-    currentEvent = eventName;
     let parsed;
     try {
       parsed = JSON.parse(dataLines.join('\n'));
@@ -144,11 +379,11 @@ export async function streamAiChat({
       return;
     }
 
-    if (currentEvent === 'status') onStatus?.(parsed.text);
-    else if (currentEvent === 'session') onSession?.(parsed.sessionId);
-    else if (currentEvent === 'delta') onDelta?.(parsed.text);
-    else if (currentEvent === 'done') onDone?.(parsed);
-    else if (currentEvent === 'error') onError?.(parsed.error);
+    if (eventName === 'status') onStatus?.(parsed.text);
+    else if (eventName === 'session') onSession?.(parsed.sessionId);
+    else if (eventName === 'delta') onDelta?.(parsed.text);
+    else if (eventName === 'done') onDone?.(parsed);
+    else if (eventName === 'error') onError?.(parsed.error);
   };
 
   while (true) {
@@ -162,7 +397,5 @@ export async function streamAiChat({
       if (block.trim()) processBlock(block);
     }
   }
-  if (buffer.trim()) {
-    processBlock(buffer);
-  }
+  if (buffer.trim()) processBlock(buffer);
 }

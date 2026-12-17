@@ -1,100 +1,119 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Code2,
-  Columns2,
   Download,
   Eye,
   Grid,
-  LayoutTemplate,
-  Monitor,
-  Plug,
+  Magnet,
   Redo2,
+  Settings,
+  Sliders,
+  Sparkles,
   Undo2,
-  User,
+  ZoomIn,
+  ZoomOut,
 } from 'lucide-react';
-import { DEFAULT_PRESET, PRESETS } from './engine/presets';
+import { createDefaultLayer, normalizeScene, PRESETS, uid } from './engine/sceneSchema';
 import { TEMPLATES } from './engine/templates';
-import { CanvasStage } from './components/CanvasStage';
-import { CodeEditor } from './components/CodeEditor';
-import { AiChatSidebar } from './components/AiChatSidebar';
-import { BridgeModal, RobloxAvatarModal, TemplatesModal } from './components/Modals';
+import { InteractiveCanvas } from './components/InteractiveCanvas';
+import { LayersSidebar } from './components/LayersSidebar';
+import { InspectorPanel } from './components/InspectorPanel';
+import { AiStudioPanel } from './components/AiStudioPanel';
+import { CodeDrawer } from './components/CodeDrawer';
+import { SettingsModal } from './components/SettingsModal';
 import {
   fetchActiveWorkspace,
   fetchBridgeHealth,
   getInitialBridgeUrl,
+  loadApiConfig,
   saveActiveWorkspace,
+  saveApiConfig,
   saveBridgeUrl,
   subscribeWorkspaceWatch,
 } from './services/bridgeApi';
 
 export default function App() {
-  const [preset, setPreset] = useState(DEFAULT_PRESET);
-  const [code, setCode] = useState(TEMPLATES[0].code);
-  const [history, setHistory] = useState([{ code: TEMPLATES[0].code, label: 'Template iniziale' }]);
+  const [scene, setScene] = useState(() => structuredClone(TEMPLATES[0].scene));
+  const [selectedId, setSelectedId] = useState(null);
+  const [history, setHistory] = useState(() => [structuredClone(TEMPLATES[0].scene)]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
-  const [viewMode, setViewMode] = useState('canvas'); // 'canvas' | 'split' | 'code'
+  const [rightTab, setRightTab] = useState('ai'); // 'inspector' | 'ai'
+  const [showCodeDrawer, setShowCodeDrawer] = useState(false);
   const [showSafeZones, setShowSafeZones] = useState(false);
+  const [snapEnabled, setSnapEnabled] = useState(true);
   const [showDiscoverPreview, setShowDiscoverPreview] = useState(false);
+  const [zoomMode, setZoomMode] = useState('fit'); // 'fit' | 'custom'
+  const [customZoom, setCustomZoom] = useState(0.5);
   const [exporting, setExporting] = useState(false);
 
   const [bridgeUrl, setBridgeUrl] = useState(getInitialBridgeUrl);
   const [bridgeOnline, setBridgeOnline] = useState(false);
-  const [providers, setProviders] = useState(null);
-  const [workspaceSynced, setWorkspaceSynced] = useState(false);
-
-  const [showTemplates, setShowTemplates] = useState(false);
-  const [showAvatarModal, setShowAvatarModal] = useState(false);
-  const [showBridgeModal, setShowBridgeModal] = useState(false);
-  const [pendingPrompt, setPendingPrompt] = useState('');
+  const [cliProviders, setCliProviders] = useState(null);
+  const [apiConfig, setApiConfig] = useState(loadApiConfig);
+  const [settingsModal, setSettingsModal] = useState({ open: false, tab: 'keys' });
   const [toast, setToast] = useState('');
 
-  const stageRef = useRef(null);
+  const canvasRef = useRef(null);
+  const sceneRef = useRef(scene);
+  sceneRef.current = scene;
   const saveTimerRef = useRef(null);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2600);
+    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2400);
   }, []);
 
-  const pushHistory = useCallback(
-    (nextCode, label = 'Modifica') => {
-      setCode(nextCode);
-      setHistory((prev) => {
-        const sliced = prev.slice(0, historyIndex + 1);
-        const updated = [...sliced, { code: nextCode, label }].slice(-30);
-        setHistoryIndex(updated.length - 1);
-        return updated;
-      });
+  const persistWorkspace = useCallback(
+    (nextScene) => {
+      if (!bridgeOnline) return;
+      clearTimeout(saveTimerRef.current);
+      saveTimerRef.current = setTimeout(() => {
+        saveActiveWorkspace(bridgeUrl, nextScene).catch(() => {});
+      }, 500);
     },
-    [historyIndex]
+    [bridgeOnline, bridgeUrl]
   );
 
+  const commitScene = useCallback(
+    (nextScene) => {
+      const cloned = structuredClone(nextScene);
+      setScene(cloned);
+      setHistory((prev) => {
+        const next = [...prev.slice(0, historyIndex + 1), cloned].slice(-40);
+        setHistoryIndex(next.length - 1);
+        return next;
+      });
+      persistWorkspace(cloned);
+    },
+    [historyIndex, persistWorkspace]
+  );
+
+  // Bridge detection
   const checkBridge = useCallback(
     async (targetUrl = bridgeUrl) => {
       try {
         const data = await fetchBridgeHealth(targetUrl);
         if (data?.ok) {
           setBridgeOnline(true);
-          setProviders(data.providers || null);
+          setCliProviders(data.providers || null);
           return true;
         }
       } catch {
-        // Fallback: if same-origin failed (e.g. preview build), try 127.0.0.1:3847
         if (!targetUrl) {
           try {
-            const fallback = await fetchBridgeHealth('http://127.0.0.1:3847');
-            if (fallback?.ok) {
+            const fb = await fetchBridgeHealth('http://127.0.0.1:3847');
+            if (fb?.ok) {
               setBridgeUrl('http://127.0.0.1:3847');
               setBridgeOnline(true);
-              setProviders(fallback.providers || null);
+              setCliProviders(fb.providers || null);
               return true;
             }
           } catch {}
         }
       }
       setBridgeOnline(false);
-      setProviders(null);
+      setCliProviders(null);
       return false;
     },
     [bridgeUrl]
@@ -104,97 +123,236 @@ export default function App() {
     checkBridge();
   }, [checkBridge]);
 
-  // Subscribe to workspace live file changes (so external Antigravity/Claude/Codex terminal edits hot-reload!)
+  // Live workspace sync with thumbnails/active.scene.json
   useEffect(() => {
-    if (!bridgeOnline) {
-      setWorkspaceSynced(false);
-      return;
-    }
-
+    if (!bridgeOnline) return;
     let cancelled = false;
     fetchActiveWorkspace(bridgeUrl)
       .then((res) => {
-        if (!cancelled && res?.exists && res.code && res.code.trim()) {
-          setCode(res.code);
-          setHistory([{ code: res.code, label: 'thumbnails/active.html' }]);
-          setHistoryIndex(0);
+        if (!cancelled && res?.exists && res.scene?.layers) {
+          const normalized = normalizeScene(res.scene);
+          if (normalized) {
+            setScene(normalized);
+            setHistory([normalized]);
+            setHistoryIndex(0);
+          }
         } else if (!cancelled) {
-          saveActiveWorkspace(bridgeUrl, TEMPLATES[0].code).catch(() => {});
+          saveActiveWorkspace(bridgeUrl, sceneRef.current).catch(() => {});
         }
       })
       .catch(() => {});
 
-    const unsubscribe = subscribeWorkspaceWatch(bridgeUrl, (evt) => {
-      if (evt?.code && typeof evt.code === 'string') {
-        pushHistory(evt.code, 'Aggiornato da AI esterna');
-        showToast('⚡ Aggiornato live da thumbnails/active.html');
+    const unsub = subscribeWorkspaceWatch(bridgeUrl, (evt) => {
+      const normalized = normalizeScene(evt?.scene);
+      if (normalized) {
+        commitScene(normalized);
+        showToast('Aggiornato da thumbnails/active.scene.json');
       }
     });
-    setWorkspaceSynced(true);
-
     return () => {
       cancelled = true;
-      unsubscribe();
+      unsub();
     };
   }, [bridgeOnline, bridgeUrl]);
 
-  // Debounced auto-save to thumbnails/active.html when editing manually
-  const handleManualCodeChange = (nextCode) => {
-    setCode(nextCode);
-    if (bridgeOnline) {
-      clearTimeout(saveTimerRef.current);
-      saveTimerRef.current = setTimeout(() => {
-        saveActiveWorkspace(bridgeUrl, nextCode).catch(() => {});
-      }, 650);
-    }
+  // Layer operations
+  const handleSelectLayer = useCallback((id) => {
+    setSelectedId(id);
+    if (id) setRightTab('inspector');
+  }, []);
+
+  const handleUpdateLayer = useCallback(
+    (id, patch, commit = true) => {
+      setScene((prev) => {
+        const next = {
+          ...prev,
+          layers: prev.layers.map((l) => (l.id === id ? { ...l, ...patch } : l)),
+        };
+        if (commit) {
+          const cloned = structuredClone(next);
+          setHistory((h) => {
+            const updated = [...h.slice(0, historyIndex + 1), cloned].slice(-40);
+            setHistoryIndex(updated.length - 1);
+            return updated;
+          });
+          persistWorkspace(cloned);
+        }
+        return next;
+      });
+    },
+    [historyIndex, persistWorkspace]
+  );
+
+  const handleCommitCurrentHistory = useCallback(() => {
+    const cloned = structuredClone(sceneRef.current);
+    setHistory((h) => {
+      const updated = [...h.slice(0, historyIndex + 1), cloned].slice(-40);
+      setHistoryIndex(updated.length - 1);
+      return updated;
+    });
+    persistWorkspace(cloned);
+  }, [historyIndex, persistWorkspace]);
+
+  const handleUpdateSceneProps = (patch) => {
+    commitScene({ ...scene, ...patch });
   };
 
-  const handleSaveWorkspaceNow = async () => {
-    if (!bridgeOnline) {
-      showToast('Avvia il Local Bridge per salvare su disco');
-      return;
-    }
+  const handleAddLayer = (type, overrides = {}) => {
+    const layer = createDefaultLayer(type, {
+      ...(type === 'three3d' || type === 'vfx'
+        ? { x: 0, y: 0, width: scene.width, height: scene.height }
+        : {}),
+      ...overrides,
+    });
+    const nextLayers =
+      type === 'three3d' ? [layer, ...scene.layers] : [...scene.layers, layer];
+    commitScene({ ...scene, layers: nextLayers });
+    setSelectedId(layer.id);
+    setRightTab('inspector');
+  };
+
+  const handleDeleteLayer = useCallback(
+    (id) => {
+      commitScene({
+        ...sceneRef.current,
+        layers: sceneRef.current.layers.filter((l) => l.id !== id),
+      });
+      if (selectedId === id) setSelectedId(null);
+    },
+    [commitScene, selectedId]
+  );
+
+  const handleDuplicateLayer = useCallback(
+    (id) => {
+      const target = sceneRef.current.layers.find((l) => l.id === id);
+      if (!target) return;
+      const copy = {
+        ...structuredClone(target),
+        id: uid(target.type),
+        name: `${target.name} copy`,
+        x: target.x + 28,
+        y: target.y + 28,
+        locked: false,
+      };
+      commitScene({
+        ...sceneRef.current,
+        layers: [...sceneRef.current.layers, copy],
+      });
+      setSelectedId(copy.id);
+    },
+    [commitScene]
+  );
+
+  const handleMoveLayer = (id, delta) => {
+    const idx = scene.layers.findIndex((l) => l.id === id);
+    if (idx === -1) return;
+    const nextIdx = Math.max(0, Math.min(scene.layers.length - 1, idx + delta));
+    if (nextIdx === idx) return;
+    const arr = [...scene.layers];
+    const [item] = arr.splice(idx, 1);
+    arr.splice(nextIdx, 0, item);
+    commitScene({ ...scene, layers: arr });
+  };
+
+  const readFileAsDataUrl = (file) =>
+    new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result);
+      reader.onerror = reject;
+      reader.readAsDataURL(file);
+    });
+
+  const handleUploadImageFile = async (file) => {
     try {
-      await saveActiveWorkspace(bridgeUrl, code);
-      pushHistory(code, 'Salvato su file');
-      showToast('Salvato in thumbnails/active.html');
+      const dataUrl = await readFileAsDataUrl(file);
+      handleAddLayer('image', {
+        name: file.name.replace(/\.[^.]+$/, ''),
+        src: dataUrl,
+        robloxUser: '',
+        x: Math.round(scene.width * 0.25),
+        y: Math.round(scene.height * 0.12),
+        width: Math.round(scene.width * 0.48),
+        height: Math.round(scene.height * 0.76),
+      });
+      showToast(`Importata immagine: ${file.name}`);
     } catch {
-      showToast('Errore salvataggio file');
+      showToast('Errore lettura file immagine');
     }
   };
 
-  const handleApplyAiCode = (newCode, label = 'AI') => {
-    pushHistory(newCode, label);
-    if (bridgeOnline) {
-      saveActiveWorkspace(bridgeUrl, newCode).catch(() => {});
-    }
-    showToast(`✓ Applicata versione (${label})`);
+  const handleReplaceImageFile = async (layerId, file) => {
+    try {
+      const dataUrl = await readFileAsDataUrl(file);
+      handleUpdateLayer(layerId, { src: dataUrl, robloxUser: '' }, true);
+      showToast(`Immagine aggiornata: ${file.name}`);
+    } catch {}
   };
 
-  const handleUndo = () => {
+  const handleUndo = useCallback(() => {
     if (historyIndex <= 0) return;
     const nextIdx = historyIndex - 1;
     setHistoryIndex(nextIdx);
-    setCode(history[nextIdx].code);
-  };
+    setScene(structuredClone(history[nextIdx]));
+  }, [history, historyIndex]);
 
-  const handleRedo = () => {
+  const handleRedo = useCallback(() => {
     if (historyIndex >= history.length - 1) return;
     const nextIdx = historyIndex + 1;
     setHistoryIndex(nextIdx);
-    setCode(history[nextIdx].code);
-  };
+    setScene(structuredClone(history[nextIdx]));
+  }, [history, historyIndex]);
+
+  // Global Keyboard Shortcuts (Figma-style)
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'z') {
+        e.preventDefault();
+        if (e.shiftKey) handleRedo();
+        else handleUndo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'y') {
+        e.preventDefault();
+        handleRedo();
+        return;
+      }
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) {
+        e.preventDefault();
+        handleDuplicateLayer(selectedId);
+        return;
+      }
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+        e.preventDefault();
+        handleDeleteLayer(selectedId);
+        return;
+      }
+      if (selectedId && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
+        const layer = sceneRef.current.layers.find((l) => l.id === selectedId);
+        if (!layer || layer.locked) return;
+        e.preventDefault();
+        const step = e.shiftKey ? 10 : 1;
+        const dx = e.key === 'ArrowLeft' ? -step : e.key === 'ArrowRight' ? step : 0;
+        const dy = e.key === 'ArrowUp' ? -step : e.key === 'ArrowDown' ? step : 0;
+        handleUpdateLayer(selectedId, { x: layer.x + dx, y: layer.y + dy }, true);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [selectedId, handleUndo, handleRedo, handleDuplicateLayer, handleDeleteLayer, handleUpdateLayer]);
 
   const handleExport = async (format = 'png') => {
-    if (!stageRef.current || exporting) return;
+    if (!canvasRef.current || exporting) return;
     setExporting(true);
     try {
-      const dataUrl = await stageRef.current.exportImage(format);
+      const dataUrl = await canvasRef.current.exportImage(format);
       const link = document.createElement('a');
-      link.download = `roblox-thumbnail-${preset.width}x${preset.height}-${Date.now()}.${format}`;
+      link.download = `${(scene.name || 'roblox-thumb').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${scene.width}x${scene.height}.${format}`;
       link.href = dataUrl;
       link.click();
-      showToast(`Esportata ${preset.width}×${preset.height} ${format.toUpperCase()}!`);
+      showToast(`Esportato ${scene.width}×${scene.height} ${format.toUpperCase()}`);
     } catch (err) {
       showToast(`Errore export: ${err.message}`);
     } finally {
@@ -202,132 +360,155 @@ export default function App() {
     }
   };
 
-  const handleSelectTemplate = (tpl) => {
-    const matchedPreset = PRESETS.find((p) => p.id === tpl.presetId);
-    if (matchedPreset) setPreset(matchedPreset);
-    pushHistory(tpl.code, `Template: ${tpl.name}`);
-    if (bridgeOnline) {
-      saveActiveWorkspace(bridgeUrl, tpl.code).catch(() => {});
-    }
+  const handleApplyAiScene = (rawScene, sourceLabel) => {
+    const normalized = normalizeScene(rawScene, scene.width, scene.height);
+    if (!normalized) return;
+    commitScene(normalized);
+    setSelectedId(null);
+    showToast(`Scena applicata (${sourceLabel})`);
   };
 
-  const handleSaveBridge = async (newUrl) => {
-    const saved = saveBridgeUrl(newUrl);
+  const handleSaveApiConfig = (next) => {
+    setApiConfig(next);
+    saveApiConfig(next);
+  };
+
+  const handleSaveBridge = async (url) => {
+    const saved = saveBridgeUrl(url);
     setBridgeUrl(saved);
     const ok = await checkBridge(saved);
-    showToast(ok ? 'Local Bridge connesso!' : 'Local Bridge non raggiungibile');
+    showToast(ok ? 'Local Bridge connesso' : 'Local Bridge offline');
   };
 
-  const readyCount = providers
-    ? Object.values(providers).filter((p) => p.status === 'ready').length
+  const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
+  const activePresetId =
+    PRESETS.find((p) => p.width === scene.width && p.height === scene.height)?.id || 'custom';
+  const readyCliCount = cliProviders
+    ? Object.values(cliProviders).filter((p) => p.status === 'ready').length
     : 0;
+  const configuredKeysCount = Object.values(apiConfig).filter((c) => Boolean(c.apiKey)).length;
 
   return (
-    <div className="studio-shell">
-      {/* Top Toolbar */}
+    <div className="app-shell">
+      {/* Compact 44px Top Menu Bar */}
       <header className="topbar">
-        <div className="topbar-group">
-          <div className="brand">
-            <div className="brand-icon">BX</div>
-            <div className="brand-text">
-              <span className="brand-title">BloxThumb Studio</span>
-              <span className="brand-sub">Code + AI Roblox Thumbnails</span>
-            </div>
+        <div className="topbar-section">
+          <div className="app-brand">
+            <div className="brand-mark">B</div>
+            <span className="brand-name">BloxThumb</span>
           </div>
 
           <select
-            className="select-pill"
-            style={{ maxWidth: 168 }}
-            value={preset.id}
+            className="field-select"
+            value={activePresetId}
             onChange={(e) => {
               const p = PRESETS.find((x) => x.id === e.target.value);
-              if (p) setPreset(p);
+              if (p) commitScene({ ...scene, width: p.width, height: p.height });
             }}
-            title="Risoluzione Thumbnail Roblox"
           >
             {PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.shortLabel} • {p.id === 'thumb-16-9' ? '16:9' : p.id === 'icon-1-1' ? 'Icon' : p.id === 'banner-hd' ? 'HD' : '9:16'}
+                {p.shortLabel} · {p.label}
               </option>
             ))}
+            {activePresetId === 'custom' && (
+              <option value="custom">
+                {scene.width}×{scene.height} · Custom
+              </option>
+            )}
           </select>
 
-          <button className="btn" onClick={() => setShowTemplates(true)}>
-            <LayoutTemplate size={14} /> Template
-          </button>
-
-          <button className="btn" onClick={() => setShowAvatarModal(true)}>
-            <User size={14} /> Avatar Roblox
-          </button>
-        </div>
-
-        {/* Center View & Preview Controls */}
-        <div className="topbar-group">
-          <div className="segmented">
-            <button
-              className={viewMode === 'canvas' ? 'active' : ''}
-              onClick={() => setViewMode('canvas')}
-            >
-              <Monitor size={13} /> Canvas
-            </button>
-            <button
-              className={viewMode === 'split' ? 'active' : ''}
-              onClick={() => setViewMode('split')}
-            >
-              <Columns2 size={13} /> Split
-            </button>
-            <button
-              className={viewMode === 'code' ? 'active' : ''}
-              onClick={() => setViewMode('code')}
-            >
-              <Code2 size={13} /> Codice
-            </button>
-          </div>
+          <div className="divider-v" />
 
           <button
-            className={`btn btn-icon ${showSafeZones ? 'btn-active' : ''}`}
-            onClick={() => setShowSafeZones((v) => !v)}
-            title="Mostra Safe Zones e Griglia Regola dei Terzi"
-          >
-            <Grid size={14} />
-          </button>
-
-          <button
-            className={`btn ${showDiscoverPreview ? 'btn-active' : ''}`}
-            onClick={() => setShowDiscoverPreview((v) => !v)}
-            title="Mostra anteprima card nel feed Roblox Discover"
-          >
-            <Eye size={14} /> Feed Preview
-          </button>
-
-          <button
-            className="btn btn-icon"
+            className="icon-btn"
             disabled={historyIndex <= 0}
             onClick={handleUndo}
-            title="Annulla"
+            title="Annulla (Ctrl+Z)"
           >
             <Undo2 size={14} />
           </button>
           <button
-            className="btn btn-icon"
+            className="icon-btn"
             disabled={historyIndex >= history.length - 1}
             onClick={handleRedo}
-            title="Ripristina"
+            title="Ripristina (Ctrl+Shift+Z)"
           >
             <Redo2 size={14} />
           </button>
         </div>
 
-        {/* Right Status & Export */}
-        <div className="topbar-group">
+        <div className="topbar-section">
           <button
-            className="btn"
-            onClick={() => setShowBridgeModal(true)}
-            title="Stato connessione Antigravity, Claude Code e Codex"
+            className="icon-btn"
+            onClick={() => {
+              setZoomMode('custom');
+              setCustomZoom((z) => Math.max(0.2, Number((z - 0.1).toFixed(2))));
+            }}
+            title="Zoom Out"
           >
-            <span className={`status-dot ${bridgeOnline ? 'dot-ready' : 'dot-warn'}`} />
-            <Plug size={13} />
-            {bridgeOnline ? `AI Bridge • ${readyCount}/3` : 'Connetti AI Bridge'}
+            <ZoomOut size={14} />
+          </button>
+          <button
+            className={`btn ${zoomMode === 'fit' ? 'btn-active' : ''}`}
+            style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+            onClick={() => setZoomMode('fit')}
+          >
+            Fit
+          </button>
+          <button
+            className="icon-btn"
+            onClick={() => {
+              setZoomMode('custom');
+              setCustomZoom((z) => Math.min(1.5, Number((z + 0.1).toFixed(2))));
+            }}
+            title="Zoom In"
+          >
+            <ZoomIn size={14} />
+          </button>
+
+          <div className="divider-v" />
+
+          <button
+            className={`icon-btn ${snapEnabled ? 'active' : ''}`}
+            onClick={() => setSnapEnabled((v) => !v)}
+            title="Smart Snap Guides"
+          >
+            <Magnet size={14} />
+          </button>
+          <button
+            className={`icon-btn ${showSafeZones ? 'active' : ''}`}
+            onClick={() => setShowSafeZones((v) => !v)}
+            title="Safe Zones & Griglia"
+          >
+            <Grid size={14} />
+          </button>
+          <button
+            className={`btn ${showDiscoverPreview ? 'btn-active' : ''}`}
+            onClick={() => setShowDiscoverPreview((v) => !v)}
+          >
+            <Eye size={13} /> Feed Preview
+          </button>
+          <button
+            className={`btn ${showCodeDrawer ? 'btn-active' : ''}`}
+            onClick={() => setShowCodeDrawer((v) => !v)}
+          >
+            <Code2 size={13} /> Scene JSON
+          </button>
+        </div>
+
+        <div className="topbar-section">
+          <button
+            className="btn btn-outline"
+            onClick={() => setSettingsModal({ open: true, tab: bridgeOnline ? 'keys' : 'bridge' })}
+          >
+            <span
+              className={`dot ${
+                readyCliCount > 0 || configuredKeysCount > 0 ? 'dot-ok' : 'dot-warn'
+              }`}
+            />
+            <Settings size={12} />
+            AI ({readyCliCount} CLI · {configuredKeysCount} Key)
           </button>
 
           <button
@@ -335,108 +516,132 @@ export default function App() {
             disabled={exporting}
             onClick={() => handleExport('png')}
           >
-            <Download size={14} /> {exporting ? 'Export...' : 'Esporta PNG'}
+            <Download size={13} /> {exporting ? 'Export...' : 'Export PNG'}
           </button>
         </div>
       </header>
 
-      {/* Toast Notification */}
-      {toast && (
-        <div
-          style={{
-            position: 'fixed',
-            bottom: 18,
-            left: '50%',
-            transform: 'translateX(-50%)',
-            padding: '8px 14px',
-            borderRadius: 10,
-            background: 'rgba(14, 18, 27, 0.95)',
-            border: '1px solid rgba(0, 210, 255, 0.45)',
-            color: '#e0f2fe',
-            fontSize: 12.5,
-            fontWeight: 500,
-            zIndex: 80,
-            boxShadow: '0 10px 30px rgba(0,0,0,0.6)',
+      {/* Main 3-Pane Creative Studio */}
+      <div className="editor-main">
+        {/* Left: Layers & Assets */}
+        <LayersSidebar
+          scene={scene}
+          selectedId={selectedId}
+          onSelect={handleSelectLayer}
+          onAddLayer={handleAddLayer}
+          onUpdateLayer={handleUpdateLayer}
+          onDeleteLayer={handleDeleteLayer}
+          onDuplicateLayer={handleDuplicateLayer}
+          onMoveLayer={handleMoveLayer}
+          onApplyTemplate={(tpl) => {
+            commitScene(structuredClone(tpl.scene));
+            setSelectedId(null);
+            showToast(`Caricato template: ${tpl.name}`);
           }}
-        >
-          {toast}
-        </div>
-      )}
-
-      {/* Main Split Workspace + Side AI Chat */}
-      <div className="studio-body">
-        <main className="workspace-area">
-          <div className="workspace-split">
-            {viewMode !== 'code' && (
-              <CanvasStage
-                ref={stageRef}
-                code={code}
-                preset={preset}
-                bridgeUrl={bridgeUrl}
-                showSafeZones={showSafeZones}
-                showDiscoverPreview={showDiscoverPreview}
-                onCloseDiscoverPreview={() => setShowDiscoverPreview(false)}
-                onAskAiFix={(errMsg) =>
-                  setPendingPrompt(
-                    `Correggi questo errore nel codice della thumbnail Roblox: "${errMsg}". Restituisci il codice completo funzionante.`
-                  )
-                }
-              />
-            )}
-
-            {viewMode !== 'canvas' && (
-              <CodeEditor
-                code={code}
-                onChange={handleManualCodeChange}
-                fullHeight={viewMode === 'code'}
-                onSaveWorkspace={handleSaveWorkspaceNow}
-                workspaceSynced={workspaceSynced}
-              />
-            )}
-          </div>
-        </main>
-
-        <AiChatSidebar
+          onUploadImageFile={handleUploadImageFile}
           bridgeOnline={bridgeOnline}
           bridgeUrl={bridgeUrl}
-          providers={providers}
-          onRefreshBridge={() => checkBridge()}
-          onOpenBridgeModal={() => setShowBridgeModal(true)}
-          currentCode={code}
-          preset={preset}
-          onApplyCode={handleApplyAiCode}
-          capturePreview={() => stageRef.current?.capturePreviewDataUrl()}
-          pendingPrompt={pendingPrompt}
-          onClearPendingPrompt={() => setPendingPrompt('')}
         />
+
+        {/* Center: Interactive Canvas + Collapsible Scene JSON Drawer */}
+        <div className="center-column">
+          <InteractiveCanvas
+            ref={canvasRef}
+            scene={scene}
+            selectedId={selectedId}
+            onSelect={handleSelectLayer}
+            onUpdateLayer={handleUpdateLayer}
+            onCommitHistory={handleCommitCurrentHistory}
+            onDropImageFile={handleUploadImageFile}
+            bridgeUrl={bridgeUrl}
+            zoomMode={zoomMode}
+            customZoom={customZoom}
+            onZoomChange={(z) => {
+              setZoomMode('custom');
+              setCustomZoom(z);
+            }}
+            showSafeZones={showSafeZones}
+            snapEnabled={snapEnabled}
+            showDiscoverPreview={showDiscoverPreview}
+            onCloseDiscoverPreview={() => setShowDiscoverPreview(false)}
+          />
+
+          {showCodeDrawer && (
+            <CodeDrawer
+              scene={scene}
+              onApplySceneJson={(parsed) => handleApplyAiScene(parsed, 'JSON')}
+              onSaveWorkspace={() => {
+                if (!bridgeOnline) {
+                  showToast('Avvia il Bridge locale per salvare su disco');
+                  return;
+                }
+                saveActiveWorkspace(bridgeUrl, scene)
+                  .then(() => showToast('Salvato in thumbnails/active.scene.json'))
+                  .catch(() => showToast('Errore salvataggio'));
+              }}
+              onClose={() => setShowCodeDrawer(false)}
+            />
+          )}
+        </div>
+
+        {/* Right: Tabbed Inspector & AI Studio */}
+        <aside className="right-sidebar">
+          <div className="panel-tabs">
+            <button
+              className={`panel-tab ${rightTab === 'inspector' ? 'active' : ''}`}
+              onClick={() => setRightTab('inspector')}
+            >
+              <Sliders size={13} /> Inspector
+            </button>
+            <button
+              className={`panel-tab ${rightTab === 'ai' ? 'active' : ''}`}
+              onClick={() => setRightTab('ai')}
+            >
+              <Sparkles size={13} /> AI Studio
+            </button>
+          </div>
+
+          {rightTab === 'inspector' ? (
+            <InspectorPanel
+              scene={scene}
+              layer={selectedLayer}
+              onUpdateScene={handleUpdateSceneProps}
+              onUpdateLayer={handleUpdateLayer}
+              onDeleteLayer={handleDeleteLayer}
+              onReplaceImageFile={handleReplaceImageFile}
+            />
+          ) : (
+            <AiStudioPanel
+              bridgeOnline={bridgeOnline}
+              bridgeUrl={bridgeUrl}
+              cliProviders={cliProviders}
+              apiConfig={apiConfig}
+              onUpdateApiConfig={handleSaveApiConfig}
+              onRefreshBridge={() => checkBridge()}
+              onOpenSettings={(tab) => setSettingsModal({ open: true, tab })}
+              scene={scene}
+              onApplyScene={handleApplyAiScene}
+              capturePreview={() => canvasRef.current?.capturePreviewDataUrl()}
+            />
+          )}
+        </aside>
       </div>
 
-      {/* Modals */}
-      <TemplatesModal
-        open={showTemplates}
-        onClose={() => setShowTemplates(false)}
-        onSelect={handleSelectTemplate}
-      />
-      <RobloxAvatarModal
-        open={showAvatarModal}
-        onClose={() => setShowAvatarModal(false)}
+      {/* Settings Modal */}
+      <SettingsModal
+        open={settingsModal.open}
+        initialTab={settingsModal.tab}
+        onClose={() => setSettingsModal((s) => ({ ...s, open: false }))}
         bridgeOnline={bridgeOnline}
         bridgeUrl={bridgeUrl}
-        onInsertSnippet={(snippet) => {
-          pushHistory(code + snippet, 'Avatar Roblox inserito');
-          showToast('Avatar inserito nel codice!');
-        }}
-        onUseInChat={(promptText) => setPendingPrompt(promptText)}
-      />
-      <BridgeModal
-        open={showBridgeModal}
-        onClose={() => setShowBridgeModal(false)}
-        bridgeOnline={bridgeOnline}
-        bridgeUrl={bridgeUrl}
-        providers={providers}
+        cliProviders={cliProviders}
+        apiConfig={apiConfig}
+        onSaveApiConfig={handleSaveApiConfig}
         onSaveBridgeUrl={handleSaveBridge}
-        onRefresh={() => checkBridge()}
+        onRefreshBridge={() => checkBridge()}
       />
+
+      {toast && <div className="toast-pill">{toast}</div>}
     </div>
   );
 }

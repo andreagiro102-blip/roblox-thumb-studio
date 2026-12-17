@@ -3,15 +3,16 @@ import cors from 'cors';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { detectProviders, runProviderStream, extractHtmlCode } from './providers.js';
-import { buildThumbnailPrompt } from './prompts.js';
+import { detectProviders, runProviderStream } from './providers.js';
+import { runDirectApiStream } from './apiProviders.js';
+import { SCENE_SYSTEM_PROMPT, buildScenePrompt, extractSceneJson } from './prompts.js';
 import { getRobloxAvatarUrl, getRobloxGameIconUrl, proxyImageResponse } from './roblox.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const THUMB_DIR = path.join(ROOT_DIR, 'thumbnails');
-const ACTIVE_THUMB_FILE = path.join(THUMB_DIR, 'active.html');
+const ACTIVE_SCENE_FILE = path.join(THUMB_DIR, 'active.scene.json');
 const CACHE_DIR = path.join(ROOT_DIR, '.bloxthumb');
 const PREVIEW_IMAGE_PATH = path.join(CACHE_DIR, 'last-preview.png');
 
@@ -23,28 +24,22 @@ const SERVE_DIST = process.argv.includes('--serve-dist') || process.env.SERVE_DI
 
 const app = express();
 
-// Allow localhost AND GitHub Pages HTTPS origins to connect to the local AI bridge!
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   next();
 });
-app.use(
-  cors({
-    origin: true,
-    credentials: false,
-  })
-);
-app.use(express.json({ limit: '15mb' }));
+app.use(cors({ origin: true, credentials: false }));
+app.use(express.json({ limit: '25mb' }));
 
-// ---- Workspace SSE Live File Watcher (for external AI sessions!) ----
+// ---- Workspace SSE Live File Watcher (thumbnails/active.scene.json) ----
 const watcherClients = new Set();
-let lastSavedHash = '';
+let lastSavedText = '';
 
-function notifyWatchers(code, source = 'disk') {
-  const payload = JSON.stringify({ code, source, updatedAt: Date.now() });
+function notifyWatchers(scene, source = 'disk') {
+  const payload = JSON.stringify({ scene, source, updatedAt: Date.now() });
   for (const res of watcherClients) {
     try {
-      res.write(`event: file_updated\ndata: ${payload}\n\n`);
+      res.write(`event: scene_updated\ndata: ${payload}\n\n`);
     } catch {
       watcherClients.delete(res);
     }
@@ -53,36 +48,37 @@ function notifyWatchers(code, source = 'disk') {
 
 let watchDebounce = null;
 try {
-  fs.watch(THUMB_DIR, (eventType, filename) => {
-    if (filename !== 'active.html') return;
+  fs.watch(THUMB_DIR, (_eventType, filename) => {
+    if (filename !== 'active.scene.json') return;
     clearTimeout(watchDebounce);
     watchDebounce = setTimeout(() => {
       try {
-        if (!fs.existsSync(ACTIVE_THUMB_FILE)) return;
-        const content = fs.readFileSync(ACTIVE_THUMB_FILE, 'utf8');
-        if (content !== lastSavedHash) {
-          lastSavedHash = content;
-          notifyWatchers(content, 'external_ai');
+        if (!fs.existsSync(ACTIVE_SCENE_FILE)) return;
+        const content = fs.readFileSync(ACTIVE_SCENE_FILE, 'utf8');
+        if (content !== lastSavedText) {
+          const parsed = JSON.parse(content);
+          lastSavedText = content;
+          notifyWatchers(parsed, 'external_ai');
         }
       } catch {
-        // ignore transient read locks
+        // ignore partial writes
       }
-    }, 180);
+    }, 200);
   });
 } catch {
-  // fs.watch fallback ignored if unsupported
+  // ignore if watch unavailable
 }
 
-// ---- Health & Provider Discovery ----
+// ---- Health & CLI Discovery ----
 app.get('/api/health', async (_req, res) => {
   const providers = await detectProviders();
-  const readyCount = Object.values(providers).filter((p) => p.installed).length;
+  const readyCount = Object.values(providers).filter((p) => p.status === 'ready').length;
   res.json({
     ok: true,
     service: 'bloxthumb-bridge',
-    version: '1.0.0',
+    version: '2.0.0',
     port: PORT,
-    workspaceFile: 'thumbnails/active.html',
+    workspaceFile: 'thumbnails/active.scene.json',
     readyCount,
     providers,
   });
@@ -93,24 +89,29 @@ app.get('/api/providers', async (_req, res) => {
   res.json({ ok: true, providers });
 });
 
-// ---- Workspace Active Thumbnail Sync ----
+// ---- Active Scene Sync ----
 app.get('/api/workspace/active', (_req, res) => {
-  if (fs.existsSync(ACTIVE_THUMB_FILE)) {
-    const code = fs.readFileSync(ACTIVE_THUMB_FILE, 'utf8');
-    res.json({ ok: true, exists: true, path: 'thumbnails/active.html', code });
-  } else {
-    res.json({ ok: true, exists: false, path: 'thumbnails/active.html', code: '' });
+  if (fs.existsSync(ACTIVE_SCENE_FILE)) {
+    try {
+      const raw = fs.readFileSync(ACTIVE_SCENE_FILE, 'utf8');
+      const scene = JSON.parse(raw);
+      return res.json({ ok: true, exists: true, path: 'thumbnails/active.scene.json', scene });
+    } catch {
+      return res.json({ ok: true, exists: false, path: 'thumbnails/active.scene.json', scene: null });
+    }
   }
+  res.json({ ok: true, exists: false, path: 'thumbnails/active.scene.json', scene: null });
 });
 
 app.post('/api/workspace/active', (req, res) => {
-  const { code } = req.body || {};
-  if (typeof code !== 'string') {
-    return res.status(400).json({ ok: false, error: 'code string required' });
+  const { scene } = req.body || {};
+  if (!scene || typeof scene !== 'object') {
+    return res.status(400).json({ ok: false, error: 'scene object required' });
   }
-  lastSavedHash = code;
-  fs.writeFileSync(ACTIVE_THUMB_FILE, code, 'utf8');
-  res.json({ ok: true, path: 'thumbnails/active.html', bytes: Buffer.byteLength(code, 'utf8') });
+  const serialized = JSON.stringify(scene, null, 2);
+  lastSavedText = serialized;
+  fs.writeFileSync(ACTIVE_SCENE_FILE, serialized, 'utf8');
+  res.json({ ok: true, path: 'thumbnails/active.scene.json', bytes: Buffer.byteLength(serialized, 'utf8') });
 });
 
 app.get('/api/workspace/watch', (req, res) => {
@@ -119,7 +120,7 @@ app.get('/api/workspace/watch', (req, res) => {
   res.setHeader('Connection', 'keep-alive');
   res.flushHeaders?.();
 
-  res.write(`event: connected\ndata: ${JSON.stringify({ path: 'thumbnails/active.html' })}\n\n`);
+  res.write(`event: connected\ndata: ${JSON.stringify({ path: 'thumbnails/active.scene.json' })}\n\n`);
   watcherClients.add(res);
 
   const keepAlive = setInterval(() => {
@@ -137,7 +138,7 @@ app.get('/api/workspace/watch', (req, res) => {
   });
 });
 
-// ---- Roblox Public API & Image Proxy ----
+// ---- Roblox Official API & CORS-Safe Image Proxy ----
 app.get('/api/roblox/avatar', async (req, res) => {
   try {
     const { user, type = 'full', size = '720', raw = '1' } = req.query;
@@ -164,13 +165,15 @@ app.get('/api/roblox/game-icon', async (req, res) => {
   }
 });
 
-// ---- AI Chat Streaming Endpoint (Antigravity / Claude Code / Codex) ----
+// ---- Unified AI Chat Endpoint (Supports BOTH Account CLI AND Direct API Keys!) ----
 app.post('/api/ai/chat', async (req, res) => {
   const {
-    provider = 'claude',
+    mode = 'cli', // 'cli' | 'api'
+    provider = 'codex',
+    apiKey = '',
+    baseUrl = '',
     message = '',
-    currentCode = '',
-    preset = { width: 1920, height: 1080, label: 'Roblox Thumbnail 16:9' },
+    currentScene = null,
     model = '',
     sessionId = null,
     useAccountUsage = true,
@@ -182,7 +185,6 @@ app.post('/api/ai/chat', async (req, res) => {
     return res.status(400).json({ ok: false, error: 'Prompt message is required' });
   }
 
-  // Save visual preview screenshot if provided (used by Codex -i or workspace inspection)
   let savedPreviewPath = null;
   if (typeof previewDataUrl === 'string' && previewDataUrl.startsWith('data:image/')) {
     try {
@@ -191,19 +193,15 @@ app.post('/api/ai/chat', async (req, res) => {
         fs.writeFileSync(PREVIEW_IMAGE_PATH, Buffer.from(base64, 'base64'));
         savedPreviewPath = PREVIEW_IMAGE_PATH;
       }
-    } catch {
-      // non-fatal
-    }
+    } catch {}
   }
 
-  // Keep thumbnails/active.html updated before invoking CLI
-  if (syncWorkspace && currentCode) {
+  if (syncWorkspace && currentScene) {
     try {
-      lastSavedHash = currentCode;
-      fs.writeFileSync(ACTIVE_THUMB_FILE, currentCode, 'utf8');
-    } catch {
-      // non-fatal
-    }
+      const serialized = JSON.stringify(currentScene, null, 2);
+      lastSavedText = serialized;
+      fs.writeFileSync(ACTIVE_SCENE_FILE, serialized, 'utf8');
+    } catch {}
   }
 
   res.setHeader('Content-Type', 'text/event-stream');
@@ -216,10 +214,52 @@ app.post('/api/ai/chat', async (req, res) => {
     res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   };
 
-  const fullPrompt = buildThumbnailPrompt({
+  if (mode === 'api') {
+    const controller = new AbortController();
+    req.on('close', () => controller.abort());
+
+    const userPrompt = buildScenePrompt({
+      userMessage: message.trim(),
+      currentScene,
+      isFollowUp: true, // systemPrompt sent separately
+      previewImagePath: null,
+    });
+
+    await runDirectApiStream({
+      provider,
+      apiKey,
+      baseUrl,
+      model,
+      systemPrompt: SCENE_SYSTEM_PROMPT,
+      userPrompt,
+      previewDataUrl,
+      signal: controller.signal,
+      onStatus: (text) => sendEvent('status', { text }),
+      onDelta: (delta) => sendEvent('delta', { text: delta }),
+      onDone: ({ fullText }) => {
+        const extractedScene = extractSceneJson(fullText, currentScene);
+        if (extractedScene && syncWorkspace) {
+          try {
+            const serialized = JSON.stringify(extractedScene, null, 2);
+            lastSavedText = serialized;
+            fs.writeFileSync(ACTIVE_SCENE_FILE, serialized, 'utf8');
+          } catch {}
+        }
+        sendEvent('done', { fullText, extractedScene, sessionId: null });
+        res.end();
+      },
+      onError: (error) => {
+        sendEvent('error', { error });
+        res.end();
+      },
+    });
+    return;
+  }
+
+  // CLI Account Mode (Antigravity / Claude Code / Codex)
+  const fullPrompt = buildScenePrompt({
     userMessage: message.trim(),
-    currentCode,
-    preset,
+    currentScene,
     isFollowUp: Boolean(sessionId),
     previewImagePath: savedPreviewPath,
   });
@@ -245,16 +285,17 @@ app.post('/api/ai/chat', async (req, res) => {
     onSession: (id) => sendEvent('session', { sessionId: id }),
     onDelta: (delta) => sendEvent('delta', { text: delta }),
     onDone: ({ fullText, sessionId: finalSessionId, usage }) => {
-      const extractedCode = extractHtmlCode(fullText);
-      if (extractedCode && syncWorkspace) {
+      const extractedScene = extractSceneJson(fullText, currentScene);
+      if (extractedScene && syncWorkspace) {
         try {
-          lastSavedHash = extractedCode;
-          fs.writeFileSync(ACTIVE_THUMB_FILE, extractedCode, 'utf8');
+          const serialized = JSON.stringify(extractedScene, null, 2);
+          lastSavedText = serialized;
+          fs.writeFileSync(ACTIVE_SCENE_FILE, serialized, 'utf8');
         } catch {}
       }
       sendEvent('done', {
         fullText,
-        extractedCode,
+        extractedScene,
         sessionId: finalSessionId,
         usage,
       });
@@ -267,7 +308,7 @@ app.post('/api/ai/chat', async (req, res) => {
   });
 });
 
-// Optional static frontend serving (`npm start`)
+// Serve static production bundle
 const distDir = path.join(ROOT_DIR, 'dist');
 if (SERVE_DIST && fs.existsSync(distDir)) {
   app.use(express.static(distDir));
@@ -278,15 +319,11 @@ if (SERVE_DIST && fs.existsSync(distDir)) {
 
 app.listen(PORT, '127.0.0.1', async () => {
   const providers = await detectProviders();
-  console.log(`\n  BloxThumb Studio Local Bridge running on http://127.0.0.1:${PORT}`);
-  if (SERVE_DIST && fs.existsSync(distDir)) {
-    console.log(`  Web App UI available at              http://127.0.0.1:${PORT}`);
-  }
-  console.log(`  Workspace live sync file:            thumbnails/active.html`);
-  console.log('  Detected AI CLIs (Account Usage):');
+  console.log(`\n  BloxThumb Studio v2 running on http://127.0.0.1:${PORT}`);
+  console.log(`  Live Scene Sync: thumbnails/active.scene.json`);
   for (const p of Object.values(providers)) {
-    const icon = p.status === 'ready' ? 'OK' : p.installed ? 'LOGIN' : '--';
-    console.log(`    [${icon}] ${p.name.padEnd(12)} (${p.command}) -> ${p.version || 'not installed'}`);
+    const tag = p.status === 'ready' ? 'OK' : p.installed ? 'LOGIN' : '--';
+    console.log(`    [${tag}] ${p.name.padEnd(12)} (${p.command}) -> ${p.version || 'not installed'}`);
   }
   console.log('');
 });

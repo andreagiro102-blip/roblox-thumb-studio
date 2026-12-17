@@ -1,29 +1,29 @@
-# BloxThumb Studio — AI Agent Instructions
+# BloxThumb Studio v2 — AI Agent Instructions
 
-This repository is an AI-native **Roblox Thumbnail & Game Icon Studio**.
+This repository is an interactive, layer-based **Roblox Thumbnail & GFX Studio** built on Three.js WebGL 3D scenes, real 3D Roblox Avatar renders, 3D-extruded typography, and cinematic VFX.
 
 ## Live Editing Workflow (Hot-Reload)
-When the user asks you (Antigravity, Claude Code, or Codex) to create or edit a Roblox thumbnail:
-1. Edit **`thumbnails/active.html`** directly.
-2. When BloxThumb Studio is running (`npm run dev`), saving `thumbnails/active.html` automatically hot-reloads the live preview canvas in the browser via SSE (`/api/workspace/watch`).
-3. Write **only** the stage snippet (`<style>`, HTML/SVG/Canvas markup, and optional `<script>`). Do **not** include `<!DOCTYPE>`, `<html>`, `<head>`, or `<body>`.
+When asked to design or modify a Roblox thumbnail:
+1. Edit **`thumbnails/active.scene.json`** directly.
+2. When BloxThumb Studio is running (`npm run dev` or `npm start`), saving `thumbnails/active.scene.json` hot-reloads the interactive canvas immediately via SSE (`/api/workspace/watch`).
+3. Every layer you create is automatically selectable, draggable, resizable, rotatable, and editable by the user on the canvas.
 
-## Stage Resolution & Safe Zones
-- Default **Game Thumbnail**: `1920x1080` (`#stage` is sized exactly to the active preset).
-- **Game Icon**: `512x512`.
-- Keep critical text/faces at least `90px` inside edges (avoid bottom-left and bottom-right corners where Roblox places UI overlays).
+## Scene v2 Schema (`thumbnails/active.scene.json`)
+```json
+{
+  "version": 2,
+  "name": "Cyber Blade Battlegrounds",
+  "width": 1920,
+  "height": 1080,
+  "background": { "type": "gradient", "color": "#060916", "gradient": "..." },
+  "layers": [ ...bottom to top... ]
+}
+```
 
-## Built-in CSS Utilities
-- Typography: `.rbx-title` combined with `.rbx-text-gold`, `.rbx-text-emerald`, `.rbx-text-fire`, `.rbx-text-cyber`, `.rbx-text-mythic`, or `.rbx-text-white`
-- Fonts loaded automatically: `'Lilita One'`, `'Titan One'`, `'Fredoka'`, `'Bangers'`, `'Luckiest Guy'`, `'Bungee'`, `'Rubik'`, `'Montserrat'`
-- Backgrounds & overlays: `.rbx-sunburst`, `.rbx-speedlines`, `.rbx-halftone`, `.rbx-vignette`
-- Rim glows: `.rbx-glow-gold`, `.rbx-glow-purple`, `.rbx-glow-cyan`, `.rbx-glow-red`, `.rbx-glow-green`
-- Badges: `.rbx-badge` + `.rbx-badge-update` / `.rbx-badge-op` / `.rbx-badge-vs` / `.rbx-robux-tag`
-
-## Built-in `window.RbxThumb` JS SDK
-- `RbxThumb.avatar(usernameOrId, { type: 'full' | 'headshot' | 'bust', size: 720 })` -> CORS-safe proxied Roblox avatar URL
-- `RbxThumb.gameIcon(placeOrUniverseId, 512)` -> CORS-safe proxied Roblox game icon URL
-- `RbxThumb.drawParticles(canvasEl, { type: 'stars'|'sparks'|'coins'|'lightning'|'confetti'|'embers', count, colors })`
-- `RbxThumb.drawStuds(canvasEl, { color, dark, highlight, rows, cols })`
-- `RbxThumb.drawBlockyCharacter(el, { skin, shirt, shirtAccent, pants, hair, face: 'hyped'|'angry'|'cool'|'shocked', pose: 'hero'|'run'|'victory', accessory: 'crown'|'halo'|'sword'|'wings'|'none', scale })`
-- `RbxThumb.drawPet(el, { style: 'dragon'|'cat'|'dog'|'dominus', rarity: 'mythic'|'legendary'|'epic'|'rare', scale })`
+### Layer Types
+- `three3d`: Real WebGL 3D Roblox studio environment (`scenePreset`: `"cyber-arena" | "floating-island" | "volcano-boss" | "neon-obby" | "treasure-vault"`, `accentColor`, `secondaryColor`, `skyColor`, `cameraAngle`, `cameraHeight`, `cameraDistance`, `fov`, `exposure`, `seed`).
+- `image`: Real 3D Roblox Avatar (`robloxUser`, `robloxType`: `"full" | "bust" | "headshot"`) OR custom PNG (`src`), plus `rimLightColor`, `rimLightSize`, `brightness`, `contrast`, `saturate`, `strokeWidth`, `flipX`.
+- `text`: Multi-layer 3D-extruded GFX typography (`text`, `fontFamily`, `fontSize`, `fillStart`, `fillMid`, `fillEnd`, `strokeColor`, `strokeWidth`, `extrudeDepth`, `extrudeColor`, `skewX`, `glowColor`, `glowBlur`).
+- `badge`: Stylized pill/slanted/ribbon badge (`text`, `badgeStyle`, `bgStart`, `bgEnd`, `textColor`, `borderColor`, `borderWidth`, `fontSize`).
+- `vfx`: Procedural FX (`fxType`: `"glow-orb" | "sunburst" | "speedlines" | "embers" | "lightning" | "bokeh" | "lens-flare" | "vignette"`, `color`, `secondaryColor`, `intensity`, `count`, `seed`, `blendMode`).
+- `code`: Custom bespoke HTML/CSS layer (`html`, `css`) positioned as a normal resizable/draggable layer.

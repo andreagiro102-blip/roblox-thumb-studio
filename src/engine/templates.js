@@ -1,544 +1,928 @@
+// Studio-grade starter Roblox Thumbnail scenes built on:
+// - Real Three.js WebGL 3D studio worlds
+// - Real 720x720 3D Roblox Avatars (proxied CORS-safe)
+// - Multi-layer 3D-extruded Photoshop-style typography
+// - Volumetric lighting & Canvas VFX
+// Every single element is selectable, movable, resizable, rotatable, and editable!
+
 export const TEMPLATES = [
   {
-    id: 'mythic-pet-simulator',
-    name: 'Mythic Pet Simulator',
-    category: 'Simulator',
-    presetId: 'thumb-16-9',
-    accent: '#a855f7',
-    code: `<style>
-  .scene {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    background: radial-gradient(circle at 68% 45%, #38bdf8 0%, #2563eb 36%, #3b0764 82%, #14052b 100%);
-    overflow: hidden;
-  }
-  .aura-orb {
-    position: absolute;
-    right: 120px;
-    top: 80px;
-    width: 920px;
-    height: 920px;
-    border-radius: 50%;
-    background: radial-gradient(circle, rgba(244, 114, 182, 0.78) 0%, rgba(168, 85, 247, 0.45) 45%, transparent 72%);
-    filter: blur(22px);
-  }
-  .ground {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 245px;
-    border-top: 10px solid #0b0e17;
-  }
-  .title-wrap {
-    position: absolute;
-    left: 88px;
-    top: 138px;
-    transform: rotate(-5.5deg);
-    z-index: 20;
-  }
-  .title-top {
-    font-size: 162px;
-    display: block;
-  }
-  .title-bottom {
-    font-size: 196px;
-    display: block;
-    margin-top: -16px;
-  }
-  .update-badge {
-    position: absolute;
-    left: 104px;
-    top: 52px;
-    font-size: 46px;
-    transform: rotate(-6deg);
-    z-index: 25;
-  }
-  .luck-badge {
-    position: absolute;
-    left: 118px;
-    bottom: 130px;
-    font-size: 56px;
-    transform: rotate(3.5deg);
-    z-index: 25;
-  }
-  .pet-main {
-    position: absolute;
-    right: 125px;
-    top: 195px;
-    transform: rotate(7deg);
-    z-index: 15;
-  }
-  .pet-side {
-    position: absolute;
-    right: 545px;
-    bottom: 135px;
-    transform: rotate(-11deg);
-    z-index: 16;
-  }
-  .hero-char {
-    position: absolute;
-    left: 690px;
-    bottom: 85px;
-    transform: rotate(-4deg);
-    z-index: 14;
-  }
-  .egg {
-    position: absolute;
-    right: 45px;
-    bottom: 110px;
-    width: 240px;
-    height: 290px;
-    z-index: 18;
-    transform: rotate(12deg);
-  }
-</style>
-
-<div class="scene">
-  <div class="rbx-sunburst"></div>
-  <div class="aura-orb"></div>
-  <div class="rbx-speedlines"></div>
-  <canvas id="fx-particles" width="1920" height="1080" style="position:absolute;inset:0;z-index:12;"></canvas>
-  <canvas id="ground-studs" class="ground" width="1920" height="245"></canvas>
-
-  <div class="rbx-badge rbx-badge-update update-badge">★ NEW UPDATE 9</div>
-
-  <div class="title-wrap">
-    <span class="rbx-title rbx-text-mythic title-top">MYTHIC</span>
-    <span class="rbx-title rbx-text-gold title-bottom">PET WORLD!</span>
-  </div>
-
-  <div class="rbx-badge rbx-badge-op luck-badge">🔥 10X HATCH LUCK</div>
-
-  <div id="hero" class="hero-char rbx-glow-cyan"></div>
-  <div id="pet-dragon" class="pet-main rbx-glow-purple"></div>
-  <div id="pet-cat" class="pet-side rbx-glow-gold"></div>
-
-  <!-- Golden Mystery Egg -->
-  <svg class="egg rbx-glow-gold" viewBox="0 0 220 270">
-    <defs>
-      <linearGradient id="eggG" x1="0" y1="0" x2="1" y2="1">
-        <stop offset="0%" stop-color="#fef08a"/>
-        <stop offset="55%" stop-color="#f59e0b"/>
-        <stop offset="100%" stop-color="#b45309"/>
-      </linearGradient>
-    </defs>
-    <path d="M110 14 C174 14 206 112 206 176 C206 232 166 256 110 256 C54 256 14 232 14 176 C14 112 46 14 110 14 Z"
-          fill="url(#eggG)" stroke="#0b0e17" stroke-width="10"/>
-    <ellipse cx="76" cy="96" rx="22" ry="44" fill="#ffffff" opacity="0.4" transform="rotate(-18 76 96)"/>
-    <text x="110" y="188" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="112" fill="#ffffff" stroke="#0b0e17" stroke-width="10" paint-order="stroke">?</text>
-  </svg>
-
-  <div class="rbx-vignette"></div>
-</div>
-
-<script>
-  RbxThumb.drawStuds('#ground-studs', { color: '#22c55e', dark: '#14532d', highlight: '#86efac', rows: 6, cols: 16 });
-  RbxThumb.drawParticles('#fx-particles', { type: 'stars', count: 55, colors: ['#fff7a8', '#f472b6', '#38e8ff', '#ffffff'] });
-  RbxThumb.drawBlockyCharacter('#hero', {
-    skin: '#ffd6a5',
-    shirt: '#0284c7',
-    shirtAccent: '#38bdf8',
-    pants: '#1e1b4b',
-    hair: '#29170f',
-    face: 'hyped',
-    pose: 'victory',
-    accessory: 'crown',
-    scale: 1.48
-  });
-  RbxThumb.drawPet('#pet-dragon', { style: 'dragon', rarity: 'mythic', scale: 2.35 });
-  RbxThumb.drawPet('#pet-cat', { style: 'cat', rarity: 'legendary', scale: 1.45 });
-</script>`,
-  },
-  {
-    id: 'impossible-obby',
-    name: '99% Impossible Obby',
-    category: 'Obby',
-    presetId: 'thumb-16-9',
-    accent: '#ef4444',
-    code: `<style>
-  .scene {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    background: linear-gradient(180deg, #0ea5e9 0%, #38bdf8 46%, #fde047 85%, #fb923c 100%);
-    overflow: hidden;
-  }
-  .clouds {
-    position: absolute;
-    inset: 0;
-    z-index: 2;
-  }
-  .title-block {
-    position: absolute;
-    left: 86px;
-    top: 112px;
-    transform: rotate(-6deg);
-    z-index: 20;
-  }
-  .t1 { font-size: 158px; display: block; }
-  .t2 { font-size: 190px; display: block; margin-top: -18px; }
-  .fail-badge {
-    position: absolute;
-    right: 92px;
-    top: 74px;
-    font-size: 62px;
-    transform: rotate(7deg);
-    z-index: 24;
-  }
-  .runner {
-    position: absolute;
-    left: 860px;
-    top: 230px;
-    transform: rotate(8deg);
-    z-index: 16;
-  }
-  .stages-svg {
-    position: absolute;
-    inset: 0;
-    z-index: 10;
-  }
-</style>
-
-<div class="scene">
-  <div class="rbx-sunburst" style="opacity:0.75"></div>
-  <div class="rbx-speedlines"></div>
-
-  <!-- Floating Rainbow Obby Blocks -->
-  <svg class="stages-svg" viewBox="0 0 1920 1080">
-    <!-- Dramatic Clouds -->
-    <g fill="#ffffff" opacity="0.88">
-      <ellipse cx="260" cy="860" rx="280" ry="95"/>
-      <ellipse cx="760" cy="960" rx="340" ry="110"/>
-      <ellipse cx="1520" cy="880" rx="360" ry="120"/>
-    </g>
-    <!-- Neon Staircase Platforms -->
-    <g stroke="#0b0e17" stroke-width="10" stroke-linejoin="round">
-      <polygon points="180,880 560,820 620,890 240,955" fill="#ef4444"/>
-      <polygon points="240,955 620,890 620,965 240,1030" fill="#991b1b"/>
-
-      <polygon points="590,740 960,680 1020,750 650,815" fill="#f97316"/>
-      <polygon points="650,815 1020,750 1020,825 650,890" fill="#c2410c"/>
-
-      <polygon points="990,600 1370,540 1430,610 1050,675" fill="#facc15"/>
-      <polygon points="1050,675 1430,610 1430,685 1050,750" fill="#a16207"/>
-
-      <polygon points="1390,455 1780,395 1840,465 1450,530" fill="#22c55e"/>
-      <polygon points="1450,530 1840,465 1840,540 1450,605" fill="#15803d"/>
-    </g>
-    <!-- Laser Hazard Beam -->
-    <line x1="1260" y1="300" x2="1260" y2="900" stroke="#ff2e2e" stroke-width="26" opacity="0.55"/>
-    <line x1="1260" y1="300" x2="1260" y2="900" stroke="#ffffff" stroke-width="8"/>
-  </svg>
-
-  <canvas id="obby-fx" width="1920" height="1080" style="position:absolute;inset:0;z-index:14"></canvas>
-
-  <div class="title-block">
-    <span class="rbx-title rbx-text-fire t1">MEGA</span>
-    <span class="rbx-title rbx-text-white t2">OBBY!</span>
-  </div>
-
-  <div class="rbx-badge rbx-badge-update fail-badge">💀 99% FAIL!</div>
-
-  <div id="runner" class="runner rbx-glow-gold"></div>
-  <div class="rbx-vignette"></div>
-</div>
-
-<script>
-  RbxThumb.drawParticles('#obby-fx', { type: 'confetti', count: 65, colors: ['#ef4444', '#facc15', '#22c55e', '#38bdf8', '#a855f7'] });
-  RbxThumb.drawBlockyCharacter('#runner', {
-    skin: '#ffe0b2',
-    shirt: '#ef4444',
-    shirtAccent: '#fde047',
-    pants: '#0f172a',
-    hair: '#1e1b4b',
-    face: 'shocked',
-    pose: 'run',
-    accessory: 'halo',
-    scale: 1.55
-  });
-</script>`,
-  },
-  {
-    id: 'anime-battlegrounds',
-    name: 'Anime Battlegrounds VS',
+    id: 'cyber-blade-clash',
+    name: 'Cyber Blade Battlegrounds',
     category: 'PvP / Anime',
-    presetId: 'thumb-16-9',
-    accent: '#00d2ff',
-    code: `<style>
-  .scene {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    background: #070612;
-    overflow: hidden;
-  }
-  .split-left {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 24% 55%, #06b6d4 0%, #1d4ed8 42%, #090d24 85%);
-    clip-path: polygon(0 0, 56% 0, 44% 100%, 0 100%);
-  }
-  .split-right {
-    position: absolute;
-    inset: 0;
-    background: radial-gradient(circle at 76% 55%, #f43f5e 0%, #7e22ce 45%, #12041f 85%);
-    clip-path: polygon(56% 0, 100% 0, 100% 100%, 44% 100%);
-  }
-  .slash-beam {
-    position: absolute;
-    inset: 0;
-    z-index: 12;
-  }
-  .fighter-l {
-    position: absolute;
-    left: 140px;
-    bottom: 40px;
-    transform: rotate(-5deg);
-    z-index: 14;
-  }
-  .fighter-r {
-    position: absolute;
-    right: 135px;
-    bottom: 40px;
-    transform: scaleX(-1) rotate(-5deg);
-    z-index: 14;
-  }
-  .vs-badge {
-    position: absolute;
-    left: 50%;
-    top: 46%;
-    transform: translate(-50%, -50%) rotate(-8deg);
-    font-size: 138px;
-    padding: 16px 46px;
-    z-index: 25;
-  }
-  .top-title {
-    position: absolute;
-    width: 100%;
-    text-align: center;
-    top: 42px;
-    font-size: 148px;
-    z-index: 24;
-  }
-  .bottom-tag {
-    position: absolute;
-    left: 50%;
-    bottom: 58px;
-    transform: translateX(-50%);
-    font-size: 52px;
-    z-index: 24;
-  }
-</style>
-
-<div class="scene">
-  <div class="split-left"></div>
-  <div class="split-right"></div>
-  <div class="rbx-speedlines" style="opacity:0.95"></div>
-
-  <svg class="slash-beam" viewBox="0 0 1920 1080">
-    <polygon points="1065,0 1105,0 860,1080 815,1080" fill="#ffffff" opacity="0.92"/>
-    <polygon points="1040,0 1130,0 885,1080 790,1080" fill="#38e8ff" opacity="0.4"/>
-  </svg>
-
-  <canvas id="bolt-fx" width="1920" height="1080" style="position:absolute;inset:0;z-index:16"></canvas>
-
-  <div class="rbx-title rbx-text-cyber top-title">AWAKENED CLASH</div>
-
-  <div id="f1" class="fighter-l rbx-glow-cyan"></div>
-  <div id="f2" class="fighter-r rbx-glow-red"></div>
-
-  <div class="rbx-badge rbx-badge-op vs-badge">VS</div>
-  <div class="rbx-badge rbx-badge-vs bottom-tag">⚡ NEW AWAKENING</div>
-
-  <div class="rbx-vignette"></div>
-</div>
-
-<script>
-  RbxThumb.drawParticles('#bolt-fx', { type: 'lightning', count: 22, colors: ['#38e8ff', '#f472b6', '#fde047', '#ffffff'], minSize: 22, maxSize: 48 });
-  RbxThumb.drawBlockyCharacter('#f1', {
-    skin: '#ffe0bd',
-    shirt: '#0284c7',
-    shirtAccent: '#e0f2fe',
-    pants: '#0f172a',
-    hair: '#38bdf8',
-    face: 'cool',
-    pose: 'hero',
-    accessory: 'sword',
-    scale: 1.82
-  });
-  RbxThumb.drawBlockyCharacter('#f2', {
-    skin: '#fcd5b5',
-    shirt: '#991b1b',
-    shirtAccent: '#f43f5e',
-    pants: '#18181b',
-    hair: '#f43f5e',
-    face: 'angry',
-    pose: 'hero',
-    accessory: 'wings',
-    scale: 1.82
-  });
-</script>`,
+    scene: {
+      version: 2,
+      name: 'Cyber Blade Battlegrounds',
+      width: 1920,
+      height: 1080,
+      background: {
+        type: 'gradient',
+        color: '#060916',
+        gradient: 'radial-gradient(circle at 65% 42%, #172554 0%, #050814 100%)',
+      },
+      layers: [
+        {
+          id: 'bg-3d',
+          name: '3D Cyber Arena',
+          type: 'three3d',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: true,
+          scenePreset: 'cyber-arena',
+          accentColor: '#00d8ff',
+          secondaryColor: '#ff2a85',
+          skyColor: '#0c1535',
+          cameraAngle: 0.32,
+          cameraHeight: 4.1,
+          cameraDistance: 12.8,
+          fov: 46,
+          exposure: 1.32,
+          seed: 42,
+        },
+        {
+          id: 'vfx-orb',
+          name: 'Portal Rim Aura',
+          type: 'vfx',
+          x: 920,
+          y: -60,
+          width: 1060,
+          height: 1060,
+          rotation: 0,
+          opacity: 0.85,
+          visible: true,
+          locked: false,
+          fxType: 'glow-orb',
+          color: '#00d8ff',
+          secondaryColor: '#a855f7',
+          intensity: 0.72,
+          blendMode: 'screen',
+        },
+        {
+          id: 'vfx-speed',
+          name: 'Action Speedlines',
+          type: 'vfx',
+          x: -240,
+          y: -160,
+          width: 2400,
+          height: 1400,
+          rotation: 0,
+          opacity: 0.45,
+          visible: true,
+          locked: false,
+          fxType: 'speedlines',
+          color: '#38e8ff',
+          intensity: 0.65,
+          blendMode: 'screen',
+        },
+        {
+          id: 'avatar-hero',
+          name: 'Hero Avatar (TanqR)',
+          type: 'image',
+          x: 1015,
+          y: 62,
+          width: 890,
+          height: 980,
+          rotation: -2,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          flipX: false,
+          robloxUser: 'TanqR',
+          robloxType: 'full',
+          objectFit: 'contain',
+          brightness: 1.08,
+          contrast: 1.15,
+          saturate: 1.2,
+          rimLightColor: '#00e5ff',
+          rimLightSize: 32,
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.85)', blur: 40, offsetX: -12, offsetY: 26 },
+        },
+        {
+          id: 'vfx-lightning',
+          name: 'Electric Arcs',
+          type: 'vfx',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 0.88,
+          visible: true,
+          locked: false,
+          fxType: 'lightning',
+          color: '#38e8ff',
+          secondaryColor: '#ff2a85',
+          intensity: 0.82,
+          count: 18,
+          seed: 77,
+          blendMode: 'screen',
+        },
+        {
+          id: 'vfx-flare',
+          name: 'Anamorphic Flare',
+          type: 'vfx',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 0.72,
+          visible: true,
+          locked: false,
+          fxType: 'lens-flare',
+          color: '#00d8ff',
+          secondaryColor: '#ff2a85',
+          intensity: 0.75,
+          blendMode: 'screen',
+        },
+        {
+          id: 'vfx-vignette',
+          name: 'Cinematic Vignette',
+          type: 'vfx',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 0.85,
+          visible: true,
+          locked: true,
+          fxType: 'vignette',
+          color: 'rgba(3,5,14,0.82)',
+          intensity: 0.85,
+          blendMode: 'normal',
+        },
+        {
+          id: 'badge-top',
+          name: 'Season Badge',
+          type: 'badge',
+          x: 96,
+          y: 126,
+          width: 455,
+          height: 86,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'UPDATE 12 • AWAKENED',
+          badgeStyle: 'slanted',
+          bgStart: '#ff2a85',
+          bgEnd: '#9d174d',
+          textColor: '#ffffff',
+          borderColor: '#070912',
+          borderWidth: 6,
+          fontSize: 38,
+          fontFamily: 'Lilita One',
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.7)', blur: 22, offsetX: 0, offsetY: 12 },
+        },
+        {
+          id: 'title-main',
+          name: 'Title Line 1',
+          type: 'text',
+          x: 84,
+          y: 235,
+          width: 1030,
+          height: 235,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'CYBER',
+          fontFamily: 'Lilita One',
+          fontSize: 228,
+          fontWeight: 900,
+          letterSpacing: 3,
+          lineHeight: 0.9,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#ffffff',
+          fillMid: '#67e8f9',
+          fillEnd: '#0284c7',
+          strokeColor: '#050814',
+          strokeWidth: 22,
+          extrudeDepth: 16,
+          extrudeColor: '#04122b',
+          skewX: -7,
+          glowColor: 'rgba(0, 216, 255, 0.55)',
+          glowBlur: 32,
+        },
+        {
+          id: 'title-sub',
+          name: 'Title Line 2',
+          type: 'text',
+          x: 88,
+          y: 448,
+          width: 1080,
+          height: 250,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'BLADE!',
+          fontFamily: 'Lilita One',
+          fontSize: 254,
+          fontWeight: 900,
+          letterSpacing: 3,
+          lineHeight: 0.9,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#fff7b2',
+          fillMid: '#ffbe0b',
+          fillEnd: '#fb5607',
+          strokeColor: '#070912',
+          strokeWidth: 24,
+          extrudeDepth: 18,
+          extrudeColor: '#290d03',
+          skewX: -7,
+          glowColor: 'rgba(255, 162, 0, 0.5)',
+          glowBlur: 30,
+        },
+        {
+          id: 'badge-bottom',
+          name: 'CTA Badge',
+          type: 'badge',
+          x: 104,
+          y: 742,
+          width: 495,
+          height: 98,
+          rotation: 2,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: '2X BOSS DROPS',
+          badgeStyle: 'pill',
+          bgStart: '#06b6d4',
+          bgEnd: '#1d4ed8',
+          textColor: '#ffffff',
+          borderColor: '#060914',
+          borderWidth: 6,
+          fontSize: 48,
+          fontFamily: 'Lilita One',
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.75)', blur: 24, offsetX: 0, offsetY: 14 },
+        },
+      ],
+    },
   },
   {
-    id: 'mega-tycoon',
-    name: 'Mega Cash Tycoon',
+    id: 'sky-island-simulator',
+    name: 'Sky Island Pet World',
+    category: 'Simulator',
+    scene: {
+      version: 2,
+      name: 'Sky Island Pet World',
+      width: 1920,
+      height: 1080,
+      background: {
+        type: 'gradient',
+        color: '#0ea5e9',
+        gradient: 'linear-gradient(180deg, #0284c7 0%, #38bdf8 60%, #fde68a 100%)',
+      },
+      layers: [
+        {
+          id: 'sky-3d',
+          name: '3D Floating Sky Island',
+          type: 'three3d',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: true,
+          scenePreset: 'floating-island',
+          accentColor: '#c026d3',
+          secondaryColor: '#fbbf24',
+          skyColor: '#38bdf8',
+          cameraAngle: -0.28,
+          cameraHeight: 4.8,
+          cameraDistance: 13.8,
+          fov: 45,
+          exposure: 1.24,
+          seed: 19,
+        },
+        {
+          id: 'sun-rays',
+          name: 'Warm Sunburst Rays',
+          type: 'vfx',
+          x: -220,
+          y: -260,
+          width: 2400,
+          height: 1600,
+          rotation: 0,
+          opacity: 0.42,
+          visible: true,
+          locked: false,
+          fxType: 'sunburst',
+          color: 'rgba(255, 248, 196, 0.42)',
+          intensity: 0.6,
+          blendMode: 'screen',
+        },
+        {
+          id: 'avatar-sim',
+          name: 'Player Avatar (KreekCraft)',
+          type: 'image',
+          x: 1010,
+          y: 90,
+          width: 860,
+          height: 940,
+          rotation: 3,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          flipX: false,
+          robloxUser: 'KreekCraft',
+          robloxType: 'full',
+          objectFit: 'contain',
+          brightness: 1.07,
+          contrast: 1.12,
+          saturate: 1.24,
+          rimLightColor: '#fde047',
+          rimLightSize: 30,
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.68)', blur: 34, offsetX: 0, offsetY: 22 },
+        },
+        {
+          id: 'bokeh-fx',
+          name: 'Magic Bokeh',
+          type: 'vfx',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 0.85,
+          visible: true,
+          locked: false,
+          fxType: 'bokeh',
+          color: '#fef08a',
+          secondaryColor: '#e879f9',
+          intensity: 0.82,
+          count: 42,
+          seed: 204,
+          blendMode: 'screen',
+        },
+        {
+          id: 'badge-sim',
+          name: 'Event Badge',
+          type: 'badge',
+          x: 98,
+          y: 112,
+          width: 440,
+          height: 86,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'MYTHIC EVENT LIVE',
+          badgeStyle: 'slanted',
+          bgStart: '#c026d3',
+          bgEnd: '#6b21a8',
+          textColor: '#ffffff',
+          borderColor: '#0b0e17',
+          borderWidth: 6,
+          fontSize: 38,
+          fontFamily: 'Lilita One',
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.55)', blur: 20, offsetX: 0, offsetY: 10 },
+        },
+        {
+          id: 'title-sim-1',
+          name: 'Main Title',
+          type: 'text',
+          x: 86,
+          y: 224,
+          width: 980,
+          height: 230,
+          rotation: -4.5,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'SKY',
+          fontFamily: 'Lilita One',
+          fontSize: 225,
+          fontWeight: 900,
+          letterSpacing: 3,
+          lineHeight: 0.92,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#ffffff',
+          fillMid: '#e0f2fe',
+          fillEnd: '#7dd3fc',
+          strokeColor: '#0b1020',
+          strokeWidth: 22,
+          extrudeDepth: 16,
+          extrudeColor: '#0c2340',
+          skewX: -6,
+          glowColor: 'rgba(255,255,255,0.4)',
+          glowBlur: 24,
+        },
+        {
+          id: 'title-sim-2',
+          name: 'Sub Title',
+          type: 'text',
+          x: 86,
+          y: 430,
+          width: 1060,
+          height: 250,
+          rotation: -4.5,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'ISLANDS!',
+          fontFamily: 'Lilita One',
+          fontSize: 236,
+          fontWeight: 900,
+          letterSpacing: 2,
+          lineHeight: 0.92,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#fef9c3',
+          fillMid: '#facc15',
+          fillEnd: '#ea580c',
+          strokeColor: '#0b1020',
+          strokeWidth: 22,
+          extrudeDepth: 16,
+          extrudeColor: '#3b1505',
+          skewX: -6,
+          glowColor: 'rgba(250, 204, 21, 0.5)',
+          glowBlur: 28,
+        },
+        {
+          id: 'badge-luck',
+          name: 'Luck Pill',
+          type: 'badge',
+          x: 102,
+          y: 726,
+          width: 470,
+          height: 96,
+          rotation: 2.5,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: '10X HATCH LUCK',
+          badgeStyle: 'pill',
+          bgStart: '#22c55e',
+          bgEnd: '#15803d',
+          textColor: '#ffffff',
+          borderColor: '#081210',
+          borderWidth: 6,
+          fontSize: 48,
+          fontFamily: 'Lilita One',
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.55)', blur: 18, offsetX: 0, offsetY: 10 },
+        },
+      ],
+    },
+  },
+  {
+    id: 'volcano-boss-raid',
+    name: 'Inferno Boss Raid',
+    category: 'Boss / Action',
+    scene: {
+      version: 2,
+      name: 'Inferno Boss Raid',
+      width: 1920,
+      height: 1080,
+      background: {
+        type: 'gradient',
+        color: '#140307',
+        gradient: 'radial-gradient(circle at 60% 60%, #7f1d1d 0%, #090205 100%)',
+      },
+      layers: [
+        {
+          id: 'volc-3d',
+          name: '3D Volcano Crater',
+          type: 'three3d',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: true,
+          scenePreset: 'volcano-boss',
+          accentColor: '#ff4500',
+          secondaryColor: '#facc15',
+          skyColor: '#3b0910',
+          cameraAngle: 0.22,
+          cameraHeight: 4.0,
+          cameraDistance: 13.2,
+          fov: 48,
+          exposure: 1.35,
+          seed: 88,
+        },
+        {
+          id: 'avatar-boss',
+          name: 'Warrior Avatar (Shedletsky)',
+          type: 'image',
+          x: 1030,
+          y: 75,
+          width: 860,
+          height: 960,
+          rotation: -3,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          flipX: false,
+          robloxUser: 'Shedletsky',
+          robloxType: 'full',
+          objectFit: 'contain',
+          brightness: 1.05,
+          contrast: 1.18,
+          saturate: 1.25,
+          rimLightColor: '#ff5500',
+          rimLightSize: 36,
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.9)', blur: 40, offsetX: 0, offsetY: 24 },
+        },
+        {
+          id: 'embers-fx',
+          name: 'Fire Embers',
+          type: 'vfx',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 0.95,
+          visible: true,
+          locked: false,
+          fxType: 'embers',
+          color: '#ff9500',
+          secondaryColor: '#ff2e00',
+          intensity: 0.9,
+          count: 85,
+          seed: 314,
+          blendMode: 'screen',
+        },
+        {
+          id: 'vig-volc',
+          name: 'Dark Vignette',
+          type: 'vfx',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 0.85,
+          visible: true,
+          locked: true,
+          fxType: 'vignette',
+          color: 'rgba(8,2,4,0.85)',
+          intensity: 0.85,
+          blendMode: 'normal',
+        },
+        {
+          id: 'badge-raid',
+          name: 'Raid Tag',
+          type: 'badge',
+          x: 94,
+          y: 120,
+          width: 410,
+          height: 84,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'NEW FINAL BOSS',
+          badgeStyle: 'slanted',
+          bgStart: '#f97316',
+          bgEnd: '#b91c1c',
+          textColor: '#ffffff',
+          borderColor: '#090204',
+          borderWidth: 6,
+          fontSize: 40,
+          fontFamily: 'Lilita One',
+        },
+        {
+          id: 'title-inf-1',
+          name: 'Title Top',
+          type: 'text',
+          x: 84,
+          y: 235,
+          width: 1040,
+          height: 230,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'INFERNO',
+          fontFamily: 'Lilita One',
+          fontSize: 222,
+          fontWeight: 900,
+          letterSpacing: 3,
+          lineHeight: 0.9,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#fffbeb',
+          fillMid: '#fbbf24',
+          fillEnd: '#ef4444',
+          strokeColor: '#0b0305',
+          strokeWidth: 24,
+          extrudeDepth: 16,
+          extrudeColor: '#2c0707',
+          skewX: -7,
+          glowColor: 'rgba(255, 80, 0, 0.6)',
+          glowBlur: 34,
+        },
+        {
+          id: 'title-inf-2',
+          name: 'Title Bottom',
+          type: 'text',
+          x: 86,
+          y: 448,
+          width: 1040,
+          height: 240,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'RAID!',
+          fontFamily: 'Lilita One',
+          fontSize: 252,
+          fontWeight: 900,
+          letterSpacing: 4,
+          lineHeight: 0.9,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#ffffff',
+          fillMid: '#fed7aa',
+          fillEnd: '#f97316',
+          strokeColor: '#0b0305',
+          strokeWidth: 24,
+          extrudeDepth: 16,
+          extrudeColor: '#1f0606',
+          skewX: -7,
+          glowColor: 'rgba(255, 115, 0, 0.5)',
+          glowBlur: 28,
+        },
+      ],
+    },
+  },
+  {
+    id: 'mega-vault-tycoon',
+    name: 'Billionaire Vault Tycoon',
     category: 'Tycoon',
-    presetId: 'thumb-16-9',
-    accent: '#22c55e',
-    code: `<style>
-  .scene {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    background: radial-gradient(circle at 60% 35%, #4ade80 0%, #15803d 45%, #052e16 100%);
-    overflow: hidden;
-  }
-  .floor {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 290px;
-    border-top: 10px solid #0b0e17;
-  }
-  .title-box {
-    position: absolute;
-    left: 92px;
-    top: 145px;
-    transform: rotate(-5deg);
-    z-index: 20;
-  }
-  .t1 { font-size: 160px; display: block; }
-  .t2 { font-size: 196px; display: block; margin-top: -16px; }
-  .ceo {
-    position: absolute;
-    right: 170px;
-    bottom: 90px;
-    z-index: 16;
-  }
-  .cash-pill {
-    position: absolute;
-    left: 112px;
-    bottom: 130px;
-    font-size: 62px;
-    transform: rotate(3deg);
-    z-index: 24;
-  }
-  .vault {
-    position: absolute;
-    right: 540px;
-    bottom: 180px;
-    width: 340px;
-    height: 300px;
-    z-index: 12;
-  }
-</style>
-
-<div class="scene">
-  <div class="rbx-sunburst"></div>
-  <div class="rbx-halftone"></div>
-  <canvas id="tycoon-floor" class="floor" width="1920" height="290"></canvas>
-  <canvas id="coins-fx" width="1920" height="1080" style="position:absolute;inset:0;z-index:15"></canvas>
-
-  <!-- Glowing Cash Stack SVG -->
-  <svg class="vault rbx-glow-green" viewBox="0 0 320 260">
-    <g stroke="#0b0e17" stroke-width="9" stroke-linejoin="round">
-      <rect x="20" y="135" width="260" height="90" rx="14" fill="#16a34a"/>
-      <rect x="38" y="88" width="260" height="90" rx="14" fill="#22c55e"/>
-      <rect x="24" y="42" width="260" height="90" rx="14" fill="#4ade80"/>
-      <rect x="122" y="42" width="64" height="183" fill="#facc15"/>
-    </g>
-    <text x="154" y="106" text-anchor="middle" font-family="Lilita One, sans-serif" font-size="68" fill="#0b0e17">$</text>
-  </svg>
-
-  <div class="title-box">
-    <span class="rbx-title rbx-text-gold t1">BILLIONAIRE</span>
-    <span class="rbx-title rbx-text-emerald t2">TYCOON!</span>
-  </div>
-
-  <div class="rbx-badge rbx-robux-tag cash-pill">💸 $999,999,999</div>
-
-  <div id="ceo" class="ceo rbx-glow-gold"></div>
-  <div class="rbx-vignette"></div>
-</div>
-
-<script>
-  RbxThumb.drawStuds('#tycoon-floor', { color: '#334155', dark: '#0f172a', highlight: '#94a3b8', rows: 6, cols: 16 });
-  RbxThumb.drawParticles('#coins-fx', { type: 'coins', count: 44, minSize: 16, maxSize: 38 });
-  RbxThumb.drawBlockyCharacter('#ceo', {
-    skin: '#ffd6a5',
-    shirt: '#111827',
-    shirtAccent: '#facc15',
-    pants: '#111827',
-    hair: '#451a03',
-    face: 'cool',
-    pose: 'victory',
-    accessory: 'crown',
-    scale: 1.78
-  });
-</script>`,
+    scene: {
+      version: 2,
+      name: 'Billionaire Vault Tycoon',
+      width: 1920,
+      height: 1080,
+      background: {
+        type: 'gradient',
+        color: '#021c14',
+        gradient: 'radial-gradient(circle at 60% 40%, #065f46 0%, #020a08 100%)',
+      },
+      layers: [
+        {
+          id: 'vault-3d',
+          name: '3D Gold & Emerald Vault',
+          type: 'three3d',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: true,
+          scenePreset: 'treasure-vault',
+          accentColor: '#22c55e',
+          secondaryColor: '#fbbf24',
+          skyColor: '#064e3b',
+          cameraAngle: -0.35,
+          cameraHeight: 4.5,
+          cameraDistance: 12.6,
+          fov: 46,
+          exposure: 1.32,
+          seed: 55,
+        },
+        {
+          id: 'avatar-ceo',
+          name: 'CEO Avatar (Builderman)',
+          type: 'image',
+          x: 1040,
+          y: 95,
+          width: 830,
+          height: 930,
+          rotation: 2,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          flipX: false,
+          robloxUser: 'Builderman',
+          robloxType: 'full',
+          objectFit: 'contain',
+          brightness: 1.08,
+          contrast: 1.14,
+          saturate: 1.18,
+          rimLightColor: '#4ade80',
+          rimLightSize: 30,
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.8)', blur: 36, offsetX: 0, offsetY: 22 },
+        },
+        {
+          id: 'bokeh-gold',
+          name: 'Gold Shimmer',
+          type: 'vfx',
+          x: 0,
+          y: 0,
+          width: 1920,
+          height: 1080,
+          rotation: 0,
+          opacity: 0.78,
+          visible: true,
+          locked: false,
+          fxType: 'bokeh',
+          color: '#fde047',
+          secondaryColor: '#4ade80',
+          intensity: 0.72,
+          count: 46,
+          seed: 90,
+          blendMode: 'screen',
+        },
+        {
+          id: 'title-tyc-1',
+          name: 'Title Top',
+          type: 'text',
+          x: 84,
+          y: 195,
+          width: 1020,
+          height: 220,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'VAULT',
+          fontFamily: 'Lilita One',
+          fontSize: 228,
+          fontWeight: 900,
+          letterSpacing: 3,
+          lineHeight: 0.92,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#fef9c3',
+          fillMid: '#facc15',
+          fillEnd: '#d97706',
+          strokeColor: '#05110b',
+          strokeWidth: 22,
+          extrudeDepth: 16,
+          extrudeColor: '#291502',
+          skewX: -6,
+          glowColor: 'rgba(250,204,21,0.5)',
+          glowBlur: 28,
+        },
+        {
+          id: 'title-tyc-2',
+          name: 'Title Bottom',
+          type: 'text',
+          x: 84,
+          y: 410,
+          width: 1060,
+          height: 240,
+          rotation: -4,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'TYCOON!',
+          fontFamily: 'Lilita One',
+          fontSize: 238,
+          fontWeight: 900,
+          letterSpacing: 2,
+          lineHeight: 0.92,
+          align: 'left',
+          uppercase: true,
+          fillStart: '#dcfce7',
+          fillMid: '#4ade80',
+          fillEnd: '#15803d',
+          strokeColor: '#05110b',
+          strokeWidth: 22,
+          extrudeDepth: 16,
+          extrudeColor: '#052e16',
+          skewX: -6,
+          glowColor: 'rgba(34,197,94,0.5)',
+          glowBlur: 28,
+        },
+        {
+          id: 'badge-cash',
+          name: 'Cash Tag',
+          type: 'badge',
+          x: 102,
+          y: 710,
+          width: 500,
+          height: 98,
+          rotation: 2,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: '$999,999,999',
+          badgeStyle: 'pill',
+          bgStart: '#22c55e',
+          bgEnd: '#15803d',
+          textColor: '#ffffff',
+          borderColor: '#05110b',
+          borderWidth: 6,
+          fontSize: 52,
+          fontFamily: 'Lilita One',
+        },
+      ],
+    },
   },
   {
     id: 'square-game-icon',
-    name: 'Square Game Icon (1:1)',
+    name: 'Game Icon (512×512)',
     category: 'Game Icon',
-    presetId: 'icon-1-1',
-    accent: '#f59e0b',
-    code: `<style>
-  .scene {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    background: radial-gradient(circle at 50% 44%, #facc15 0%, #ea580c 52%, #7c2d12 100%);
-    overflow: hidden;
-  }
-  .pet-wrap {
-    position: absolute;
-    left: 50%;
-    top: 48%;
-    transform: translate(-50%, -52%) rotate(-4deg);
-    z-index: 12;
-  }
-  .icon-title {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 22px;
-    text-align: center;
-    font-size: 92px;
-    -webkit-text-stroke: 9px #0b0e17;
-    transform: rotate(-3deg);
-    z-index: 20;
-  }
-  .top-pill {
-    position: absolute;
-    left: 50%;
-    top: 18px;
-    transform: translateX(-50%) rotate(2deg);
-    font-size: 26px;
-    padding: 7px 20px;
-    border-width: 4px;
-    border-radius: 14px;
-    box-shadow: 0 5px 0 #0b0e17;
-    z-index: 20;
-  }
-</style>
-
-<div class="scene">
-  <div class="rbx-sunburst"></div>
-  <div class="rbx-speedlines"></div>
-  <canvas id="icon-fx" width="512" height="512" style="position:absolute;inset:0;z-index:10"></canvas>
-  <div class="rbx-badge rbx-badge-update top-pill">NEW!</div>
-  <div id="icon-pet" class="pet-wrap rbx-glow-gold"></div>
-  <div class="rbx-title rbx-text-gold icon-title">PET X</div>
-  <div class="rbx-vignette"></div>
-</div>
-
-<script>
-  RbxThumb.drawParticles('#icon-fx', { type: 'stars', count: 28, minSize: 6, maxSize: 18, colors: ['#fff7a8', '#ffffff', '#38e8ff'] });
-  RbxThumb.drawPet('#icon-pet', { style: 'dragon', rarity: 'legendary', scale: 1.38 });
-</script>`,
+    scene: {
+      version: 2,
+      name: 'Game Icon 512x512',
+      width: 512,
+      height: 512,
+      background: {
+        type: 'gradient',
+        color: '#090d1c',
+        gradient: 'radial-gradient(circle at 50% 45%, #1d4ed8 0%, #090d1c 100%)',
+      },
+      layers: [
+        {
+          id: 'icon-3d',
+          name: '3D Cyber Backdrop',
+          type: 'three3d',
+          x: 0,
+          y: 0,
+          width: 512,
+          height: 512,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: true,
+          scenePreset: 'cyber-arena',
+          accentColor: '#00d8ff',
+          secondaryColor: '#ff2a85',
+          skyColor: '#0d1533',
+          cameraAngle: 0.1,
+          cameraHeight: 4.0,
+          cameraDistance: 12.2,
+          fov: 50,
+          exposure: 1.35,
+          seed: 12,
+        },
+        {
+          id: 'icon-avatar',
+          name: 'Hero Close-Up',
+          type: 'image',
+          x: 42,
+          y: 26,
+          width: 428,
+          height: 440,
+          rotation: 0,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          flipX: false,
+          robloxUser: 'TanqR',
+          robloxType: 'bust',
+          objectFit: 'contain',
+          brightness: 1.08,
+          contrast: 1.15,
+          saturate: 1.22,
+          rimLightColor: '#00e5ff',
+          rimLightSize: 18,
+          shadow: { enabled: true, color: 'rgba(0,0,0,0.8)', blur: 20, offsetX: 0, offsetY: 10 },
+        },
+        {
+          id: 'icon-title',
+          name: 'Icon Title',
+          type: 'text',
+          x: 16,
+          y: 356,
+          width: 480,
+          height: 130,
+          rotation: -3,
+          opacity: 1,
+          visible: true,
+          locked: false,
+          text: 'BLADE X',
+          fontFamily: 'Lilita One',
+          fontSize: 112,
+          fontWeight: 900,
+          letterSpacing: 2,
+          lineHeight: 0.92,
+          align: 'center',
+          uppercase: true,
+          fillStart: '#fff8b8',
+          fillMid: '#ffbe0b',
+          fillEnd: '#fb5607',
+          strokeColor: '#070912',
+          strokeWidth: 12,
+          extrudeDepth: 8,
+          extrudeColor: '#260b02',
+          skewX: -5,
+          glowColor: 'rgba(255, 165, 0, 0.5)',
+          glowBlur: 18,
+        },
+      ],
+    },
   },
 ];

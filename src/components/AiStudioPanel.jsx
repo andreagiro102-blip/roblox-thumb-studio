@@ -1,0 +1,559 @@
+import React, { useEffect, useRef, useState } from 'react';
+import {
+  Camera,
+  Check,
+  KeyRound,
+  RefreshCw,
+  RotateCcw,
+  Send,
+  Settings,
+  Square,
+  Terminal,
+} from 'lucide-react';
+import { streamAiChat } from '../services/bridgeApi';
+
+const CLI_FALLBACK = {
+  antigravity: {
+    id: 'antigravity',
+    name: 'Antigravity',
+    command: 'agy',
+    badge: 'Google CLI',
+    status: 'not_installed',
+    installed: false,
+    models: [
+      { id: '', label: 'Default' },
+      { id: 'pro', label: 'Pro' },
+      { id: 'flash', label: 'Flash' },
+    ],
+  },
+  claude: {
+    id: 'claude',
+    name: 'Claude Code',
+    command: 'claude',
+    badge: 'Claude CLI',
+    status: 'not_installed',
+    installed: false,
+    models: [
+      { id: '', label: 'Default' },
+      { id: 'sonnet', label: 'Sonnet' },
+      { id: 'opus', label: 'Opus' },
+      { id: 'haiku', label: 'Haiku' },
+    ],
+  },
+  codex: {
+    id: 'codex',
+    name: 'Codex',
+    command: 'codex',
+    badge: 'Codex CLI',
+    status: 'not_installed',
+    installed: false,
+    models: [
+      { id: '', label: 'Default' },
+      { id: 'gpt-5.4', label: 'GPT-5.4' },
+      { id: 'gpt-5.3-codex', label: 'GPT-5.3 Codex' },
+      { id: 'o4-mini', label: 'o4-mini' },
+    ],
+  },
+};
+
+const API_PROVIDER_IDS = ['gemini-api', 'anthropic-api', 'openai-api', 'custom-api'];
+
+function cleanSummary(text) {
+  if (!text) return '';
+  return text.replace(/```[\s\S]*?```/g, '').trim();
+}
+
+export function AiStudioPanel({
+  bridgeOnline,
+  bridgeUrl,
+  cliProviders,
+  apiConfig,
+  onUpdateApiConfig,
+  onRefreshBridge,
+  onOpenSettings,
+  scene,
+  onApplyScene,
+  capturePreview,
+}) {
+  const providers = cliProviders || CLI_FALLBACK;
+  const [mode, setMode] = useState('cli'); // 'cli' | 'api'
+  const [cliId, setCliId] = useState('codex');
+  const [apiId, setApiId] = useState('gemini-api');
+  const [cliModels, setCliModels] = useState({ antigravity: '', claude: '', codex: '' });
+  const [sessions, setSessions] = useState({ antigravity: null, claude: null, codex: null });
+  const [useAccountUsage, setUseAccountUsage] = useState(true);
+  const [autoApply, setAutoApply] = useState(true);
+  const [attachPreview, setAttachPreview] = useState(false);
+
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [streaming, setStreaming] = useState(false);
+  const [statusLine, setStatusLine] = useState('');
+
+  const abortRef = useRef(null);
+  const endRef = useRef(null);
+  const autoSelectedRef = useRef(false);
+
+  useEffect(() => {
+    if (autoSelectedRef.current || !cliProviders) return;
+    const ready = ['antigravity', 'claude', 'codex'].find(
+      (id) => cliProviders[id]?.status === 'ready'
+    );
+    if (ready) {
+      setCliId(ready);
+      autoSelectedRef.current = true;
+    }
+  }, [cliProviders]);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth' });
+  }, [messages, statusLine]);
+
+  const activeCli = providers[cliId] || CLI_FALLBACK[cliId];
+  const activeApi = apiConfig[apiId];
+
+  const stop = () => {
+    abortRef.current?.abort();
+    abortRef.current = null;
+    setStreaming(false);
+    setStatusLine('');
+  };
+
+  const resetChat = () => {
+    setSessions((prev) => ({ ...prev, [cliId]: null }));
+    setMessages([]);
+  };
+
+  const send = async () => {
+    const text = input.trim();
+    if (!text || streaming) return;
+
+    if (mode === 'cli' && !bridgeOnline) {
+      onOpenSettings?.('bridge');
+      return;
+    }
+    if (mode === 'api' && !activeApi?.apiKey && apiId !== 'custom-api') {
+      onOpenSettings?.('keys');
+      return;
+    }
+
+    setInput('');
+    const userId = `u-${Date.now()}`;
+    const botId = `a-${Date.now() + 1}`;
+    const labelName = mode === 'cli' ? activeCli.name : activeApi.label;
+
+    setMessages((prev) => [
+      ...prev,
+      { id: userId, role: 'user', text },
+      {
+        id: botId,
+        role: 'assistant',
+        providerLabel: labelName,
+        text: '',
+        extractedScene: null,
+        applied: false,
+        streaming: true,
+      },
+    ]);
+
+    setStreaming(true);
+    setStatusLine(`Connessione a ${labelName}...`);
+
+    let previewDataUrl = null;
+    if (attachPreview && capturePreview) {
+      setStatusLine('Cattura anteprima canvas...');
+      previewDataUrl = await capturePreview();
+    }
+
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    try {
+      await streamAiChat({
+        bridgeOnline,
+        bridgeUrl,
+        signal: controller.signal,
+        payload:
+          mode === 'cli'
+            ? {
+                mode: 'cli',
+                provider: cliId,
+                message: text,
+                currentScene: scene,
+                model: cliModels[cliId] || '',
+                sessionId: sessions[cliId] || null,
+                useAccountUsage,
+                previewDataUrl,
+                syncWorkspace: true,
+              }
+            : {
+                mode: 'api',
+                provider: apiId,
+                apiKey: activeApi.apiKey,
+                baseUrl: activeApi.baseUrl,
+                model: activeApi.model,
+                message: text,
+                currentScene: scene,
+                previewDataUrl,
+                syncWorkspace: bridgeOnline,
+              },
+        onStatus: (s) => setStatusLine(s),
+        onSession: (sid) => setSessions((prev) => ({ ...prev, [cliId]: sid })),
+        onDelta: (delta) => {
+          setStatusLine('');
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botId ? { ...m, text: m.text + delta } : m))
+          );
+        },
+        onDone: ({ fullText, extractedScene, sessionId }) => {
+          if (sessionId && mode === 'cli') {
+            setSessions((prev) => ({ ...prev, [cliId]: sessionId }));
+          }
+          let applied = false;
+          if (extractedScene && autoApply) {
+            onApplyScene?.(extractedScene, `${labelName}`);
+            applied = true;
+          }
+          setMessages((prev) =>
+            prev.map((m) =>
+              m.id === botId
+                ? {
+                    ...m,
+                    text: fullText || m.text,
+                    extractedScene: extractedScene || null,
+                    applied,
+                    streaming: false,
+                  }
+                : m
+            )
+          );
+        },
+        onError: (errText) => {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botId ? { ...m, error: errText, streaming: false } : m))
+          );
+        },
+      });
+    } catch (err) {
+      if (err.name !== 'AbortError') {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === botId ? { ...m, error: err.message, streaming: false } : m))
+        );
+      } else {
+        setMessages((prev) =>
+          prev.map((m) => (m.id === botId ? { ...m, streaming: false } : m))
+        );
+      }
+    } finally {
+      abortRef.current = null;
+      setStreaming(false);
+      setStatusLine('');
+    }
+  };
+
+  return (
+    <div className="ai-panel">
+      <div className="ai-config-head">
+        {/* Account CLI vs Direct API Key Toggle */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+          <div className="mode-switch" style={{ flex: 1 }}>
+            <button className={mode === 'cli' ? 'active' : ''} onClick={() => setMode('cli')}>
+              <Terminal size={12} /> Account CLI
+            </button>
+            <button className={mode === 'api' ? 'active' : ''} onClick={() => setMode('api')}>
+              <KeyRound size={12} /> API Key
+            </button>
+          </div>
+          <button
+            className="icon-btn"
+            onClick={() => onOpenSettings?.(mode === 'api' ? 'keys' : 'bridge')}
+            title="Configura API Keys e Bridge"
+          >
+            <Settings size={13} />
+          </button>
+          <button className="icon-btn" onClick={onRefreshBridge} title="Rileva CLI">
+            <RefreshCw size={12} />
+          </button>
+          <button className="icon-btn" onClick={resetChat} title="Nuova sessione">
+            <RotateCcw size={12} />
+          </button>
+        </div>
+
+        {/* Provider Selector */}
+        {mode === 'cli' ? (
+          <>
+            <div className="provider-pills">
+              {['antigravity', 'claude', 'codex'].map((id) => {
+                const p = providers[id] || CLI_FALLBACK[id];
+                const dotClass =
+                  !bridgeOnline || !p.installed
+                    ? 'dot-off'
+                    : p.status === 'ready'
+                    ? 'dot-ok'
+                    : 'dot-warn';
+                const sub = !bridgeOnline
+                  ? 'Offline'
+                  : !p.installed
+                  ? 'Mancante'
+                  : p.status === 'ready'
+                  ? 'Pronto'
+                  : 'Login';
+                return (
+                  <button
+                    key={id}
+                    className={`provider-pill ${cliId === id ? 'selected' : ''}`}
+                    onClick={() => setCliId(id)}
+                  >
+                    <div className="provider-pill-top">
+                      <span>{p.name}</span>
+                      <span className={`dot ${dotClass}`} />
+                    </div>
+                    <span className="provider-pill-sub">{sub}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+              <label className="check-inline" style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                <input
+                  type="checkbox"
+                  checked={useAccountUsage}
+                  onChange={(e) => setUseAccountUsage(e.target.checked)}
+                />
+                <span>Usa abbonamento account</span>
+              </label>
+
+              <select
+                className="field-select"
+                style={{ height: 24, fontSize: 11 }}
+                value={cliModels[cliId] || ''}
+                onChange={(e) => setCliModels((prev) => ({ ...prev, [cliId]: e.target.value }))}
+              >
+                {(activeCli.models || [{ id: '', label: 'Default' }]).map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.label}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            {!bridgeOnline ? (
+              <div className="notice-box">
+                Bridge locale offline. Avvia <code>npm run bridge</code> oppure passa alla tab{' '}
+                <strong>API Key</strong> (funziona anche senza bridge).
+              </div>
+            ) : !activeCli.installed ? (
+              <div className="notice-box">
+                <code>{activeCli.command}</code> non trovata. {activeCli.installHint}
+              </div>
+            ) : activeCli.status === 'login_required' ? (
+              <div className="notice-box">{activeCli.authDetail}</div>
+            ) : null}
+          </>
+        ) : (
+          <>
+            <div className="provider-pills cols-4">
+              {API_PROVIDER_IDS.map((id) => {
+                const cfg = apiConfig[id];
+                const hasKey = Boolean(cfg?.apiKey) || id === 'custom-api';
+                return (
+                  <button
+                    key={id}
+                    className={`provider-pill ${apiId === id ? 'selected' : ''}`}
+                    onClick={() => setApiId(id)}
+                  >
+                    <div className="provider-pill-top">
+                      <span>{cfg.label}</span>
+                      <span className={`dot ${hasKey ? 'dot-ok' : 'dot-warn'}`} />
+                    </div>
+                    <span className="provider-pill-sub">{cfg.model || 'Imposta modello'}</span>
+                  </button>
+                );
+              })}
+            </div>
+
+            <div style={{ display: 'flex', gap: 5 }}>
+              <input
+                type="password"
+                className="field-input"
+                style={{ flex: 1, height: 26, fontSize: 11 }}
+                value={activeApi.apiKey || ''}
+                placeholder={`Incolla ${activeApi.label} Key...`}
+                onChange={(e) =>
+                  onUpdateApiConfig({
+                    ...apiConfig,
+                    [apiId]: { ...activeApi, apiKey: e.target.value },
+                  })
+                }
+              />
+              {activeApi.models?.length > 0 ? (
+                <select
+                  className="field-select"
+                  style={{ height: 26, fontSize: 11, maxWidth: 132 }}
+                  value={activeApi.model}
+                  onChange={(e) =>
+                    onUpdateApiConfig({
+                      ...apiConfig,
+                      [apiId]: { ...activeApi, model: e.target.value },
+                    })
+                  }
+                >
+                  {activeApi.models.map((m) => (
+                    <option key={m} value={m}>
+                      {m}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  className="field-input"
+                  style={{ width: 118, height: 26, fontSize: 11 }}
+                  value={activeApi.model || ''}
+                  placeholder="Model ID"
+                  onChange={(e) =>
+                    onUpdateApiConfig({
+                      ...apiConfig,
+                      [apiId]: { ...activeApi, model: e.target.value },
+                    })
+                  }
+                />
+              )}
+            </div>
+
+            {apiId === 'custom-api' && (
+              <input
+                className="field-input"
+                style={{ height: 26, fontSize: 11 }}
+                value={activeApi.baseUrl || ''}
+                placeholder="Base URL (es. https://openrouter.ai/api/v1)"
+                onChange={(e) =>
+                  onUpdateApiConfig({
+                    ...apiConfig,
+                    [apiId]: { ...activeApi, baseUrl: e.target.value },
+                  })
+                }
+              />
+            )}
+          </>
+        )}
+      </div>
+
+      {/* Messages */}
+      <div className="ai-messages">
+        {messages.length === 0 ? (
+          <div className="ai-empty">
+            <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
+              Genera o modifica layer con l’AI
+            </div>
+            Ogni modifica genera layer reali 3D, Avatar, Testo e VFX che puoi poi spostare,
+            ingrandire e rifinire a mano sul canvas.
+          </div>
+        ) : (
+          messages.map((m) =>
+            m.role === 'user' ? (
+              <div key={m.id} className="chat-msg user">
+                {m.text}
+              </div>
+            ) : (
+              <div key={m.id} className={`chat-msg assistant ${m.error ? 'error' : ''}`}>
+                <div
+                  style={{
+                    display: 'flex',
+                    justifyContent: 'space-between',
+                    marginBottom: 4,
+                    fontSize: 10.5,
+                    color: 'var(--text-muted)',
+                  }}
+                >
+                  <span>{m.providerLabel}</span>
+                  {m.streaming && <span>Generazione...</span>}
+                </div>
+
+                {m.error ? (
+                  <div>{m.error}</div>
+                ) : (
+                  <>
+                    <div>
+                      {cleanSummary(m.text) ||
+                        (m.streaming ? statusLine || 'Generazione scena...' : 'Scena aggiornata.')}
+                    </div>
+                    {m.extractedScene && (
+                      <div className="apply-bar">
+                        <span style={{ color: m.applied ? '#4ade80' : 'var(--text-secondary)' }}>
+                          {m.applied
+                            ? `Applicata (${m.extractedScene.layers?.length || 0} layers)`
+                            : `Scena pronta (${m.extractedScene.layers?.length || 0} layers)`}
+                        </span>
+                        <button
+                          className="btn btn-blue"
+                          style={{ height: 22, padding: '0 8px', fontSize: 11 }}
+                          onClick={() => onApplyScene?.(m.extractedScene, m.providerLabel)}
+                        >
+                          <Check size={11} /> {m.applied ? 'Riapplica' : 'Applica'}
+                        </button>
+                      </div>
+                    )}
+                  </>
+                )}
+              </div>
+            )
+          )
+        )}
+        {streaming && statusLine && (
+          <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>{statusLine}</div>
+        )}
+        <div ref={endRef} />
+      </div>
+
+      {/* Composer */}
+      <div className="ai-composer">
+        <div className="composer-wrap">
+          <textarea
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                send();
+              }
+            }}
+            placeholder="Descrivi la thumbnail o la modifica (es. 'Cambia lo sfondo in vulcano lava, usa l'avatar Builderman a destra e titolo MEGA BOSS')..."
+          />
+          {streaming ? (
+            <button className="btn btn-outline" onClick={stop}>
+              <Square size={11} /> Stop
+            </button>
+          ) : (
+            <button className="btn btn-primary" disabled={!input.trim()} onClick={send}>
+              <Send size={12} />
+            </button>
+          )}
+        </div>
+
+        <div className="composer-meta">
+          <label className="check-inline">
+            <input
+              type="checkbox"
+              checked={autoApply}
+              onChange={(e) => setAutoApply(e.target.checked)}
+            />
+            <span>Auto-applica</span>
+          </label>
+          <label
+            className="check-inline"
+            title="Allega uno screenshot del canvas corrente per feedback visivo"
+          >
+            <input
+              type="checkbox"
+              checked={attachPreview}
+              onChange={(e) => setAttachPreview(e.target.checked)}
+            />
+            <Camera size={11} />
+            <span>Vision preview</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  );
+}

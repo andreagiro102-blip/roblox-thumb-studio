@@ -1,60 +1,38 @@
 # BloxThumb Studio
 
-**AI-Native Roblox Thumbnail & Game Icon Studio** — crea thumbnail Roblox ad alto impatto con il codice, usando direttamente i tuoi account **Antigravity**, **Claude Code** e **Codex** (senza API key a consumo!).
+**Editor interattivo a layer + 3D WebGL + AI per Thumbnail e Icone Roblox.**
 
-## Funzionalità Principali
+## Caratteristiche
 
-- **Chat AI Laterale Multi-Provider (Account Usage)**:
-  - Rileva e si collega automaticamente alle tue CLI locali autenticate:
-    - **Antigravity** (`agy -p --output-format stream-json`)
-    - **Claude Code** (`claude -p --output-format stream-json`)
-    - **OpenAI Codex** (`codex exec --json`)
-  - Modalità **Account Usage (No API Key)** attiva di default: usa l'abbonamento/quota del tuo account Google Antigravity, Claude Pro/Max o ChatGPT/Codex.
-  - Streaming in tempo reale, memoria di sessione multi-turno, **Auto-Apply** al canvas e opzione **Allega anteprima visiva**.
-- **Motore Codice Roblox (`RbxThumb` SDK)**:
-  - Risoluzioni ufficiali Roblox: **1920×1080 (16:9 Thumbnail)**, **512×512 (Game Icon)**, **1280×720**, **1080×1920**.
-  - Classi pronte stile front-page Roblox (`.rbx-title`, `.rbx-text-gold`, `.rbx-sunburst`, `.rbx-speedlines`, `.rbx-badge-update`, rim-light glow).
-  - Generatori procedurali integrati (`RbxThumb.drawBlockyCharacter`, `RbxThumb.drawPet`, `RbxThumb.drawStuds`, `RbxThumb.drawParticles`).
-  - **Import Avatar Roblox Reali**: inserisci qualsiasi username o User ID Roblox — il proxy locale evita errori CORS e permette l'esportazione PNG pulita.
-  - **Safe Zones + Roblox Discover Feed Preview**: verifica subito la leggibilità anche in miniatura!
-  - **Export PNG nativo** ad alta risoluzione con 1 click.
-- **Pronto per GitHub Pages + Local Bridge**:
-  - Include workflow `.github/workflows/deploy.yml` per pubblicare la web app su GitHub Pages.
-  - Anche quando aperta da GitHub Pages, si collega automaticamente al tuo **Local AI Bridge** (`http://127.0.0.1:3847`) se lo avvii con `npm run bridge`.
-- **AI-First Workspace Hot-Reload**:
-  - Ogni modifica viene sincronizzata con `thumbnails/active.html`.
-  - Apri questa cartella da terminale con Antigravity, Claude Code o Codex (guidati da `AGENTS.md` / `CLAUDE.md`): ogni modifica a `thumbnails/active.html` aggiorna la preview in tempo reale!
+- **Canvas Interattivo Completo (stile Figma / Photopea)**:
+  - Clicca qualsiasi elemento sul canvas per selezionarlo, **trascinalo** con guide magnetiche di allineamento (snap), **ridimensionalo** con le 8 maniglie (con scala proporzionale del testo), **ruotalo** e fai **doppio click** sui testi per modificarli direttamente sul canvas.
+  - Scorciatoie da tastiera: `Ctrl+Z` / `Ctrl+Shift+Z` (Undo/Redo), `Ctrl+D` (Duplica), `Delete` (Elimina), Frecce (`1px`, con `Shift` = `10px`), `Ctrl+Rotella` (Zoom).
+  - Trascina qualsiasi render PNG da Blender o Roblox Studio direttamente sul canvas.
+- **Motore 3D WebGL (Three.js) + Avatar 3D Roblox Reali**:
+  - 5 ambientazioni 3D WebGL PBR reali con texture Roblox Stud, luci a 3 punti, ombre morbide e ACES Filmic tone mapping (`Cyber Arena`, `Sky Island`, `Volcano Crater`, `Tower Obby`, `Gold Vault`) con controlli di orbita/altezza/distanza camera ed esposizione.
+  - Importazione diretta di **Avatar 3D Roblox reali** (720×720 PNG trasparenti dall'API ufficiale Roblox via proxy CORS-safe) con rim-light, contrasto, saturazione e outline regolabili.
+  - Tipografia 3D estrusa multi-livello + VFX procedurali (fulmini, scintille, bokeh, lens flare, speedlines, vignette) + layer **Codice HTML/CSS** personalizzato.
+- **AI Studio: Account CLI + API Keys Dirette**:
+  - **Modalità Account CLI (No API Key)** tramite bridge locale: si collega automaticamente a **Antigravity (`agy`)**, **Claude Code (`claude`)** e **Codex (`codex`)** usando l'abbonamento del tuo account.
+  - **Modalità API Key Diretta**: supporta **Gemini API**, **Claude API**, **OpenAI API** e qualsiasi endpoint **OpenAI-compatible / OpenRouter / Ollama** (chiavi salvate solo nel `localStorage` del browser; funziona anche standalone su GitHub Pages senza bridge).
+  - **Vision Preview** opzionale + **Hot-Reload** del file `thumbnails/active.scene.json` per agenti AI esterni.
 
----
-
-## Avvio Rapido (Locale)
+## Avvio
 
 ```bash
 npm install
-npm run dev
+npm run dev       # Web App + Local Bridge (http://localhost:5173)
 ```
 
-Apri `http://localhost:5173` — Web App + Local AI Bridge partono insieme e rilevano automaticamente `agy`, `claude` e `codex`.
+Oppure in modalità produzione singolo processo:
 
-### Modalità Produzione / Singolo Processo
 ```bash
 npm run build
-npm start
+npm start         # http://127.0.0.1:3847
 ```
-Apri `http://127.0.0.1:3847`.
 
-### Uso con GitHub Pages + Local Bridge
-1. Fai push del repo su GitHub (branch `main`) e abilita **Settings → Pages → Source: GitHub Actions**.
-2. Quando apri la tua web app su `https://<tuo-utente>.github.io/<repo>/`, avvia sul tuo PC:
-   ```bash
-   npm run bridge
-   ```
-3. La web app su GitHub Pages si connetterà automaticamente al bridge locale per usare i tuoi account Antigravity, Claude Code e Codex e l'API avatar Roblox!
+Per usare GitHub Pages con gli account CLI locali e il proxy Avatar Roblox:
 
----
-
-## Requisiti CLI (solo per i provider che vuoi usare)
-
-- **Antigravity**: installa `agy` e accedi con `agy login`
-- **Claude Code**: installa `claude` e accedi con `claude login`
-- **Codex**: `npm i -g @openai/codex` e accedi con `codex login`
+```bash
+npm run bridge    # Espone il bridge locale su http://127.0.0.1:3847
+```
