@@ -27,6 +27,7 @@ import {
   THREE_SCENE_PRESETS,
   VFX_TYPES,
   createDefaultLayer,
+  createEmptyScene,
   normalizeScene,
   reflowSceneToSize,
 } from '../shared/sceneCore.js';
@@ -60,7 +61,7 @@ function readSceneDisk() {
       if (parsed) return parsed;
     } catch {}
   }
-  return structuredClone(TEMPLATES[0].scene);
+  return createEmptyScene();
 }
 
 function writeSceneDisk(scene) {
@@ -103,6 +104,23 @@ const TOOLS = [
           type: 'object',
           description: 'Complete Scene v2 object ({ version: 2, name, width, height, background, layers: [...] }).',
         },
+      },
+    },
+  },
+  {
+    name: 'bloxthumb_clear_scene',
+    description:
+      'Reset the canvas to a clean blank canvas (0 layers), optionally setting a preset (thumb-16-9, icon-1-1, banner-hd, vertical-9-16) or custom width/height.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        preset: {
+          type: 'string',
+          enum: ['thumb-16-9', 'icon-1-1', 'banner-hd', 'vertical-9-16'],
+        },
+        width: { type: 'number' },
+        height: { type: 'number' },
+        name: { type: 'string' },
       },
     },
   },
@@ -340,6 +358,28 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
             },
           ],
         };
+      }
+    }
+
+    if (name === 'bloxthumb_clear_scene') {
+      try {
+        const data = await bridgeRequest('/api/agent/clear', {
+          method: 'POST',
+          body: {
+            preset: args.preset,
+            width: args.width,
+            height: args.height,
+            name: args.name,
+            agentName,
+          },
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(data.summary, null, 2) }] };
+      } catch {
+        const found = args.preset ? PRESETS.find((p) => p.id === args.preset) : null;
+        const w = found ? found.width : Number(args.width) || 1920;
+        const h = found ? found.height : Number(args.height) || 1080;
+        const saved = writeSceneDisk(createEmptyScene(w, h, args.name || 'Nuova Thumbnail'));
+        return { content: [{ type: 'text', text: JSON.stringify({ savedToDisk: true, width: saved.width, height: saved.height, layers: 0 }, null, 2) }] };
       }
     }
 

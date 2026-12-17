@@ -6,9 +6,10 @@ You (as an AI agent) are expected to do 90%+ of the design, 3D staging, avatar s
 ## 1. Preferred Way to Control BloxThumb Studio Directly
 
 ### Option A: Official MCP Server (Recommended)
-This repo includes `.mcp.json` pointing to `node server/mcp.js`.
-When connected, you have 12 live tools:
+This repo includes `.mcp.json` pointing to `node server/mcp.js` (and supports 1-click auto-setup via `node bin/bloxthumb.js setup --all`).
+When connected, you have 13 live tools:
 - `bloxthumb_list_catalog` — Discover all 9 Three.js 3D worlds, 12 VFX types, 7 GFX shapes, 5 frames, 9 fonts, text style presets, and 8 templates.
+- `bloxthumb_clear_scene` — Reset to a clean blank canvas (0 layers, default startup state), optionally setting format preset or custom dimensions.
 - `bloxthumb_get_scene` — Inspect current canvas dimensions, background, and all layers + IDs.
 - `bloxthumb_set_scene` — Replace the entire Scene v2 JSON and hot-reload the live browser canvas immediately.
 - `bloxthumb_apply_template` — Load a starter 3D template (`cyber-blade-clash`, `sky-island-simulator`, `volcano-boss-raid`, `mega-vault-tycoon`, `square-game-icon`, `haunted-doors-horror`, `moonlit-anime-dojo`, `rainbow-tower-obby`).
@@ -22,6 +23,7 @@ When connected, you have 12 live tools:
 Make sure the Studio server is running (`npm start` or `npm run dev` on `http://127.0.0.1:3847`):
 ```bash
 node cli.js status
+node cli.js clear --format thumb-16-9
 node cli.js catalog
 node cli.js template moonlit-anime-dojo
 node cli.js layer patch dojo-title-1 --json '{"text":"KATANA X"}'

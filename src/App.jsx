@@ -5,6 +5,7 @@ import {
   Cpu,
   Download,
   Eye,
+  FilePlus2,
   Grid,
   Magnet,
   Redo2,
@@ -16,12 +17,12 @@ import {
 } from 'lucide-react';
 import {
   createDefaultLayer,
+  createEmptyScene,
   normalizeScene,
   PRESETS,
   reflowSceneToSize,
   uid,
 } from './engine/sceneSchema';
-import { TEMPLATES } from './engine/templates';
 import { InteractiveCanvas } from './components/InteractiveCanvas';
 import { LayersSidebar } from './components/LayersSidebar';
 import { AiStudioPanel } from './components/AiStudioPanel';
@@ -41,9 +42,9 @@ import {
 } from './services/bridgeApi';
 
 export default function App() {
-  const [scene, setScene] = useState(() => structuredClone(TEMPLATES[0].scene));
+  const [scene, setScene] = useState(() => createEmptyScene());
   const [selectedId, setSelectedId] = useState(null);
-  const [history, setHistory] = useState(() => [structuredClone(TEMPLATES[0].scene)]);
+  const [history, setHistory] = useState(() => [createEmptyScene()]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
   // Left Rail: Layers | Assets | Proprietà (human polish)
@@ -208,6 +209,19 @@ export default function App() {
       unsub();
     };
   }, [bridgeOnline, bridgeUrl, commitScene, showToast]);
+
+  // Reset to a clean blank canvas (preserves current format by default)
+  const handleNewBlankCanvas = useCallback(
+    (width = null, height = null) => {
+      const w = width || sceneRef.current.width || 1920;
+      const h = height || sceneRef.current.height || 1080;
+      commitScene(createEmptyScene(w, h));
+      setSelectedId(null);
+      setZoomMode('fit');
+      showToast(`Nuovo canvas vuoto (${w}×${h})`);
+    },
+    [commitScene, showToast]
+  );
 
   // Smart Aspect-Ratio Format Reflow — NEVER breaks layout when switching 16:9 <-> 1:1 <-> 9:16!
   const handleResizeScene = useCallback(
@@ -526,6 +540,14 @@ export default function App() {
             <span className="brand-name">BloxThumb</span>
           </div>
 
+          <button
+            className="btn btn-outline"
+            onClick={() => handleNewBlankCanvas()}
+            title="Inizia da un canvas vuoto (0 layer)"
+          >
+            <FilePlus2 size={13} /> Nuovo
+          </button>
+
           <select
             className="field-select"
             value={activePresetId}
@@ -693,6 +715,7 @@ export default function App() {
           onDeleteLayer={handleDeleteLayer}
           onDuplicateLayer={handleDuplicateLayer}
           onMoveLayer={handleMoveLayer}
+          onNewBlank={() => handleNewBlankCanvas()}
           onApplyTemplate={(tpl) => {
             commitScene(structuredClone(tpl.scene));
             setSelectedId(null);
@@ -718,6 +741,8 @@ export default function App() {
             onDeleteLayer={handleDeleteLayer}
             onMoveLayer={handleMoveLayer}
             onOpenInspector={() => setLeftTab('inspector')}
+            onOpenTemplates={() => setLeftTab('assets')}
+            onAddQuickLayer={(type) => handleAddLayer(type)}
             onDropImageFile={handleUploadImageFile}
             bridgeUrl={bridgeUrl}
             zoomMode={zoomMode}
@@ -805,6 +830,7 @@ export default function App() {
               bridgePaths={bridgePaths}
               agentActivity={agentActivity}
               onToast={showToast}
+              onOpenInstall={() => setSettingsModal({ open: true, tab: 'install' })}
             />
           </div>
         </aside>

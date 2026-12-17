@@ -98,6 +98,24 @@ export async function fetchAgentStatus(bridgeUrl) {
   return await res.json();
 }
 
+export async function fetchMcpSetupStatus(bridgeUrl) {
+  const res = await fetch(resolveApiUrl(bridgeUrl, '/api/setup/mcp'));
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function runMcpAutoSetup(bridgeUrl, target) {
+  const res = await fetch(resolveApiUrl(bridgeUrl, '/api/setup/mcp'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ target }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
 export async function triggerAgentTestRender(bridgeUrl) {
   const res = await fetch(resolveApiUrl(bridgeUrl, '/api/agent/render'), {
     method: 'POST',

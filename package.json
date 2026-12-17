@@ -1,17 +1,24 @@
 {
   "name": "bloxthumb-studio",
-  "version": "1.0.0",
+  "version": "3.1.0",
   "private": true,
   "type": "module",
-  "description": "AI-powered Roblox Thumbnail Studio with code-based rendering and automatic Antigravity, Claude Code, and Codex CLI integration using your account subscription.",
+  "bin": {
+    "bloxthumb": "./bin/bloxthumb.js",
+    "bloxthumb-mcp": "./server/mcp.js",
+    "bloxthumb-cli": "./cli.js"
+  },
+  "description": "AI-First Roblox Thumbnail Studio with Three.js 3D worlds, MCP & CLI Agent control, Account CLI, and Direct API Keys.",
   "scripts": {
     "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js\" \"vite\"",
     "dev:web": "vite",
     "bridge": "node server/index.js",
     "mcp": "node server/mcp.js",
     "cli": "node cli.js",
+    "setup": "node bin/bloxthumb.js setup",
+    "launch": "node bin/bloxthumb.js start",
     "build": "vite build",
-    "start": "node server/index.js --serve-dist",
+    "start": "node bin/bloxthumb.js start",
     "preview": "vite preview"
   },
   "dependencies": {

@@ -1,0 +1,13 @@
+services:
+  bloxthumb:
+    build: .
+    container_name: bloxthumb-studio
+    ports:
+      - "3847:3847"
+    environment:
+      - PORT=3847
+      - SERVE_DIST=1
+    volumes:
+      - ./thumbnails:/app/thumbnails
+      - ./exports:/app/exports
+    restart: unless-stopped

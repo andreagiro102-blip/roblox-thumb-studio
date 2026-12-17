@@ -148,6 +148,23 @@ export function uid(prefix = 'layer') {
   return `${prefix}_${Math.random().toString(36).slice(2, 9)}`;
 }
 
+export function createEmptyScene(width = 1920, height = 1080, name = 'Nuova Thumbnail') {
+  const w = Math.max(256, Math.min(3840, Math.round(Number(width) || 1920)));
+  const h = Math.max(256, Math.min(3840, Math.round(Number(height) || 1080)));
+  return {
+    version: 2,
+    name,
+    width: w,
+    height: h,
+    background: {
+      type: 'solid',
+      color: '#0c0e14',
+      gradient: 'radial-gradient(circle at 50% 45%, #161925 0%, #090b10 100%)',
+    },
+    layers: [],
+  };
+}
+
 export function createDefaultLayer(type, overrides = {}) {
   const base = {
     id: uid(type),

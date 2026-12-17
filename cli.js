@@ -68,7 +68,8 @@ Commands:
   catalog                                 List all 3D worlds, VFX, shapes, frames, fonts, templates
   scene get [--summary]                   Print current active scene JSON (or compact summary)
   scene set <file.json>                   Apply complete Scene v2 JSON file live to canvas
-  template <id>                           Load a starter template live (e.g. cyber-blade-clash)
+  clear [--format preset|WxH]             Reset canvas to a clean blank state (0 layers)
+  template <id>                           Load a starter template live (e.g. cyber-blade-clash, blank)
   format <preset|WxH> [--no-reflow]       Switch resolution with smart reflow (e.g. icon-1-1, 1080x1920)
   avatar <user> [--type full|bust|headshot] [--add] [--json '{...}']
   layer add --json '{...}' [--index N]    Add a layer (three3d|image|text|badge|shape|frame|vfx|code)
@@ -107,6 +108,15 @@ async function main() {
       console.log(JSON.stringify(flags.summary ? data.summary : data.scene, null, 2));
       return;
     }
+    if (sub === 'clear') {
+      const dimMatch = flags.format ? /^(\d+)x(\d+)$/i.exec(String(flags.format)) : null;
+      const body = dimMatch
+        ? { width: Number(dimMatch[1]), height: Number(dimMatch[2]), agentName: AGENT_NAME }
+        : { preset: flags.format || undefined, agentName: AGENT_NAME };
+      const data = await api('/api/agent/clear', { method: 'POST', body });
+      console.log(JSON.stringify(data.summary, null, 2));
+      return;
+    }
     if (sub === 'set') {
       if (!arg3) {
         console.error('Usage: node cli.js scene set <file.json>');
@@ -121,6 +131,16 @@ async function main() {
       console.log(JSON.stringify(data.summary, null, 2));
       return;
     }
+  }
+
+  if (cmd === 'clear') {
+    const dimMatch = flags.format ? /^(\d+)x(\d+)$/i.exec(String(flags.format)) : null;
+    const body = dimMatch
+      ? { width: Number(dimMatch[1]), height: Number(dimMatch[2]), agentName: AGENT_NAME }
+      : { preset: flags.format || undefined, agentName: AGENT_NAME };
+    const data = await api('/api/agent/clear', { method: 'POST', body });
+    console.log(JSON.stringify(data.summary, null, 2));
+    return;
   }
 
   if (cmd === 'template') {

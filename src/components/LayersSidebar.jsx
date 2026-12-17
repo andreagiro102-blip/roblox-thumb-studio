@@ -7,6 +7,7 @@ import {
   Copy,
   Eye,
   EyeOff,
+  FilePlus2,
   Frame,
   Gamepad2,
   Image as ImageIcon,
@@ -57,6 +58,7 @@ export function LayersSidebar({
   onDeleteLayer,
   onDuplicateLayer,
   onMoveLayer,
+  onNewBlank,
   onApplyTemplate,
   onUploadImageFile,
   onReplaceImageFile,
@@ -203,6 +205,11 @@ export function LayersSidebar({
           </div>
 
           <div className="layers-list">
+            {layersTopDown.length === 0 && (
+              <div className="layers-empty-state">
+                Nessun layer sul canvas. Usa la <strong>Chat AI</strong> a destra o aggiungi un blocco qui sopra.
+              </div>
+            )}
             {layersTopDown.map((layer) => {
               const Icon = LAYER_ICONS[layer.type] || Layers;
               const isSelected = layer.id === selectedId;
@@ -451,8 +458,24 @@ export function LayersSidebar({
 
           {/* Starter 3D Templates */}
           <div>
-            <div className="section-label">Template 3D Studio ({TEMPLATES.length})</div>
+            <div className="section-label">Canvas & Template 3D ({TEMPLATES.length})</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <button
+                className="template-card template-card-blank"
+                onClick={() => onNewBlank?.()}
+              >
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                  <span style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                    <FilePlus2 size={12} /> Canvas Vuoto (Predefinito)
+                  </span>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {scene.width}×{scene.height}
+                  </span>
+                </div>
+                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                  0 layers · Inizia da zero con AI o blocchi manuali
+                </span>
+              </button>
               {TEMPLATES.map((tpl) => (
                 <button
                   key={tpl.id}

@@ -1,6 +1,10 @@
-import React, { useState } from 'react';
-import { Activity, Camera, Check, Copy, Cpu, Plug, Terminal } from 'lucide-react';
-import { triggerAgentTestRender } from '../services/bridgeApi';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Activity, Camera, Check, Copy, Cpu, Download, Plug, Terminal, Wand2 } from 'lucide-react';
+import {
+  fetchMcpSetupStatus,
+  runMcpAutoSetup,
+  triggerAgentTestRender,
+} from '../services/bridgeApi';
 
 function CopySnippet({ label, code }) {
   const [copied, setCopied] = useState(false);
@@ -28,13 +32,46 @@ export function AgentControlPanel({
   bridgePaths,
   agentActivity,
   onToast,
+  onOpenInstall,
 }) {
   const [clientTab, setClientTab] = useState('claude'); // 'claude' | 'codex' | 'antigravity' | 'cli'
   const [testingRender, setTestingRender] = useState(false);
+  const [mcpTargets, setMcpTargets] = useState(null);
+  const [configuringId, setConfiguringId] = useState('');
 
   const effectiveBridge = bridgeUrl || 'http://127.0.0.1:3847';
   const mcpPath = (bridgePaths?.mcpScript || 'server/mcp.js').replace(/\\/g, '/');
   const cliPath = (bridgePaths?.cliScript || 'cli.js').replace(/\\/g, '/');
+
+  const refreshMcpStatus = useCallback(async () => {
+    if (!bridgeOnline) {
+      setMcpTargets(null);
+      return;
+    }
+    try {
+      const data = await fetchMcpSetupStatus(bridgeUrl);
+      setMcpTargets(data.targets || null);
+    } catch {
+      setMcpTargets(null);
+    }
+  }, [bridgeOnline, bridgeUrl]);
+
+  useEffect(() => {
+    refreshMcpStatus();
+  }, [refreshMcpStatus]);
+
+  const handleAutoConfigure = async (targetId) => {
+    setConfiguringId(targetId);
+    try {
+      const data = await runMcpAutoSetup(bridgeUrl, targetId);
+      setMcpTargets(data.targets || null);
+      onToast?.(`MCP configurato automaticamente per ${data.result?.name || targetId}`);
+    } catch (err) {
+      onToast?.(`Errore setup MCP: ${err.message}`);
+    } finally {
+      setConfiguringId('');
+    }
+  };
 
   const claudeCmd = `claude mcp add bloxthumb-studio -- node "${mcpPath}"`;
   const codexToml = `[mcp_servers.bloxthumb-studio]
@@ -56,13 +93,13 @@ BLOXTHUMB_BRIDGE_URL = "${effectiveBridge}"`;
   }
 }`;
 
-  const cliExamples = `# Stato + lista mondi 3D / VFX / template
+  const cliExamples = `# Stato + canvas vuoto + lista mondi 3D / VFX
 node "${cliPath}" status
+node "${cliPath}" clear --format thumb-16-9
 node "${cliPath}" catalog
 
 # Modifica live il canvas + scatta screenshot visivo
 node "${cliPath}" template moonlit-anime-dojo
-node "${cliPath}" layer patch dojo-title-1 --json '{"text":"BLADE"}'
 node "${cliPath}" format icon-1-1
 node "${cliPath}" render --out .bloxthumb/preview.png
 node "${cliPath}" export --name final-thumb`;
@@ -105,10 +142,51 @@ node "${cliPath}" export --name final-thumb`;
         </div>
       </div>
 
-      {/* Quick Connect Configs */}
+      {/* 1-Click Automatic MCP Installer */}
+      <div>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
+          <div className="section-label" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: 5 }}>
+            <Wand2 size={11} /> Auto-Configura MCP (1 click)
+          </div>
+          <button
+            className="btn"
+            style={{ height: 22, padding: '0 6px', fontSize: 10.5 }}
+            onClick={() => onOpenInstall?.()}
+          >
+            <Download size={10} /> Opzioni Installa
+          </button>
+        </div>
+        <div className="mcp-auto-grid">
+          {['antigravity', 'claude', 'codex', 'cursor'].map((id) => {
+            const info = mcpTargets?.[id];
+            const label = info?.name || id;
+            const configured = Boolean(info?.configured);
+            const busy = configuringId === id;
+            return (
+              <button
+                key={id}
+                className={`mcp-auto-btn ${configured ? 'configured' : ''}`}
+                disabled={!bridgeOnline || busy}
+                onClick={() => handleAutoConfigure(id)}
+                title={info ? `Scrive la config MCP in ${info.configPath}` : 'Avvia il Bridge locale'}
+              >
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontWeight: 600 }}>
+                  <span className={`dot ${configured ? 'dot-ok' : info?.dirExists ? 'dot-warn' : 'dot-off'}`} />
+                  {label}
+                </span>
+                <span style={{ fontSize: 10, color: configured ? '#4ade80' : 'var(--text-muted)' }}>
+                  {busy ? '...' : configured ? 'Attivo' : 'Collega'}
+                </span>
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* Manual Config Snippets */}
       <div>
         <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Plug size={11} /> Collega il tuo Agente AI (1 click)
+          <Plug size={11} /> Configurazione Manuale / CLI
         </div>
         <div className="mode-switch cols-4-switch" style={{ marginBottom: 8 }}>
           <button className={clientTab === 'claude' ? 'active' : ''} onClick={() => setClientTab('claude')}>
@@ -142,6 +220,7 @@ node "${cliPath}" export --name final-thumb`;
       {/* Capabilities summary */}
       <div className="agent-tools-grid">
         {[
+          'bloxthumb_clear_scene',
           'bloxthumb_get_scene',
           'bloxthumb_set_scene',
           'bloxthumb_add_layer',

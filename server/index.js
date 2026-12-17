@@ -18,10 +18,12 @@ import {
   THREE_SCENE_PRESETS,
   VFX_TYPES,
   createDefaultLayer,
+  createEmptyScene,
   normalizeScene,
   reflowSceneToSize,
 } from '../shared/sceneCore.js';
 import { TEMPLATES } from '../shared/templates.js';
+import { configureMcpTarget, getMcpSetupStatus } from './setupMcp.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -95,10 +97,10 @@ function readCurrentScene() {
       const parsed = normalizeScene(JSON.parse(raw));
       if (parsed) return parsed;
     } catch {
-      // fall back to default template
+      // fall back to blank canvas
     }
   }
-  const fallback = structuredClone(TEMPLATES[0].scene);
+  const fallback = createEmptyScene();
   writeCurrentScene(fallback, { broadcast: false });
   return fallback;
 }
@@ -224,7 +226,7 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
     service: 'bloxthumb-bridge',
-    version: '3.0.0',
+    version: '3.1.0',
     port: PORT,
     workspaceFile: 'thumbnails/active.scene.json',
     readyCount,
@@ -233,11 +235,38 @@ app.get('/api/health', async (_req, res) => {
       rootDir: ROOT_DIR,
       mcpScript: path.join(ROOT_DIR, 'server', 'mcp.js'),
       cliScript: path.join(ROOT_DIR, 'cli.js'),
+      binScript: path.join(ROOT_DIR, 'bin', 'bloxthumb.js'),
       sceneFile: ACTIVE_SCENE_FILE,
       exportsDir: EXPORTS_DIR,
     },
     providers,
   });
+});
+
+app.get('/api/setup/mcp', (_req, res) => {
+  res.json({
+    ok: true,
+    bridgeUrl: `http://127.0.0.1:${PORT}`,
+    targets: getMcpSetupStatus(`http://127.0.0.1:${PORT}`),
+  });
+});
+
+app.post('/api/setup/mcp', (req, res) => {
+  try {
+    const { target } = req.body || {};
+    if (!target) {
+      return res.status(400).json({ ok: false, error: 'target is required (antigravity|claude|codex|cursor)' });
+    }
+    const result = configureMcpTarget(target, { bridgeUrl: `http://127.0.0.1:${PORT}` });
+    recordActivity('Setup Wizard', 'configure_mcp', `${result.name} → ${result.configPath}`);
+    res.json({
+      ok: true,
+      result,
+      targets: getMcpSetupStatus(`http://127.0.0.1:${PORT}`),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
 });
 
 app.get('/api/providers', async (_req, res) => {
@@ -394,14 +423,47 @@ app.post('/api/agent/format', (req, res) => {
   }
 });
 
+app.post('/api/agent/clear', (req, res) => {
+  try {
+    const { preset, width, height, name = 'Nuova Thumbnail', agentName = 'External AI Agent' } = req.body || {};
+    const cur = readCurrentScene();
+    let targetW = Number(width) || cur.width || 1920;
+    let targetH = Number(height) || cur.height || 1080;
+    if (preset) {
+      const found = PRESETS.find(
+        (p) =>
+          p.id === preset ||
+          p.shortLabel.toLowerCase() === String(preset).toLowerCase()
+      );
+      if (found) {
+        targetW = found.width;
+        targetH = found.height;
+      }
+    }
+    const blank = createEmptyScene(targetW, targetH, name);
+    const saved = writeCurrentScene(blank, { broadcast: true, source: 'agent', agentName });
+    recordActivity(agentName, 'clear_scene', `Canvas vuoto (${saved.width}×${saved.height})`);
+    res.json({ ok: true, scene: saved, summary: summarizeScene(saved) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/agent/template', (req, res) => {
   try {
     const { id, agentName = 'External AI Agent' } = req.body || {};
+    if (id === 'blank' || id === 'empty') {
+      const cur = readCurrentScene();
+      const blank = createEmptyScene(cur.width, cur.height);
+      const saved = writeCurrentScene(blank, { broadcast: true, source: 'agent', agentName });
+      recordActivity(agentName, 'clear_scene', `Canvas vuoto (${saved.width}×${saved.height})`);
+      return res.json({ ok: true, template: 'blank', scene: saved, summary: summarizeScene(saved) });
+    }
     const tpl = TEMPLATES.find((t) => t.id === id);
     if (!tpl) {
       return res.status(404).json({
         ok: false,
-        error: `Template "${id}" not found. Valid: ${TEMPLATES.map((t) => t.id).join(', ')}`,
+        error: `Template "${id}" not found. Valid: blank, ${TEMPLATES.map((t) => t.id).join(', ')}`,
       });
     }
     const saved = writeCurrentScene(structuredClone(tpl.scene), {

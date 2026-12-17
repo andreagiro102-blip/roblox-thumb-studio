@@ -12,14 +12,18 @@ import {
   AlignCenterVertical,
   ArrowDown,
   ArrowUp,
+  Box,
   Copy,
   FlipHorizontal,
+  LayoutGrid,
   Lock,
   RotateCw,
   Sliders,
   ThumbsUp,
   Trash2,
+  Type,
   Unlock,
+  Upload,
   Users,
   X,
 } from 'lucide-react';
@@ -47,6 +51,8 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onDeleteLayer,
     onMoveLayer,
     onOpenInspector,
+    onOpenTemplates,
+    onAddQuickLayer,
     onDropImageFile,
     bridgeUrl,
     zoomMode,
@@ -61,6 +67,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
 ) {
   const viewportRef = useRef(null);
   const stageRef = useRef(null);
+  const emptyUploadRef = useRef(null);
   const [fitScale, setFitScale] = useState(0.5);
   const [editingTextId, setEditingTextId] = useState(null);
   const [snapLines, setSnapLines] = useState({ x: null, y: null });
@@ -566,6 +573,60 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
 
         {/* Non-Exported Interactive UI Overlay */}
         <div className="stage-overlay-layer">
+          {scene.layers.length === 0 && (
+            <div
+              className="empty-stage-overlay"
+              onPointerDown={(e) => e.stopPropagation()}
+            >
+              <input
+                ref={emptyUploadRef}
+                type="file"
+                accept="image/*"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onDropImageFile?.(file);
+                  e.target.value = '';
+                }}
+              />
+              <div className="empty-stage-card">
+                <div className="empty-stage-title">
+                  Canvas vuoto · {scene.width}×{scene.height}
+                </div>
+                <div className="empty-stage-sub">
+                  Descrivi la thumbnail nella <strong>Chat AI</strong> a destra, collega un agente{' '}
+                  <strong>MCP/CLI</strong>, trascina un PNG qui o aggiungi il primo elemento:
+                </div>
+                <div className="empty-stage-actions">
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => onAddQuickLayer?.('three3d')}
+                  >
+                    <Box size={13} /> Mondo 3D
+                  </button>
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => onAddQuickLayer?.('text')}
+                  >
+                    <Type size={13} /> Titolo 3D
+                  </button>
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => emptyUploadRef.current?.click()}
+                  >
+                    <Upload size={13} /> Carica PNG
+                  </button>
+                  <button
+                    className="btn btn-outline"
+                    onClick={() => onOpenTemplates?.()}
+                  >
+                    <LayoutGrid size={13} /> Template
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+
           {showSafeZones && (
             <div className="safezone-overlay">
               <div className="safezone-grid" />
