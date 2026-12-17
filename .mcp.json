@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "bloxthumb-studio": {
+      "command": "node",
+      "args": ["server/mcp.js"],
+      "env": {
+        "BLOXTHUMB_BRIDGE_URL": "http://127.0.0.1:3847"
+      }
+    }
+  }
+}

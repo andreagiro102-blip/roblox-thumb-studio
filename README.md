@@ -1,38 +1,48 @@
 # BloxThumb Studio
 
-**Editor interattivo a layer + 3D WebGL + AI per Thumbnail e Icone Roblox.**
+**AI-First Roblox Thumbnail & Game Icon Studio** built with real **Three.js WebGL 3D** environments, official **Roblox 3D Avatar & Game Icon** rendering, Figma-style direct canvas polish, **Account CLI + Direct API Keys**, and **Direct External AI Agent Control (MCP Server + CLI + REST API)**.
 
-## Caratteristiche
+## Core Features
+- **AI-First Persistent Workflow**: Dedicated right-hand AI Studio (`Chat AI` + `Agenti MCP/CLI`) that stays alive while you tweak elements on the canvas.
+- **Direct AI Agent Control (MCP + CLI + REST API)**:
+  - Official stdio **MCP Server** (`server/mcp.js` + `.mcp.json`) with 12 tools (`get_scene`, `set_scene`, `add_layer`, `update_layer`, `remove_layer`, `reorder_layer`, `set_format`, `apply_template`, `fetch_roblox_avatar`, `list_catalog`, `render_preview`, `export_thumbnail`).
+  - **Live Vision Feedback (`render_preview`)**: External agents (Antigravity, Claude Code, Codex, Cursor) can request a real WebGL+DOM screenshot from the open browser tab, inspect it visually, refine the layout, and export full-res PNG/JPG to `exports/`.
+  - **Standalone Agent CLI** (`node cli.js ...`) for terminal-based agents with zero setup.
+- **Zero-Breakage Smart Aspect Reflow**: Switch seamlessly between `1920×1080` (16:9), `512×512` (1:1 Game Icon), `1280×720` (HD), and `1080×1920` (9:16 Vertical) — all layers, 3D backdrops, avatars, and 3D typography automatically reflow and rescale cleanly.
+- **9 Real Three.js WebGL 3D Worlds**: `cyber-arena`, `floating-island`, `volcano-boss`, `neon-obby`, `treasure-vault`, `haunted-mansion`, `space-station`, `anime-dojo`, `city-heist`.
+- **8 Editable Layer Types**: 3D World, Roblox 3D Avatar / Game Icon / PNG, 3D Extruded GFX Text (with 7 one-click style presets), Badges, GFX Callout Shapes (arrows, VS split, starburst, stat card), Readability Frames, 12 VFX Effects, and Custom HTML/CSS Code layers.
+- **Account Subscription CLI + Direct API Keys**:
+  - Auto-detects **Antigravity (`agy`)**, **Claude Code (`claude`)**, and **Codex (`codex`)** using your existing account subscription.
+  - Supports **Gemini API**, **Anthropic Claude API**, **OpenAI API**, and **Custom / OpenRouter / Ollama** keys (stored only in browser `localStorage`).
 
-- **Canvas Interattivo Completo (stile Figma / Photopea)**:
-  - Clicca qualsiasi elemento sul canvas per selezionarlo, **trascinalo** con guide magnetiche di allineamento (snap), **ridimensionalo** con le 8 maniglie (con scala proporzionale del testo), **ruotalo** e fai **doppio click** sui testi per modificarli direttamente sul canvas.
-  - Scorciatoie da tastiera: `Ctrl+Z` / `Ctrl+Shift+Z` (Undo/Redo), `Ctrl+D` (Duplica), `Delete` (Elimina), Frecce (`1px`, con `Shift` = `10px`), `Ctrl+Rotella` (Zoom).
-  - Trascina qualsiasi render PNG da Blender o Roblox Studio direttamente sul canvas.
-- **Motore 3D WebGL (Three.js) + Avatar 3D Roblox Reali**:
-  - 5 ambientazioni 3D WebGL PBR reali con texture Roblox Stud, luci a 3 punti, ombre morbide e ACES Filmic tone mapping (`Cyber Arena`, `Sky Island`, `Volcano Crater`, `Tower Obby`, `Gold Vault`) con controlli di orbita/altezza/distanza camera ed esposizione.
-  - Importazione diretta di **Avatar 3D Roblox reali** (720×720 PNG trasparenti dall'API ufficiale Roblox via proxy CORS-safe) con rim-light, contrasto, saturazione e outline regolabili.
-  - Tipografia 3D estrusa multi-livello + VFX procedurali (fulmini, scintille, bokeh, lens flare, speedlines, vignette) + layer **Codice HTML/CSS** personalizzato.
-- **AI Studio: Account CLI + API Keys Dirette**:
-  - **Modalità Account CLI (No API Key)** tramite bridge locale: si collega automaticamente a **Antigravity (`agy`)**, **Claude Code (`claude`)** e **Codex (`codex`)** usando l'abbonamento del tuo account.
-  - **Modalità API Key Diretta**: supporta **Gemini API**, **Claude API**, **OpenAI API** e qualsiasi endpoint **OpenAI-compatible / OpenRouter / Ollama** (chiavi salvate solo nel `localStorage` del browser; funziona anche standalone su GitHub Pages senza bridge).
-  - **Vision Preview** opzionale + **Hot-Reload** del file `thumbnails/active.scene.json` per agenti AI esterni.
-
-## Avvio
+## Quick Start
 
 ```bash
 npm install
-npm run dev       # Web App + Local Bridge (http://localhost:5173)
-```
-
-Oppure in modalità produzione singolo processo:
-
-```bash
 npm run build
-npm start         # http://127.0.0.1:3847
+npm start
+```
+Open `http://127.0.0.1:3847`.
+
+## Connect an External AI Agent
+
+### Claude Code
+```bash
+claude mcp add bloxthumb-studio -- node server/mcp.js
 ```
 
-Per usare GitHub Pages con gli account CLI locali e il proxy Avatar Roblox:
+### Codex (`~/.codex/config.toml`)
+```toml
+[mcp_servers.bloxthumb-studio]
+command = "node"
+args = ["C:/path/to/roblox-thumb-studio/server/mcp.js"]
+```
 
+### Shell Agent CLI (No MCP needed)
 ```bash
-npm run bridge    # Espone il bridge locale su http://127.0.0.1:3847
+node cli.js status
+node cli.js template haunted-doors-horror
+node cli.js format icon-1-1
+node cli.js render --out .bloxthumb/preview.png
+node cli.js export --name my-icon
 ```

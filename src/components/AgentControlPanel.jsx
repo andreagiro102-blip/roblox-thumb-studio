@@ -1,0 +1,190 @@
+import React, { useState } from 'react';
+import { Activity, Camera, Check, Copy, Cpu, Plug, Terminal } from 'lucide-react';
+import { triggerAgentTestRender } from '../services/bridgeApi';
+
+function CopySnippet({ label, code }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard?.writeText(code).catch(() => {});
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1600);
+  };
+  return (
+    <div className="agent-snippet">
+      <div className="agent-snippet-head">
+        <span>{label}</span>
+        <button className="btn" style={{ height: 22, padding: '0 6px', fontSize: 10.5 }} onClick={copy}>
+          {copied ? <Check size={11} /> : <Copy size={11} />} {copied ? 'Copiato' : 'Copia'}
+        </button>
+      </div>
+      <pre className="agent-code">{code}</pre>
+    </div>
+  );
+}
+
+export function AgentControlPanel({
+  bridgeOnline,
+  bridgeUrl,
+  bridgePaths,
+  agentActivity,
+  onToast,
+}) {
+  const [clientTab, setClientTab] = useState('claude'); // 'claude' | 'codex' | 'antigravity' | 'cli'
+  const [testingRender, setTestingRender] = useState(false);
+
+  const effectiveBridge = bridgeUrl || 'http://127.0.0.1:3847';
+  const mcpPath = (bridgePaths?.mcpScript || 'server/mcp.js').replace(/\\/g, '/');
+  const cliPath = (bridgePaths?.cliScript || 'cli.js').replace(/\\/g, '/');
+
+  const claudeCmd = `claude mcp add bloxthumb-studio -- node "${mcpPath}"`;
+  const codexToml = `[mcp_servers.bloxthumb-studio]
+command = "node"
+args = ["${mcpPath}"]
+
+[mcp_servers.bloxthumb-studio.env]
+BLOXTHUMB_BRIDGE_URL = "${effectiveBridge}"`;
+
+  const agyJson = `{
+  "mcpServers": {
+    "bloxthumb-studio": {
+      "command": "node",
+      "args": ["${mcpPath}"],
+      "env": {
+        "BLOXTHUMB_BRIDGE_URL": "${effectiveBridge}"
+      }
+    }
+  }
+}`;
+
+  const cliExamples = `# Stato + lista mondi 3D / VFX / template
+node "${cliPath}" status
+node "${cliPath}" catalog
+
+# Modifica live il canvas + scatta screenshot visivo
+node "${cliPath}" template moonlit-anime-dojo
+node "${cliPath}" layer patch dojo-title-1 --json '{"text":"BLADE"}'
+node "${cliPath}" format icon-1-1
+node "${cliPath}" render --out .bloxthumb/preview.png
+node "${cliPath}" export --name final-thumb`;
+
+  const runSelfTest = async () => {
+    setTestingRender(true);
+    try {
+      const res = await triggerAgentTestRender(bridgeUrl);
+      onToast?.(`Snapshot salvato: ${res.relativePath} (${Math.round(res.bytes / 1024)} KB)`);
+    } catch (err) {
+      onToast?.(`Test fallito: ${err.message}`);
+    } finally {
+      setTestingRender(false);
+    }
+  };
+
+  return (
+    <div className="agent-panel">
+      {/* Live Status Card */}
+      <div className="agent-status-card">
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600 }}>
+            <span className={`dot ${bridgeOnline ? 'dot-ok' : 'dot-off'}`} />
+            <span>{bridgeOnline ? 'Agent API & Live Renderer Attivi' : 'Bridge Locale Offline'}</span>
+          </div>
+          <button
+            className="btn btn-outline"
+            style={{ height: 24, fontSize: 10.5, padding: '0 7px' }}
+            disabled={!bridgeOnline || testingRender}
+            onClick={runSelfTest}
+            title="Verifica che un agente AI possa scattare screenshot del canvas live"
+          >
+            <Camera size={11} /> {testingRender ? 'Render...' : 'Test Vision'}
+          </button>
+        </div>
+        <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
+          Qualsiasi agente esterno (Antigravity, Claude Code, Codex, Cursor) può controllare
+          questo canvas via <strong>MCP</strong>, <strong>CLI</strong> o <strong>REST API</strong>,
+          vedere il risultato in tempo reale ed esportare PNG.
+        </div>
+      </div>
+
+      {/* Quick Connect Configs */}
+      <div>
+        <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <Plug size={11} /> Collega il tuo Agente AI (1 click)
+        </div>
+        <div className="mode-switch cols-4-switch" style={{ marginBottom: 8 }}>
+          <button className={clientTab === 'claude' ? 'active' : ''} onClick={() => setClientTab('claude')}>
+            Claude
+          </button>
+          <button className={clientTab === 'codex' ? 'active' : ''} onClick={() => setClientTab('codex')}>
+            Codex
+          </button>
+          <button className={clientTab === 'antigravity' ? 'active' : ''} onClick={() => setClientTab('antigravity')}>
+            AGY
+          </button>
+          <button className={clientTab === 'cli' ? 'active' : ''} onClick={() => setClientTab('cli')}>
+            CLI
+          </button>
+        </div>
+
+        {clientTab === 'claude' && (
+          <CopySnippet label="Claude Code (terminale o .mcp.json già pronto)" code={claudeCmd} />
+        )}
+        {clientTab === 'codex' && (
+          <CopySnippet label="Codex (~/.codex/config.toml)" code={codexToml} />
+        )}
+        {clientTab === 'antigravity' && (
+          <CopySnippet label="Antigravity / Cursor (mcp_config.json)" code={agyJson} />
+        )}
+        {clientTab === 'cli' && (
+          <CopySnippet label="Agent CLI (senza MCP, usa solo shell)" code={cliExamples} />
+        )}
+      </div>
+
+      {/* Capabilities summary */}
+      <div className="agent-tools-grid">
+        {[
+          'bloxthumb_get_scene',
+          'bloxthumb_set_scene',
+          'bloxthumb_add_layer',
+          'bloxthumb_update_layer',
+          'bloxthumb_set_format',
+          'bloxthumb_fetch_roblox_avatar',
+          'bloxthumb_render_preview',
+          'bloxthumb_export_thumbnail',
+        ].map((t) => (
+          <span key={t} className="tool-chip">
+            <Cpu size={10} /> {t.replace('bloxthumb_', '')}
+          </span>
+        ))}
+      </div>
+
+      {/* Live External Agent Activity Feed */}
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 110 }}>
+        <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+          <Activity size={11} /> Attività Agenti Live ({agentActivity.length})
+        </div>
+        <div className="agent-feed">
+          {agentActivity.length === 0 ? (
+            <div className="agent-feed-empty">
+              <Terminal size={14} style={{ opacity: 0.5 }} />
+              <span>Nessuna chiamata esterna ancora. Collega un agente MCP o esegui <code>node cli.js status</code>.</span>
+            </div>
+          ) : (
+            agentActivity.map((ev) => (
+              <div key={ev.id} className="agent-feed-row">
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                  <span style={{ fontWeight: 600, color: 'var(--text)' }}>{ev.agent}</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </span>
+                </div>
+                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
+                  <code>{ev.action}</code> {ev.detail ? `· ${ev.detail}` : ''}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}

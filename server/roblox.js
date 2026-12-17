@@ -77,8 +77,8 @@ export async function getRobloxAvatarUrl(usernameOrId, { type = 'full', size = 7
   }
   const json = await res.json();
   const imageUrl = json?.data?.[0]?.imageUrl;
-  if (!imageUrl) {
-    throw new Error('Roblox avatar thumbnail is not ready or unavailable');
+  if (!imageUrl || imageUrl.includes('UnapprovedImage')) {
+    throw new Error(`Roblox avatar for "${user.name}" is moderated or unavailable`);
   }
 
   thumbUrlCache.set(cacheKey, imageUrl);

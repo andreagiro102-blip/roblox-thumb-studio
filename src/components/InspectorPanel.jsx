@@ -1,6 +1,23 @@
 import React, { useRef } from 'react';
-import { FlipHorizontal, Lock, Trash2, Unlock, Upload } from 'lucide-react';
-import { FONTS, THREE_SCENE_PRESETS, VFX_TYPES } from '../engine/sceneSchema';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  FlipHorizontal,
+  FlipVertical,
+  Lock,
+  Maximize2,
+  Trash2,
+  Unlock,
+  Upload,
+} from 'lucide-react';
+import {
+  FONTS,
+  FRAME_TYPES,
+  SHAPE_TYPES,
+  TEXT_STYLE_PRESETS,
+  THREE_SCENE_PRESETS,
+  VFX_TYPES,
+} from '../engine/sceneSchema';
 
 function NumInput({ label, value, onChange, step = 1, min, max }) {
   return (
@@ -63,6 +80,7 @@ export function InspectorPanel({
   scene,
   layer,
   onUpdateScene,
+  onResizeScene,
   onUpdateLayer,
   onDeleteLayer,
   onReplaceImageFile,
@@ -73,9 +91,9 @@ export function InspectorPanel({
     return (
       <div className="inspector-scroll">
         <div className="prop-group">
-          <div className="section-label">Canvas / Documento</div>
+          <div className="section-label">Documento / Canvas</div>
           <div className="prop-field">
-            <label>Nome Progetto</label>
+            <label>Nome Thumbnail</label>
             <input
               className="field-input"
               value={scene.name || ''}
@@ -88,14 +106,14 @@ export function InspectorPanel({
               value={scene.width}
               min={256}
               max={3840}
-              onChange={(w) => onUpdateScene({ width: Math.max(256, w) })}
+              onChange={(w) => onResizeScene?.(Math.max(256, w), scene.height)}
             />
             <NumInput
               label="Altezza (px)"
               value={scene.height}
               min={256}
               max={3840}
-              onChange={(h) => onUpdateScene({ height: Math.max(256, h) })}
+              onChange={(h) => onResizeScene?.(scene.width, Math.max(256, h))}
             />
           </div>
           <ColorInput
@@ -108,9 +126,9 @@ export function InspectorPanel({
             }
           />
         </div>
-        <div style={{ color: 'var(--text-muted)', lineHeight: 1.5 }}>
-          Clicca qualsiasi elemento sul canvas o nella lista Layers a sinistra per spostarlo,
-          ridimensionarlo, ruotarlo e modificarne le proprietà.
+        <div style={{ color: 'var(--text-muted)', lineHeight: 1.5, fontSize: 11.5 }}>
+          Clicca un elemento sul canvas per spostarlo, ridimensionarlo o rifinirlo qui. La chat AI
+          a destra rimane sempre attiva mentre modifichi.
         </div>
       </div>
     );
@@ -122,7 +140,7 @@ export function InspectorPanel({
     <div className="inspector-scroll">
       {/* Layer Header */}
       <div className="prop-group">
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           <input
             className="field-input"
             style={{ flex: 1, fontWeight: 600 }}
@@ -142,6 +160,34 @@ export function InspectorPanel({
             title="Elimina layer"
           >
             <Trash2 size={13} />
+          </button>
+        </div>
+
+        {/* Quick Align Row */}
+        <div style={{ display: 'flex', gap: 4 }}>
+          <button
+            className="btn btn-outline"
+            style={{ flex: 1, height: 24, fontSize: 10.5 }}
+            onClick={() => upd({ x: Math.round((scene.width - layer.width) / 2) })}
+            title="Centra X"
+          >
+            <AlignCenterHorizontal size={11} /> Centra X
+          </button>
+          <button
+            className="btn btn-outline"
+            style={{ flex: 1, height: 24, fontSize: 10.5 }}
+            onClick={() => upd({ y: Math.round((scene.height - layer.height) / 2) })}
+            title="Centra Y"
+          >
+            <AlignCenterVertical size={11} /> Centra Y
+          </button>
+          <button
+            className="icon-btn"
+            style={{ height: 24, width: 28, border: '1px solid var(--border)' }}
+            onClick={() => upd({ x: 0, y: 0, width: scene.width, height: scene.height })}
+            title="Adatta a tutto il canvas"
+          >
+            <Maximize2 size={11} />
           </button>
         </div>
 
@@ -185,7 +231,7 @@ export function InspectorPanel({
       {/* ---- THREE.JS 3D WORLD INSPECTOR ---- */}
       {layer.type === 'three3d' && (
         <div className="prop-group">
-          <div className="section-label">Scena WebGL 3D</div>
+          <div className="section-label">Scena WebGL 3D (9 Ambienti)</div>
           <div className="prop-field">
             <label>Ambiente 3D</label>
             <select
@@ -200,68 +246,29 @@ export function InspectorPanel({
               ))}
             </select>
           </div>
-          <ColorInput
-            label="Luce Primaria / Neon"
-            value={layer.accentColor}
-            onChange={(accentColor) => upd({ accentColor })}
-          />
-          <ColorInput
-            label="Luce Secondaria"
-            value={layer.secondaryColor}
-            onChange={(secondaryColor) => upd({ secondaryColor })}
-          />
-          <ColorInput
-            label="Cielo / Atmosfera"
-            value={layer.skyColor}
-            onChange={(skyColor) => upd({ skyColor })}
-          />
-          <SliderInput
-            label="Orbita Camera"
-            value={layer.cameraAngle ?? 0.35}
-            min={-1.4}
-            max={1.4}
-            step={0.04}
-            onChange={(cameraAngle) => upd({ cameraAngle })}
-          />
-          <SliderInput
-            label="Altezza Camera"
-            value={layer.cameraHeight ?? 4.2}
-            min={1.2}
-            max={9}
-            step={0.2}
-            onChange={(cameraHeight) => upd({ cameraHeight })}
-          />
-          <SliderInput
-            label="Distanza Camera"
-            value={layer.cameraDistance ?? 13}
-            min={7}
-            max={22}
-            step={0.3}
-            onChange={(cameraDistance) => upd({ cameraDistance })}
-          />
-          <SliderInput
-            label="Esposizione (ACES)"
-            value={layer.exposure ?? 1.25}
-            min={0.6}
-            max={2.0}
-            step={0.05}
-            onChange={(exposure) => upd({ exposure })}
-          />
+          <ColorInput label="Luce Primaria / Neon" value={layer.accentColor} onChange={(accentColor) => upd({ accentColor })} />
+          <ColorInput label="Luce Secondaria" value={layer.secondaryColor} onChange={(secondaryColor) => upd({ secondaryColor })} />
+          <ColorInput label="Cielo / Atmosfera" value={layer.skyColor} onChange={(skyColor) => upd({ skyColor })} />
+          <SliderInput label="Orbita Camera" value={layer.cameraAngle ?? 0.35} min={-1.4} max={1.4} step={0.04} onChange={(cameraAngle) => upd({ cameraAngle })} />
+          <SliderInput label="Altezza Camera" value={layer.cameraHeight ?? 4.2} min={1.2} max={9} step={0.2} onChange={(cameraHeight) => upd({ cameraHeight })} />
+          <SliderInput label="Distanza Camera" value={layer.cameraDistance ?? 13} min={7} max={22} step={0.3} onChange={(cameraDistance) => upd({ cameraDistance })} />
+          <SliderInput label="FOV Camera" value={layer.fov ?? 46} min={30} max={75} step={1} suffix="°" onChange={(fov) => upd({ fov })} />
+          <SliderInput label="Esposizione (ACES)" value={layer.exposure ?? 1.25} min={0.6} max={2.0} step={0.05} onChange={(exposure) => upd({ exposure })} />
         </div>
       )}
 
       {/* ---- IMAGE / ROBLOX AVATAR INSPECTOR ---- */}
       {layer.type === 'image' && (
         <div className="prop-group">
-          <div className="section-label">Avatar Roblox / Immagine</div>
+          <div className="section-label">Avatar Roblox / Game Icon / PNG</div>
           <div className="prop-grid-2">
             <div className="prop-field">
-              <label>Username / UserId Roblox</label>
+              <label>Username / UserId</label>
               <input
                 className="field-input"
                 value={layer.robloxUser || ''}
-                placeholder="es. TanqR, Builderman..."
-                onChange={(e) => upd({ robloxUser: e.target.value, src: '' })}
+                placeholder="es. TanqR..."
+                onChange={(e) => upd({ robloxUser: e.target.value, robloxGameId: '', src: '' })}
               />
             </div>
             <div className="prop-field">
@@ -278,7 +285,17 @@ export function InspectorPanel({
             </div>
           </div>
 
-          <div style={{ display: 'flex', gap: 6 }}>
+          <div className="prop-field">
+            <label>Oppure Game Universe / Place ID</label>
+            <input
+              className="field-input"
+              value={layer.robloxGameId || ''}
+              placeholder="es. 994732206 (Blox Fruits)"
+              onChange={(e) => upd({ robloxGameId: e.target.value, robloxUser: '', src: '' })}
+            />
+          </div>
+
+          <div style={{ display: 'flex', gap: 4 }}>
             <input
               ref={fileRef}
               type="file"
@@ -290,61 +307,31 @@ export function InspectorPanel({
                 e.target.value = '';
               }}
             />
-            <button
-              className="btn btn-outline"
-              style={{ flex: 1 }}
-              onClick={() => fileRef.current?.click()}
-            >
-              <Upload size={12} /> Carica PNG
+            <button className="btn btn-outline" style={{ flex: 1 }} onClick={() => fileRef.current?.click()}>
+              <Upload size={12} /> PNG
             </button>
             <button
               className={`btn btn-outline ${layer.flipX ? 'btn-active' : ''}`}
               onClick={() => upd({ flipX: !layer.flipX })}
               title="Specchia orizzontalmente"
             >
-              <FlipHorizontal size={12} /> Flip
+              <FlipHorizontal size={12} />
+            </button>
+            <button
+              className={`btn btn-outline ${layer.flipY ? 'btn-active' : ''}`}
+              onClick={() => upd({ flipY: !layer.flipY })}
+              title="Specchia verticalmente"
+            >
+              <FlipVertical size={12} />
             </button>
           </div>
 
-          <ColorInput
-            label="Colore Rim-Light"
-            value={layer.rimLightColor || '#00e5ff'}
-            onChange={(rimLightColor) => upd({ rimLightColor })}
-          />
-          <SliderInput
-            label="Intensità Rim-Light"
-            value={layer.rimLightSize ?? 28}
-            min={0}
-            max={60}
-            step={1}
-            suffix="px"
-            onChange={(rimLightSize) => upd({ rimLightSize })}
-          />
-          <SliderInput
-            label="Contrasto"
-            value={layer.contrast ?? 1.1}
-            min={0.6}
-            max={1.8}
-            step={0.02}
-            onChange={(contrast) => upd({ contrast })}
-          />
-          <SliderInput
-            label="Saturazione"
-            value={layer.saturate ?? 1.15}
-            min={0}
-            max={2.0}
-            step={0.05}
-            onChange={(saturate) => upd({ saturate })}
-          />
-          <SliderInput
-            label="Contorno Sticker (Outline)"
-            value={layer.strokeWidth ?? 0}
-            min={0}
-            max={14}
-            step={1}
-            suffix="px"
-            onChange={(strokeWidth) => upd({ strokeWidth })}
-          />
+          <ColorInput label="Colore Rim-Light" value={layer.rimLightColor || '#00e5ff'} onChange={(rimLightColor) => upd({ rimLightColor })} />
+          <SliderInput label="Intensità Rim-Light" value={layer.rimLightSize ?? 28} min={0} max={60} step={1} suffix="px" onChange={(rimLightSize) => upd({ rimLightSize })} />
+          <SliderInput label="Contrasto" value={layer.contrast ?? 1.1} min={0.6} max={1.8} step={0.02} onChange={(contrast) => upd({ contrast })} />
+          <SliderInput label="Saturazione" value={layer.saturate ?? 1.15} min={0} max={2.0} step={0.05} onChange={(saturate) => upd({ saturate })} />
+          <SliderInput label="Contorno Sticker" value={layer.strokeWidth ?? 0} min={0} max={14} step={1} suffix="px" onChange={(strokeWidth) => upd({ strokeWidth })} />
+          <SliderInput label="Bordi Arrotondati" value={layer.borderRadius ?? 0} min={0} max={200} step={2} suffix="px" onChange={(borderRadius) => upd({ borderRadius })} />
         </div>
       )}
 
@@ -353,14 +340,42 @@ export function InspectorPanel({
         <div className="prop-group">
           <div className="section-label">Tipografia 3D GFX</div>
           <div className="prop-field">
-            <label>Testo (doppio click sul canvas per modificare)</label>
+            <label>Testo (doppio click sul canvas)</label>
             <textarea
               className="field-input"
-              style={{ height: 54, padding: 6, resize: 'vertical' }}
+              style={{ height: 52, padding: 6, resize: 'vertical' }}
               value={layer.text || ''}
               onChange={(e) => upd({ text: e.target.value })}
             />
           </div>
+
+          {/* 1-Click Style Presets */}
+          <div className="prop-field">
+            <label>Stili Rapidi GFX</label>
+            <div className="swatch-row">
+              {TEXT_STYLE_PRESETS.map((st) => (
+                <button
+                  key={st.id}
+                  className="style-swatch-btn"
+                  title={st.name}
+                  style={{
+                    background: `linear-gradient(180deg, ${st.fillStart}, ${st.fillMid}, ${st.fillEnd})`,
+                  }}
+                  onClick={() =>
+                    upd({
+                      fillStart: st.fillStart,
+                      fillMid: st.fillMid,
+                      fillEnd: st.fillEnd,
+                      strokeColor: st.strokeColor,
+                      extrudeColor: st.extrudeColor,
+                      glowColor: st.glowColor,
+                    })
+                  }
+                />
+              ))}
+            </div>
+          </div>
+
           <div className="prop-grid-2">
             <div className="prop-field">
               <label>Font</label>
@@ -376,45 +391,31 @@ export function InspectorPanel({
                 ))}
               </select>
             </div>
-            <NumInput
-              label="Dimensione (px)"
-              value={layer.fontSize}
-              min={16}
-              max={420}
-              onChange={(fontSize) => upd({ fontSize })}
-            />
+            <NumInput label="Dimensione (px)" value={layer.fontSize} min={16} max={420} onChange={(fontSize) => upd({ fontSize })} />
           </div>
+
+          <div className="prop-field">
+            <label>Allineamento</label>
+            <div className="mode-switch" style={{ gridTemplateColumns: '1fr 1fr 1fr' }}>
+              {['left', 'center', 'right'].map((al) => (
+                <button
+                  key={al}
+                  className={(layer.align || 'left') === al ? 'active' : ''}
+                  onClick={() => upd({ align: al })}
+                >
+                  {al === 'left' ? 'Sinistra' : al === 'center' ? 'Centro' : 'Destra'}
+                </button>
+              ))}
+            </div>
+          </div>
+
           <ColorInput label="Gradiente Top" value={layer.fillStart} onChange={(fillStart) => upd({ fillStart })} />
           <ColorInput label="Gradiente Mid" value={layer.fillMid} onChange={(fillMid) => upd({ fillMid })} />
           <ColorInput label="Gradiente Bottom" value={layer.fillEnd} onChange={(fillEnd) => upd({ fillEnd })} />
           <ColorInput label="Colore Bordo" value={layer.strokeColor} onChange={(strokeColor) => upd({ strokeColor })} />
-          <SliderInput
-            label="Spessore Bordo"
-            value={layer.strokeWidth ?? 20}
-            min={0}
-            max={40}
-            step={1}
-            suffix="px"
-            onChange={(strokeWidth) => upd({ strokeWidth })}
-          />
-          <SliderInput
-            label="Estrusione 3D"
-            value={layer.extrudeDepth ?? 14}
-            min={0}
-            max={28}
-            step={1}
-            suffix="px"
-            onChange={(extrudeDepth) => upd({ extrudeDepth })}
-          />
-          <SliderInput
-            label="Inclinazione (Skew)"
-            value={layer.skewX ?? -6}
-            min={-20}
-            max={20}
-            step={1}
-            suffix="°"
-            onChange={(skewX) => upd({ skewX })}
-          />
+          <SliderInput label="Spessore Bordo" value={layer.strokeWidth ?? 20} min={0} max={40} step={1} suffix="px" onChange={(strokeWidth) => upd({ strokeWidth })} />
+          <SliderInput label="Estrusione 3D" value={layer.extrudeDepth ?? 14} min={0} max={28} step={1} suffix="px" onChange={(extrudeDepth) => upd({ extrudeDepth })} />
+          <SliderInput label="Inclinazione (Skew)" value={layer.skewX ?? -6} min={-20} max={20} step={1} suffix="°" onChange={(skewX) => upd({ skewX })} />
         </div>
       )}
 
@@ -424,11 +425,7 @@ export function InspectorPanel({
           <div className="section-label">Badge</div>
           <div className="prop-field">
             <label>Testo Badge</label>
-            <input
-              className="field-input"
-              value={layer.text || ''}
-              onChange={(e) => upd({ text: e.target.value })}
-            />
+            <input className="field-input" value={layer.text || ''} onChange={(e) => upd({ text: e.target.value })} />
           </div>
           <div className="prop-grid-2">
             <div className="prop-field">
@@ -441,15 +438,10 @@ export function InspectorPanel({
                 <option value="slanted">Slanted</option>
                 <option value="pill">Pill</option>
                 <option value="ribbon">Ribbon</option>
+                <option value="burst">Burst</option>
               </select>
             </div>
-            <NumInput
-              label="Font Size"
-              value={layer.fontSize}
-              min={14}
-              max={140}
-              onChange={(fontSize) => upd({ fontSize })}
-            />
+            <NumInput label="Font Size" value={layer.fontSize} min={14} max={140} onChange={(fontSize) => upd({ fontSize })} />
           </div>
           <ColorInput label="Sfondo Top" value={layer.bgStart} onChange={(bgStart) => upd({ bgStart })} />
           <ColorInput label="Sfondo Bottom" value={layer.bgEnd} onChange={(bgEnd) => upd({ bgEnd })} />
@@ -457,10 +449,69 @@ export function InspectorPanel({
         </div>
       )}
 
+      {/* ---- GFX SHAPE INSPECTOR ---- */}
+      {layer.type === 'shape' && (
+        <div className="prop-group">
+          <div className="section-label">Forma / Callout GFX</div>
+          <div className="prop-field">
+            <label>Tipo Forma</label>
+            <select
+              className="field-select"
+              value={layer.shapeType || 'arrow-curve'}
+              onChange={(e) => upd({ shapeType: e.target.value })}
+            >
+              {SHAPE_TYPES.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div className="prop-field">
+            <label>Etichetta interna (opzionale)</label>
+            <input
+              className="field-input"
+              value={layer.label || ''}
+              placeholder="es. NEW!, VS, 0.01%..."
+              onChange={(e) => upd({ label: e.target.value })}
+            />
+          </div>
+          <ColorInput label="Colore Top" value={layer.fillColor} onChange={(fillColor) => upd({ fillColor })} />
+          <ColorInput label="Colore Bottom" value={layer.fillEnd} onChange={(fillEnd) => upd({ fillEnd })} />
+          <ColorInput label="Colore Bordo" value={layer.strokeColor} onChange={(strokeColor) => upd({ strokeColor })} />
+          <SliderInput label="Spessore Bordo" value={layer.strokeWidth ?? 10} min={0} max={24} step={1} suffix="px" onChange={(strokeWidth) => upd({ strokeWidth })} />
+        </div>
+      )}
+
+      {/* ---- FRAME OVERLAY INSPECTOR ---- */}
+      {layer.type === 'frame' && (
+        <div className="prop-group">
+          <div className="section-label">Frame / Leggibilità</div>
+          <div className="prop-field">
+            <label>Tipo Overlay</label>
+            <select
+              className="field-select"
+              value={layer.frameType || 'side-fade-left'}
+              onChange={(e) => upd({ frameType: e.target.value })}
+            >
+              {FRAME_TYPES.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <ColorInput label="Colore Ombra" value={layer.color} onChange={(color) => upd({ color })} />
+          <ColorInput label="Colore Accento" value={layer.accentColor} onChange={(accentColor) => upd({ accentColor })} />
+          <SliderInput label="Intensità" value={layer.intensity ?? 0.72} min={0.1} max={1} step={0.05} onChange={(intensity) => upd({ intensity })} />
+          <SliderInput label="Spessore" value={layer.thickness ?? 14} min={4} max={40} step={1} suffix="px" onChange={(thickness) => upd({ thickness })} />
+        </div>
+      )}
+
       {/* ---- VFX INSPECTOR ---- */}
       {layer.type === 'vfx' && (
         <div className="prop-group">
-          <div className="section-label">Effetto VFX</div>
+          <div className="section-label">Effetto VFX (12 Tipi)</div>
           <div className="prop-field">
             <label>Tipo Effetto</label>
             <select
@@ -476,27 +527,9 @@ export function InspectorPanel({
             </select>
           </div>
           <ColorInput label="Colore Primario" value={layer.color} onChange={(color) => upd({ color })} />
-          <ColorInput
-            label="Colore Secondario"
-            value={layer.secondaryColor || '#ff3b8d'}
-            onChange={(secondaryColor) => upd({ secondaryColor })}
-          />
-          <SliderInput
-            label="Intensità"
-            value={layer.intensity ?? 0.78}
-            min={0.05}
-            max={1}
-            step={0.05}
-            onChange={(intensity) => upd({ intensity })}
-          />
-          <SliderInput
-            label="Quantità Particelle"
-            value={layer.count ?? 50}
-            min={4}
-            max={160}
-            step={2}
-            onChange={(count) => upd({ count })}
-          />
+          <ColorInput label="Colore Secondario" value={layer.secondaryColor || '#ff3b8d'} onChange={(secondaryColor) => upd({ secondaryColor })} />
+          <SliderInput label="Intensità" value={layer.intensity ?? 0.78} min={0.05} max={1} step={0.05} onChange={(intensity) => upd({ intensity })} />
+          <SliderInput label="Quantità Particelle" value={layer.count ?? 50} min={4} max={160} step={2} onChange={(count) => upd({ count })} />
           <NumInput label="Seed Casuale" value={layer.seed || 101} onChange={(seed) => upd({ seed })} />
         </div>
       )}

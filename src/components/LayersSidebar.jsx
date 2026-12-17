@@ -7,11 +7,15 @@ import {
   Copy,
   Eye,
   EyeOff,
+  Frame,
+  Gamepad2,
   Image as ImageIcon,
   Layers,
   LayoutGrid,
   Lock,
   Search,
+  Shapes,
+  Sliders,
   Sparkles,
   Tag,
   Trash2,
@@ -19,50 +23,68 @@ import {
   Unlock,
   Upload,
 } from 'lucide-react';
+import {
+  POPULAR_AVATARS,
+  SHAPE_TYPES,
+  TEXT_STYLE_PRESETS,
+} from '../engine/sceneSchema';
 import { TEMPLATES } from '../engine/templates';
-import { lookupRobloxAvatar } from '../services/bridgeApi';
+import { lookupRobloxAvatar, lookupRobloxGameIcon } from '../services/bridgeApi';
+import { InspectorPanel } from './InspectorPanel';
 
 const LAYER_ICONS = {
   three3d: Box,
   image: ImageIcon,
   text: Type,
   badge: Tag,
+  shape: Shapes,
+  frame: Frame,
   vfx: Sparkles,
   code: Code2,
 };
 
 export function LayersSidebar({
+  activeTab,
+  onChangeTab,
   scene,
   selectedId,
+  selectedLayer,
   onSelect,
   onAddLayer,
+  onUpdateScene,
+  onResizeScene,
   onUpdateLayer,
   onDeleteLayer,
   onDuplicateLayer,
   onMoveLayer,
   onApplyTemplate,
   onUploadImageFile,
+  onReplaceImageFile,
   bridgeOnline,
   bridgeUrl,
 }) {
-  const [tab, setTab] = useState('layers'); // 'layers' | 'assets'
   const [robloxQuery, setRobloxQuery] = useState('TanqR');
   const [robloxType, setRobloxType] = useState('full');
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const [avatarPreview, setAvatarPreview] = useState(null);
-  const fileInputRef = useRef(null);
 
-  // Display top-most layer first (standard Photoshop / Figma order)
+  const [gameIdQuery, setGameIdQuery] = useState('');
+  const [gameLoading, setGameLoading] = useState(false);
+  const [gameError, setGameError] = useState('');
+
+  const fileInputRef = useRef(null);
   const layersTopDown = [...scene.layers].reverse();
 
-  const handleAvatarLookup = async (e) => {
+  const handleAvatarLookup = async (e, overrideUser = null) => {
     e?.preventDefault();
-    if (!robloxQuery.trim()) return;
+    const q = (overrideUser ?? robloxQuery).trim();
+    if (!q) return;
+    if (overrideUser) setRobloxQuery(overrideUser);
     setAvatarLoading(true);
     setAvatarError('');
     try {
-      const data = await lookupRobloxAvatar(bridgeUrl, robloxQuery.trim(), robloxType);
+      const data = await lookupRobloxAvatar(bridgeUrl, q, robloxType);
       setAvatarPreview(data);
     } catch (err) {
       setAvatarError(err.message);
@@ -72,28 +94,90 @@ export function LayersSidebar({
     }
   };
 
+  const handleGameIconAdd = async (e) => {
+    e?.preventDefault();
+    const id = gameIdQuery.trim();
+    if (!id) return;
+    setGameLoading(true);
+    setGameError('');
+    try {
+      const data = await lookupRobloxGameIcon(bridgeUrl, id);
+      onAddLayer('image', {
+        name: `Game Icon (${data.universeId || id})`,
+        robloxGameId: String(data.universeId || id),
+        robloxUser: '',
+        src: '',
+        x: Math.round(scene.width * 0.62),
+        y: Math.round(scene.height * 0.16),
+        width: Math.round(Math.min(scene.width, scene.height) * 0.56),
+        height: Math.round(Math.min(scene.width, scene.height) * 0.56),
+        borderRadius: 28,
+        rimLightSize: 18,
+      });
+      setGameIdQuery('');
+    } catch (err) {
+      setGameError(err.message);
+    } finally {
+      setGameLoading(false);
+    }
+  };
+
+  const applyOrCreateTextStyle = (st) => {
+    if (selectedLayer?.type === 'text') {
+      onUpdateLayer(
+        selectedLayer.id,
+        {
+          fillStart: st.fillStart,
+          fillMid: st.fillMid,
+          fillEnd: st.fillEnd,
+          strokeColor: st.strokeColor,
+          extrudeColor: st.extrudeColor,
+          glowColor: st.glowColor,
+        },
+        true
+      );
+    } else {
+      onAddLayer('text', {
+        name: `Titolo (${st.name})`,
+        text: 'NEW UPDATE!',
+        fillStart: st.fillStart,
+        fillMid: st.fillMid,
+        fillEnd: st.fillEnd,
+        strokeColor: st.strokeColor,
+        extrudeColor: st.extrudeColor,
+        glowColor: st.glowColor,
+      });
+    }
+  };
+
   return (
     <aside className="left-sidebar">
       <div className="panel-tabs">
         <button
-          className={`panel-tab ${tab === 'layers' ? 'active' : ''}`}
-          onClick={() => setTab('layers')}
+          className={`panel-tab ${activeTab === 'layers' ? 'active' : ''}`}
+          onClick={() => onChangeTab('layers')}
         >
-          <Layers size={13} /> Layers ({scene.layers.length})
+          <Layers size={12} /> Layers
         </button>
         <button
-          className={`panel-tab ${tab === 'assets' ? 'active' : ''}`}
-          onClick={() => setTab('assets')}
+          className={`panel-tab ${activeTab === 'assets' ? 'active' : ''}`}
+          onClick={() => onChangeTab('assets')}
         >
-          <LayoutGrid size={13} /> Assets
+          <LayoutGrid size={12} /> Assets
+        </button>
+        <button
+          className={`panel-tab ${activeTab === 'inspector' ? 'active' : ''}`}
+          onClick={() => onChangeTab('inspector')}
+        >
+          <Sliders size={12} /> Proprietà
         </button>
       </div>
 
-      {tab === 'layers' ? (
+      {activeTab === 'layers' && (
         <>
-          <div className="add-layer-strip">
+          <div className="add-layer-strip cols-4">
             <button className="add-layer-btn" onClick={() => onAddLayer('text')}>
-              <Type size={13} /> Testo 3D
+              <Type size={13} /> Testo
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('image')}>
               <ImageIcon size={13} /> Avatar
@@ -101,11 +185,17 @@ export function LayersSidebar({
             <button className="add-layer-btn" onClick={() => onAddLayer('badge')}>
               <Tag size={13} /> Badge
             </button>
+            <button className="add-layer-btn" onClick={() => onAddLayer('shape')}>
+              <Shapes size={13} /> Forma
+            </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('vfx')}>
               <Sparkles size={13} /> VFX
             </button>
+            <button className="add-layer-btn" onClick={() => onAddLayer('frame')}>
+              <Frame size={13} /> Frame
+            </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('three3d')}>
-              <Box size={13} /> Mondo 3D
+              <Box size={13} /> 3D World
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('code')}>
               <Code2 size={13} /> Codice
@@ -124,6 +214,10 @@ export function LayersSidebar({
                     !layer.visible ? 'hidden-layer' : ''
                   }`}
                   onClick={() => onSelect(layer.id)}
+                  onDoubleClick={() => {
+                    onSelect(layer.id);
+                    onChangeTab('inspector');
+                  }}
                 >
                   <Icon size={13} style={{ flexShrink: 0, opacity: 0.75 }} />
                   <span className="layer-name">{layer.name}</span>
@@ -185,9 +279,11 @@ export function LayersSidebar({
             })}
           </div>
         </>
-      ) : (
+      )}
+
+      {activeTab === 'assets' && (
         <div className="assets-scroll">
-          {/* Upload PNG / Render */}
+          {/* Upload PNG */}
           <div>
             <div className="section-label">Importa Render / PNG</div>
             <input
@@ -202,15 +298,15 @@ export function LayersSidebar({
               }}
             />
             <div className="dropzone-box" onClick={() => fileInputRef.current?.click()}>
-              <Upload size={16} />
-              <span>Carica PNG da Blender / Roblox Studio</span>
+              <Upload size={15} />
+              <span>Carica PNG da Blender / Studio</span>
             </div>
           </div>
 
-          {/* Real Roblox 3D Avatar Fetcher */}
+          {/* Roblox 3D Avatar Fetcher */}
           <div>
             <div className="section-label">Avatar 3D Roblox</div>
-            <form onSubmit={handleAvatarLookup} style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+            <form onSubmit={handleAvatarLookup} style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
               <div style={{ display: 'flex', gap: 4 }}>
                 <input
                   className="field-input"
@@ -238,31 +334,33 @@ export function LayersSidebar({
               </select>
             </form>
 
-            {avatarError && (
-              <div className="notice-box" style={{ marginTop: 6 }}>
-                {avatarError}
-              </div>
-            )}
+            {/* 1-Click Quick Avatars */}
+            <div className="quick-chips" style={{ marginTop: 6 }}>
+              {POPULAR_AVATARS.map((av) => (
+                <button
+                  key={av.user}
+                  className="mini-chip"
+                  disabled={!bridgeOnline}
+                  onClick={() =>
+                    onAddLayer('image', {
+                      name: `Avatar (${av.label})`,
+                      robloxUser: av.user,
+                      robloxType,
+                      src: '',
+                    })
+                  }
+                  title={`Aggiungi avatar ${av.label}`}
+                >
+                  + {av.label}
+                </button>
+              ))}
+            </div>
+
+            {avatarError && <div className="notice-box" style={{ marginTop: 6 }}>{avatarError}</div>}
 
             {avatarPreview && (
-              <div
-                style={{
-                  marginTop: 8,
-                  padding: 8,
-                  borderRadius: 6,
-                  background: '#111114',
-                  border: '1px solid var(--border)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  alignItems: 'center',
-                  gap: 6,
-                }}
-              >
-                <img
-                  src={avatarPreview.proxiedUrl}
-                  alt={avatarPreview.name}
-                  style={{ width: 110, height: 110, objectFit: 'contain' }}
-                />
+              <div className="avatar-preview-card">
+                <img src={avatarPreview.proxiedUrl} alt={avatarPreview.name} />
                 <div style={{ fontWeight: 600 }}>{avatarPreview.name}</div>
                 <button
                   className="btn btn-blue"
@@ -282,9 +380,78 @@ export function LayersSidebar({
             )}
           </div>
 
+          {/* Roblox Game Icon Fetcher */}
+          <div>
+            <div className="section-label">Roblox Game Icon (Universe / Place ID)</div>
+            <form onSubmit={handleGameIconAdd} style={{ display: 'flex', gap: 4 }}>
+              <input
+                className="field-input"
+                style={{ flex: 1, minWidth: 0 }}
+                value={gameIdQuery}
+                onChange={(e) => setGameIdQuery(e.target.value)}
+                placeholder="es. 994732206"
+              />
+              <button
+                className="btn btn-outline"
+                style={{ padding: '0 8px' }}
+                disabled={gameLoading || !bridgeOnline || !gameIdQuery.trim()}
+                title="Importa icona gioco ufficiale"
+              >
+                <Gamepad2 size={12} />
+              </button>
+            </form>
+            {gameError && <div className="notice-box" style={{ marginTop: 6 }}>{gameError}</div>}
+          </div>
+
+          {/* 1-Click 3D Text Styles */}
+          <div>
+            <div className="section-label">
+              Stili Testo 3D {selectedLayer?.type === 'text' ? '(applica)' : '(aggiungi)'}
+            </div>
+            <div className="quick-chips">
+              {TEXT_STYLE_PRESETS.map((st) => (
+                <button
+                  key={st.id}
+                  className="mini-chip style-pill"
+                  onClick={() => applyOrCreateTextStyle(st)}
+                >
+                  <span
+                    className="swatch-dot"
+                    style={{ background: `linear-gradient(180deg, ${st.fillStart}, ${st.fillEnd})` }}
+                  />
+                  {st.name}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* 1-Click GFX Callout Shapes */}
+          <div>
+            <div className="section-label">Callout & Forme GFX</div>
+            <div className="quick-chips">
+              {SHAPE_TYPES.map((sh) => (
+                <button
+                  key={sh.id}
+                  className="mini-chip"
+                  onClick={() =>
+                    onAddLayer('shape', {
+                      name: sh.label.split(' ')[0],
+                      shapeType: sh.id,
+                      fillColor: sh.id === 'vs-divider' ? '#facc15' : '#ef4444',
+                      fillEnd: sh.id === 'vs-divider' ? '#ea580c' : '#991b1b',
+                      label: sh.id === 'starburst' ? 'NEW!' : sh.id === 'stat-card' ? '0.01%' : '',
+                    })
+                  }
+                >
+                  + {sh.label.split(' (')[0]}
+                </button>
+              ))}
+            </div>
+          </div>
+
           {/* Starter 3D Templates */}
           <div>
-            <div className="section-label">Template 3D Studio</div>
+            <div className="section-label">Template 3D Studio ({TEMPLATES.length})</div>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
               {TEMPLATES.map((tpl) => (
                 <button
@@ -306,6 +473,18 @@ export function LayersSidebar({
             </div>
           </div>
         </div>
+      )}
+
+      {activeTab === 'inspector' && (
+        <InspectorPanel
+          scene={scene}
+          layer={selectedLayer}
+          onUpdateScene={onUpdateScene}
+          onResizeScene={onResizeScene}
+          onUpdateLayer={onUpdateLayer}
+          onDeleteLayer={onDeleteLayer}
+          onReplaceImageFile={onReplaceImageFile}
+        />
       )}
     </aside>
   );

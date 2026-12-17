@@ -16,10 +16,235 @@ function buildExtrusionTextShadow(depth, color, glowColor, glowBlur) {
   return parts.join(', ');
 }
 
+function renderShapeSvg(layer) {
+  const type = layer.shapeType || 'arrow-curve';
+  const fill1 = layer.fillColor || '#ef4444';
+  const fill2 = layer.fillEnd || '#991b1b';
+  const stroke = layer.strokeColor || '#090b14';
+  const sw = Math.max(0, Number(layer.strokeWidth ?? 10));
+  const gradId = `sg_${layer.id}`;
+  const filters = [];
+  if (layer.glowColor && layer.glowBlur > 0) {
+    filters.push(`drop-shadow(0 0 ${layer.glowBlur}px ${layer.glowColor})`);
+  }
+  if (layer.shadow?.enabled) {
+    filters.push(
+      `drop-shadow(${layer.shadow.offsetX || 0}px ${layer.shadow.offsetY || 10}px ${
+        layer.shadow.blur || 18
+      }px ${layer.shadow.color || 'rgba(0,0,0,0.65)'})`
+    );
+  }
+  const transformFlip = `${layer.flipX ? 'scaleX(-1)' : ''} ${layer.flipY ? 'scaleY(-1)' : ''}`.trim();
+
+  if (type === 'stat-card') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: 24,
+          background: `linear-gradient(160deg, ${fill1}dd, ${fill2}ee)`,
+          border: `${Math.max(2, Math.round(sw * 0.6))}px solid ${stroke}`,
+          boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.28), 0 18px 40px rgba(0,0,0,0.6)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: 18,
+          fontFamily: "'Lilita One', sans-serif",
+          fontSize: 48,
+          color: layer.textColor || '#ffffff',
+          textShadow: '0 4px 0 rgba(0,0,0,0.6)',
+          pointerEvents: 'none',
+        }}
+      >
+        {layer.label || 'SECRET 0.01%'}
+      </div>
+    );
+  }
+
+  return (
+    <svg
+      viewBox="0 0 320 220"
+      preserveAspectRatio="none"
+      style={{
+        width: '100%',
+        height: '100%',
+        overflow: 'visible',
+        transform: transformFlip || undefined,
+        filter: filters.length ? filters.join(' ') : undefined,
+        pointerEvents: 'none',
+      }}
+    >
+      <defs>
+        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stopColor={fill1} />
+          <stop offset="100%" stopColor={fill2} />
+        </linearGradient>
+      </defs>
+
+      {type === 'arrow-curve' && (
+        <path
+          d="M 22 182 Q 95 45 218 72 L 210 26 L 304 94 L 214 166 L 222 118 Q 124 106 58 196 Z"
+          fill={`url(#${gradId})`}
+          stroke={stroke}
+          strokeWidth={sw}
+          strokeLinejoin="round"
+        />
+      )}
+
+      {type === 'arrow-straight' && (
+        <path
+          d="M 18 76 L 196 76 L 196 28 L 304 110 L 196 192 L 196 144 L 18 144 Z"
+          fill={`url(#${gradId})`}
+          stroke={stroke}
+          strokeWidth={sw}
+          strokeLinejoin="round"
+        />
+      )}
+
+      {type === 'starburst' && (
+        <polygon
+          points="160,8 190,56 248,26 238,82 308,88 260,126 304,174 240,174 236,216 184,186 160,218 136,186 84,216 80,174 16,174 60,126 12,88 82,82 72,26 130,56"
+          fill={`url(#${gradId})`}
+          stroke={stroke}
+          strokeWidth={sw}
+          strokeLinejoin="round"
+        />
+      )}
+
+      {type === 'vs-divider' && (
+        <polygon
+          points="188,0 132,102 182,102 126,220 202,116 154,116 218,0"
+          fill={`url(#${gradId})`}
+          stroke={stroke}
+          strokeWidth={Math.max(4, sw * 0.8)}
+          strokeLinejoin="round"
+        />
+      )}
+
+      {type === 'circle-ring' && (
+        <ellipse
+          cx="160"
+          cy="110"
+          rx="132"
+          ry="88"
+          fill="none"
+          stroke={`url(#${gradId})`}
+          strokeWidth={Math.max(12, sw * 1.8)}
+        />
+      )}
+
+      {type === 'speech-bubble' && (
+        <path
+          d="M 44 20 L 276 20 Q 304 20 304 48 L 304 142 Q 304 170 276 170 L 128 170 L 72 208 L 84 170 L 44 170 Q 16 170 16 142 L 16 48 Q 16 20 44 20 Z"
+          fill={`url(#${gradId})`}
+          stroke={stroke}
+          strokeWidth={sw}
+          strokeLinejoin="round"
+        />
+      )}
+
+      {layer.label && (
+        <text
+          x="160"
+          y="118"
+          textAnchor="middle"
+          dominantBaseline="middle"
+          fill={layer.textColor || '#ffffff'}
+          stroke={stroke}
+          strokeWidth="4"
+          paintOrder="stroke fill"
+          fontFamily="Lilita One, Impact, sans-serif"
+          fontSize="44"
+          fontWeight="900"
+        >
+          {layer.label}
+        </text>
+      )}
+    </svg>
+  );
+}
+
+function renderFrameLayer(layer) {
+  const ft = layer.frameType || 'side-fade-left';
+  const color = layer.color || '#050814';
+  const accent = layer.accentColor || '#00d8ff';
+  const intensity = Number(layer.intensity ?? 0.72);
+  const thick = Number(layer.thickness ?? 14);
+
+  if (ft === 'bottom-fade') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: `linear-gradient(180deg, transparent 42%, ${color} 100%)`,
+          opacity: intensity,
+          pointerEvents: 'none',
+        }}
+      />
+    );
+  }
+  if (ft === 'side-fade-left') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: `linear-gradient(90deg, ${color} 0%, ${color}bb 34%, transparent 68%)`,
+          opacity: intensity,
+          pointerEvents: 'none',
+        }}
+      />
+    );
+  }
+  if (ft === 'cinema-bars') {
+    const barH = Math.max(4, Math.min(20, Math.round(thick * 0.8)));
+    return (
+      <div style={{ width: '100%', height: '100%', position: 'relative', pointerEvents: 'none' }}>
+        <div style={{ position: 'absolute', top: 0, left: 0, right: 0, height: `${barH}%`, background: color, opacity: intensity }} />
+        <div style={{ position: 'absolute', bottom: 0, left: 0, right: 0, height: `${barH}%`, background: color, opacity: intensity }} />
+      </div>
+    );
+  }
+  if (ft === 'neon-border') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          border: `${thick}px solid ${accent}`,
+          boxShadow: `inset 0 0 ${thick * 3}px ${accent}`,
+          opacity: intensity,
+          pointerEvents: 'none',
+        }}
+      />
+    );
+  }
+  // spotlight
+  return (
+    <div
+      style={{
+        width: '100%',
+        height: '100%',
+        background: `radial-gradient(circle at 65% 48%, transparent 22%, ${color} 85%)`,
+        opacity: intensity,
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
 export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText }) {
   const resolvedImageSrc = useMemo(() => {
     if (layer.type !== 'image') return '';
     if (layer.src) return layer.src;
+    if (layer.robloxGameId) {
+      return resolveApiUrl(
+        bridgeUrl,
+        `/api/roblox/game-icon?id=${encodeURIComponent(layer.robloxGameId)}&size=512`
+      );
+    }
     if (layer.robloxUser) {
       return resolveApiUrl(
         bridgeUrl,
@@ -29,7 +254,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
       );
     }
     return '';
-  }, [layer.type, layer.src, layer.robloxUser, layer.robloxType, bridgeUrl]);
+  }, [layer.type, layer.src, layer.robloxUser, layer.robloxType, layer.robloxGameId, bridgeUrl]);
 
   if (layer.type === 'three3d') {
     return <ThreeSceneLayer layer={layer} />;
@@ -37,6 +262,14 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
 
   if (layer.type === 'vfx') {
     return <VfxLayer layer={layer} />;
+  }
+
+  if (layer.type === 'shape') {
+    return renderShapeSvg(layer);
+  }
+
+  if (layer.type === 'frame') {
+    return renderFrameLayer(layer);
   }
 
   if (layer.type === 'image') {
@@ -88,6 +321,10 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
       );
     }
 
+    const transformParts = [];
+    if (layer.flipX) transformParts.push('scaleX(-1)');
+    if (layer.flipY) transformParts.push('scaleY(-1)');
+
     return (
       <img
         src={resolvedImageSrc}
@@ -98,8 +335,9 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
           width: '100%',
           height: '100%',
           objectFit: layer.objectFit || 'contain',
+          borderRadius: layer.borderRadius ? `${layer.borderRadius}px` : undefined,
           display: 'block',
-          transform: layer.flipX ? 'scaleX(-1)' : undefined,
+          transform: transformParts.length ? transformParts.join(' ') : undefined,
           filter: filters.length ? filters.join(' ') : undefined,
           pointerEvents: 'none',
           userSelect: 'none',
@@ -180,7 +418,6 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
 
     return (
       <div style={{ position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' }}>
-        {/* Back 3D Extrusion + Outer Stroke Layer */}
         <div
           aria-hidden="true"
           style={{
@@ -196,7 +433,6 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
           <span>{content}</span>
         </div>
 
-        {/* Front Gradient Fill Layer */}
         <div
           style={{
             ...baseTypo,
@@ -217,6 +453,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
   if (layer.type === 'badge') {
     const isSlanted = layer.badgeStyle === 'slanted';
     const isRibbon = layer.badgeStyle === 'ribbon';
+    const isBurst = layer.badgeStyle === 'burst';
     const borderW = layer.borderWidth ?? 6;
     const shadowStr = layer.shadow?.enabled
       ? `0 ${layer.shadow.offsetY || 10}px ${layer.shadow.blur || 22}px ${
@@ -265,8 +502,8 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
             layer.bgEnd || '#b91c1c'
           } 100%)`,
           border: `${borderW}px solid ${layer.borderColor || '#070912'}`,
-          borderRadius: isRibbon ? 8 : isSlanted ? 16 : 999,
-          transform: isSlanted ? 'skewX(-10deg)' : undefined,
+          borderRadius: isRibbon ? 8 : isSlanted ? 16 : isBurst ? 22 : 999,
+          transform: isSlanted ? 'skewX(-10deg)' : isBurst ? 'rotate(-2deg)' : undefined,
           boxShadow: `${shadowStr}, inset 0 6px 0 rgba(255,255,255,0.28)`,
           pointerEvents: 'none',
         }}

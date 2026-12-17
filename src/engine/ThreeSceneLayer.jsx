@@ -556,6 +556,304 @@ function buildTreasureVault(scene, { accent, secondary, sky, rand }) {
   scene.add(emeraldLight);
 }
 
+function buildHauntedMansion(scene, { accent, secondary, sky, rand }) {
+  scene.background = createSkyGradientTexture('#030208', sky || '#140b24', '#08050f');
+  scene.fog = new THREE.FogExp2(sky || '#11091f', 0.036);
+
+  const { map, bumpMap } = createRobloxStudTextures('#15131f', '#221f33');
+  map.repeat.set(14, 14);
+  bumpMap.repeat.set(14, 14);
+
+  const floor = new THREE.Mesh(
+    new THREE.PlaneGeometry(70, 70),
+    new THREE.MeshStandardMaterial({
+      map,
+      bumpMap,
+      bumpScale: 0.16,
+      roughness: 0.35,
+      metalness: 0.45,
+    })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.receiveShadow = true;
+  scene.add(floor);
+
+  // Gothic Corridor Walls & Arches
+  const stoneMat = new THREE.MeshStandardMaterial({
+    color: '#181624',
+    roughness: 0.78,
+    metalness: 0.2,
+  });
+  const ironMat = new THREE.MeshStandardMaterial({
+    color: '#0d0d12',
+    roughness: 0.4,
+    metalness: 0.85,
+  });
+  const lanternMat = new THREE.MeshStandardMaterial({
+    color: accent || '#ef4444',
+    emissive: accent || '#ef4444',
+    emissiveIntensity: 3.4,
+  });
+
+  for (let i = 0; i < 7; i++) {
+    const z = 4 - i * 4.5;
+    for (const side of [-1, 1]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(1.5, 11, 1.5), stoneMat);
+      col.position.set(side * 6.5, 5.5, z);
+      scene.add(col);
+
+      // Flickering lantern on alternating pillars
+      if (i % 2 === 1) {
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.7, 0.45), lanternMat);
+        lamp.position.set(side * 5.6, 5.2, z);
+        scene.add(lamp);
+      }
+    }
+    // Overhead gothic beam
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.2, 1.1), stoneMat);
+    beam.position.set(0, 10.6, z);
+    scene.add(beam);
+  }
+
+  // Eerie Glowing Doorway at End of Corridor
+  const doorFrame = new THREE.Mesh(new THREE.BoxGeometry(5.6, 8.2, 0.8), ironMat);
+  doorFrame.position.set(0.5, 4.1, -18);
+  scene.add(doorFrame);
+
+  const doorGlow = new THREE.Mesh(
+    new THREE.PlaneGeometry(4.4, 7.2),
+    new THREE.MeshBasicMaterial({ color: secondary || '#a855f7' })
+  );
+  doorGlow.position.set(0.5, 3.8, -17.55);
+  scene.add(doorGlow);
+
+  // Floating eerie eyes/wisps in fog
+  const eyeMat = new THREE.MeshBasicMaterial({ color: accent || '#ff2244' });
+  for (let i = 0; i < 10; i++) {
+    const ex = (rand() - 0.5) * 14;
+    const ey = 1.6 + rand() * 5.5;
+    const ez = -6 - rand() * 14;
+    const e1 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), eyeMat);
+    const e2 = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), eyeMat);
+    e1.position.set(ex - 0.32, ey, ez);
+    e2.position.set(ex + 0.32, ey, ez);
+    scene.add(e1, e2);
+  }
+
+  scene.add(new THREE.AmbientLight('#1f1636', 0.85));
+  const doorLight = new THREE.PointLight(secondary || '#a855f7', 55, 35, 1.3);
+  doorLight.position.set(0.5, 4.5, -14);
+  scene.add(doorLight);
+
+  const dangerLight = new THREE.PointLight(accent || '#ef4444', 42, 26, 1.4);
+  dangerLight.position.set(-4.5, 5, -2);
+  scene.add(dangerLight);
+}
+
+function buildSpaceStation(scene, { accent, secondary, sky, rand }) {
+  scene.background = createSkyGradientTexture('#02040a', sky || '#070f26', '#0d061f');
+  scene.fog = new THREE.FogExp2('#050918', 0.015);
+
+  const { map, bumpMap } = createRobloxStudTextures('#121a2e', '#1e2c4d');
+  map.repeat.set(16, 16);
+  bumpMap.repeat.set(16, 16);
+
+  const deck = new THREE.Mesh(
+    new THREE.PlaneGeometry(60, 60),
+    new THREE.MeshStandardMaterial({
+      map,
+      bumpMap,
+      bumpScale: 0.12,
+      roughness: 0.24,
+      metalness: 0.82,
+    })
+  );
+  deck.rotation.x = -Math.PI / 2;
+  scene.add(deck);
+
+  // Giant Alien Planet on Horizon
+  const planet = new THREE.Mesh(
+    new THREE.SphereGeometry(12, 48, 48),
+    new THREE.MeshStandardMaterial({
+      color: secondary || '#7c3aed',
+      emissive: '#1e1b4b',
+      emissiveIntensity: 0.5,
+      roughness: 0.55,
+    })
+  );
+  planet.position.set(7, 9.5, -34);
+  scene.add(planet);
+
+  const ring = new THREE.Mesh(
+    new THREE.TorusGeometry(17.5, 0.45, 12, 96),
+    new THREE.MeshStandardMaterial({
+      color: accent || '#38bdf8',
+      emissive: accent || '#38bdf8',
+      emissiveIntensity: 1.8,
+    })
+  );
+  ring.position.copy(planet.position);
+  ring.rotation.set(1.3, 0.35, 0.2);
+  scene.add(ring);
+
+  // Starfield
+  const starMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  for (let i = 0; i < 70; i++) {
+    const s = new THREE.Mesh(new THREE.SphereGeometry(0.08 + rand() * 0.1, 6, 6), starMat);
+    s.position.set((rand() - 0.5) * 70, 2 + rand() * 28, -22 - rand() * 30);
+    scene.add(s);
+  }
+
+  // Holographic Reactor Core & Orbital Ribs
+  const core = new THREE.Mesh(
+    new THREE.IcosahedronGeometry(2.4, 1),
+    new THREE.MeshStandardMaterial({
+      color: accent || '#38bdf8',
+      emissive: accent || '#0ea5e9',
+      emissiveIntensity: 2.6,
+      wireframe: true,
+    })
+  );
+  core.position.set(2.4, 3.8, -5);
+  scene.add(core);
+
+  const hullMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.85, roughness: 0.25 });
+  for (let i = 0; i < 6; i++) {
+    const arch = new THREE.Mesh(new THREE.TorusGeometry(11, 0.45, 10, 32, Math.PI), hullMat);
+    arch.position.set(0, 0, 4 - i * 5.2);
+    scene.add(arch);
+  }
+
+  scene.add(new THREE.AmbientLight('#1e293b', 0.95));
+  const cyanKey = new THREE.PointLight(accent || '#38bdf8', 50, 35, 1.3);
+  cyanKey.position.set(2.5, 4.5, -3);
+  scene.add(cyanKey);
+  const magRim = new THREE.PointLight(secondary || '#a855f7', 38, 30, 1.4);
+  magRim.position.set(-8, 6, 2);
+  scene.add(magRim);
+}
+
+function buildAnimeDojo(scene, { accent, secondary, sky, rand }) {
+  scene.background = createSkyGradientTexture('#0b0720', sky || '#2e1065', '#be185d');
+  scene.fog = new THREE.FogExp2('#240d3b', 0.019);
+
+  const { map, bumpMap } = createRobloxStudTextures('#271729', '#3d2440');
+  map.repeat.set(12, 12);
+  bumpMap.repeat.set(12, 12);
+  const deck = new THREE.Mesh(
+    new THREE.BoxGeometry(28, 1, 28),
+    new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.14, roughness: 0.38, metalness: 0.25 })
+  );
+  deck.position.set(0, -0.5, -2);
+  scene.add(deck);
+
+  // Huge Glowing Full Moon
+  const moon = new THREE.Mesh(
+    new THREE.CircleGeometry(7.5, 64),
+    new THREE.MeshBasicMaterial({ color: secondary || '#fef08a' })
+  );
+  moon.position.set(2.6, 6.8, -22);
+  scene.add(moon);
+
+  // Iconic Vermilion Torii Gate
+  const redMat = new THREE.MeshStandardMaterial({
+    color: accent || '#ef4444',
+    emissive: '#7f1d1d',
+    emissiveIntensity: 0.45,
+    roughness: 0.3,
+  });
+  const blackCapMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.4, metalness: 0.5 });
+
+  const leftPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 9.5, 16), redMat);
+  leftPillar.position.set(-2.6, 4.7, -8.5);
+  const rightPillar = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 9.5, 16), redMat);
+  rightPillar.position.set(7.4, 4.7, -8.5);
+  const lowerBar = new THREE.Mesh(new THREE.BoxGeometry(12.2, 0.65, 0.7), redMat);
+  lowerBar.position.set(2.4, 7.6, -8.5);
+  const topBar = new THREE.Mesh(new THREE.BoxGeometry(14.6, 0.9, 1.15), redMat);
+  topBar.position.set(2.4, 9.5, -8.5);
+  const capBar = new THREE.Mesh(new THREE.BoxGeometry(15.2, 0.36, 1.35), blackCapMat);
+  capBar.position.set(2.4, 10.1, -8.5);
+  scene.add(leftPillar, rightPillar, lowerBar, topBar, capBar);
+
+  // Floating Sakura Petals / Spirit Crystals
+  const petalMat = new THREE.MeshStandardMaterial({
+    color: '#f9a8d4',
+    emissive: '#ec4899',
+    emissiveIntensity: 1.4,
+  });
+  for (let i = 0; i < 36; i++) {
+    const p = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.08, 0.45), petalMat);
+    p.position.set((rand() - 0.4) * 20, 0.8 + rand() * 8.5, -10 + rand() * 14);
+    p.rotation.set(rand() * 3, rand() * 3, rand() * 3);
+    scene.add(p);
+  }
+
+  scene.add(new THREE.HemisphereLight('#f9a8d4', '#1e1b4b', 1.1));
+  const moonLight = new THREE.DirectionalLight('#fef08a', 2.1);
+  moonLight.position.set(3, 12, -10);
+  scene.add(moonLight);
+  const auraLight = new THREE.PointLight(accent || '#ec4899', 46, 32, 1.4);
+  auraLight.position.set(2.5, 4.5, -5);
+  scene.add(auraLight);
+}
+
+function buildCityHeist(scene, { accent, secondary, sky, rand }) {
+  scene.background = createSkyGradientTexture('#030712', sky || '#0f172a', '#1e1b4b');
+  scene.fog = new THREE.FogExp2('#0c1229', 0.017);
+
+  // Rooftop Helipad Floor
+  const { map, bumpMap } = createRobloxStudTextures('#1e293b', '#334155');
+  map.repeat.set(12, 12);
+  bumpMap.repeat.set(12, 12);
+  const roof = new THREE.Mesh(
+    new THREE.BoxGeometry(24, 1.2, 24),
+    new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.14, roughness: 0.35, metalness: 0.45 })
+  );
+  roof.position.set(0, -0.6, 0);
+  scene.add(roof);
+
+  // Glowing Helipad Ring
+  const heliRing = new THREE.Mesh(
+    new THREE.RingGeometry(4.2, 4.7, 48),
+    new THREE.MeshBasicMaterial({ color: '#facc15', side: THREE.DoubleSide })
+  );
+  heliRing.rotation.x = -Math.PI / 2;
+  heliRing.position.set(1.8, 0.05, -1.5);
+  scene.add(heliRing);
+
+  // Neon City Skyscrapers
+  const bldgMat = new THREE.MeshStandardMaterial({ color: '#0f172a', roughness: 0.35, metalness: 0.72 });
+  const winCyan = new THREE.MeshStandardMaterial({ color: accent || '#38bdf8', emissive: accent || '#38bdf8', emissiveIntensity: 2.2 });
+  const winPink = new THREE.MeshStandardMaterial({ color: secondary || '#ef4444', emissive: secondary || '#ef4444', emissiveIntensity: 2.2 });
+
+  for (let i = 0; i < 24; i++) {
+    const bx = -24 + i * 2.4 + (rand() - 0.5) * 2;
+    const bz = -15 - rand() * 18;
+    const bw = 2.2 + rand() * 2.6;
+    const bh = 8 + rand() * 22;
+    const b = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bw), bldgMat);
+    b.position.set(bx, bh / 2 - 4, bz);
+    scene.add(b);
+
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(bw + 0.1, 0.25, bw + 0.1),
+      i % 2 === 0 ? winCyan : winPink
+    );
+    strip.position.set(bx, bh - 4.4, bz);
+    scene.add(strip);
+  }
+
+  scene.add(new THREE.AmbientLight('#334155', 0.95));
+  // Police Blue & Red Rim Lights
+  const blueRim = new THREE.PointLight(accent || '#3b82f6', 50, 32, 1.3);
+  blueRim.position.set(8, 5, -2);
+  scene.add(blueRim);
+  const redRim = new THREE.PointLight(secondary || '#ef4444', 48, 32, 1.3);
+  redRim.position.set(-8, 5, 1);
+  scene.add(redRim);
+}
+
 export function ThreeSceneLayer({ layer }) {
   const canvasRef = useRef(null);
 
@@ -608,6 +906,10 @@ export function ThreeSceneLayer({ layer }) {
     else if (preset === 'volcano-boss') buildVolcanoBoss(scene, cfg);
     else if (preset === 'neon-obby') buildNeonObby(scene, cfg);
     else if (preset === 'treasure-vault') buildTreasureVault(scene, cfg);
+    else if (preset === 'haunted-mansion') buildHauntedMansion(scene, cfg);
+    else if (preset === 'space-station') buildSpaceStation(scene, cfg);
+    else if (preset === 'anime-dojo') buildAnimeDojo(scene, cfg);
+    else if (preset === 'city-heist') buildCityHeist(scene, cfg);
     else buildCyberArena(scene, cfg);
 
     renderer.render(scene, camera);

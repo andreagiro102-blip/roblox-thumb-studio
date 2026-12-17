@@ -8,12 +8,14 @@ function seededRand(seed = 101) {
   };
 }
 
+const CANVAS_VFX = ['embers', 'lightning', 'bokeh', 'lens-flare', 'anime-impact', 'confetti', 'snow-mist'];
+
 export function VfxLayer({ layer }) {
   const canvasRef = useRef(null);
   const fx = layer.fxType || 'embers';
 
   useEffect(() => {
-    if (!['embers', 'lightning', 'bokeh', 'lens-flare'].includes(fx)) return;
+    if (!CANVAS_VFX.includes(fx)) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
     const w = Math.max(64, Math.round(layer.width || 1920));
@@ -81,7 +83,6 @@ export function VfxLayer({ layer }) {
         pts.forEach(([px, py], idx) => (idx === 0 ? ctx.moveTo(px, py) : ctx.lineTo(px, py)));
         ctx.stroke();
 
-        // White hot core
         ctx.strokeStyle = '#ffffff';
         ctx.shadowBlur = 6;
         ctx.lineWidth = 2.2;
@@ -109,7 +110,6 @@ export function VfxLayer({ layer }) {
     } else if (fx === 'lens-flare') {
       const cx = w * 0.62;
       const cy = h * 0.34;
-      // Anamorphic horizontal streak
       const streak = ctx.createLinearGradient(0, cy, w, cy);
       streak.addColorStop(0, 'rgba(0,0,0,0)');
       streak.addColorStop(0.45, c1);
@@ -130,6 +130,67 @@ export function VfxLayer({ layer }) {
       ctx.arc(cx, cy, 320, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
+    } else if (fx === 'anime-impact') {
+      // Dramatic manga impact spikes radiating from focal center
+      const cx = w * 0.62;
+      const cy = h * 0.5;
+      const maxR = Math.hypot(w, h) * 0.85;
+      const spikes = Math.max(24, Math.min(110, count));
+      for (let i = 0; i < spikes; i++) {
+        const a = (i / spikes) * Math.PI * 2 + (rand() - 0.5) * 0.04;
+        const innerR = (0.24 + rand() * 0.22) * Math.min(w, h);
+        const spread = 0.008 + rand() * 0.018;
+        ctx.save();
+        ctx.globalAlpha = (0.28 + rand() * 0.55) * intensity;
+        ctx.fillStyle = i % 3 === 0 ? c2 : c1;
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * innerR, cy + Math.sin(a) * innerR);
+        ctx.lineTo(cx + Math.cos(a - spread) * maxR, cy + Math.sin(a - spread) * maxR);
+        ctx.lineTo(cx + Math.cos(a + spread) * maxR, cy + Math.sin(a + spread) * maxR);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+    } else if (fx === 'confetti') {
+      const palette = [c1, c2, '#facc15', '#4ade80', '#ffffff', '#38bdf8'];
+      for (let i = 0; i < count * 1.4; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const cw = 12 + rand() * 24;
+        const ch = 6 + rand() * 14;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(rand() * Math.PI * 2);
+        ctx.globalAlpha = (0.55 + rand() * 0.45) * intensity;
+        ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
+        ctx.fillRect(-cw / 2, -ch / 2, cw, ch);
+        ctx.restore();
+      }
+    } else if (fx === 'snow-mist') {
+      // Soft rolling bottom fog + drifting frost flakes
+      const fog = ctx.createLinearGradient(0, h * 0.45, 0, h);
+      fog.addColorStop(0, 'rgba(0,0,0,0)');
+      fog.addColorStop(1, c1);
+      ctx.save();
+      ctx.globalAlpha = 0.36 * intensity;
+      ctx.fillStyle = fog;
+      ctx.fillRect(0, h * 0.45, w, h * 0.55);
+      ctx.restore();
+
+      for (let i = 0; i < count * 1.3; i++) {
+        const x = rand() * w;
+        const y = rand() * h;
+        const r = 2 + rand() * 8;
+        ctx.save();
+        ctx.globalAlpha = (0.25 + rand() * 0.65) * intensity;
+        ctx.fillStyle = rand() > 0.25 ? '#ffffff' : c2;
+        ctx.shadowColor = c1;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(x, y, r, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      }
     }
   }, [fx, layer.width, layer.height, layer.color, layer.secondaryColor, layer.intensity, layer.count, layer.seed]);
 
@@ -191,6 +252,24 @@ export function VfxLayer({ layer }) {
           height: '100%',
           background: `radial-gradient(ellipse at center, transparent 42%, ${layer.color || 'rgba(4,6,14,0.82)'} 100%)`,
           opacity: layer.intensity ?? 0.85,
+          pointerEvents: 'none',
+        }}
+      />
+    );
+  }
+
+  if (fx === 'halftone') {
+    const col = layer.color || 'rgba(255,255,255,0.26)';
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          backgroundImage: `radial-gradient(${col} 22%, transparent 23%)`,
+          backgroundSize: '26px 26px',
+          opacity: layer.intensity ?? 0.45,
+          WebkitMaskImage: 'radial-gradient(circle at center, transparent 30%, black 100%)',
+          maskImage: 'radial-gradient(circle at center, transparent 30%, black 100%)',
           pointerEvents: 'none',
         }}
       />

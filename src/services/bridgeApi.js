@@ -92,6 +92,31 @@ export async function fetchBridgeHealth(bridgeUrl) {
   }
 }
 
+export async function fetchAgentStatus(bridgeUrl) {
+  const res = await fetch(resolveApiUrl(bridgeUrl, '/api/agent/status'));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return await res.json();
+}
+
+export async function triggerAgentTestRender(bridgeUrl) {
+  const res = await fetch(resolveApiUrl(bridgeUrl, '/api/agent/render'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ format: 'png', pixelRatio: 0.5, agentName: 'Studio Self-Test' }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+export async function postAgentRenderResult(bridgeUrl, payload) {
+  await fetch(resolveApiUrl(bridgeUrl, '/api/agent/client-render-result'), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(payload),
+  });
+}
+
 export async function fetchActiveWorkspace(bridgeUrl) {
   const res = await fetch(resolveApiUrl(bridgeUrl, '/api/workspace/active'));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -127,15 +152,53 @@ export async function lookupRobloxAvatar(bridgeUrl, username, type = 'full') {
   };
 }
 
-export function subscribeWorkspaceWatch(bridgeUrl, onUpdate) {
+export async function lookupRobloxGameIcon(bridgeUrl, id) {
+  const url = resolveApiUrl(
+    bridgeUrl,
+    `/api/roblox/game-icon?id=${encodeURIComponent(id)}&meta=1`
+  );
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Game Icon non trovata (usa Universe ID o Place ID)');
+  }
+  return {
+    ...data,
+    proxiedUrl: resolveApiUrl(
+      bridgeUrl,
+      `/api/roblox/game-icon?id=${encodeURIComponent(id)}&size=512`
+    ),
+  };
+}
+
+export function subscribeWorkspaceWatch(
+  bridgeUrl,
+  { onSceneUpdate, onRenderRequest, onAgentActivity, onConnected } = {}
+) {
   const url = resolveApiUrl(bridgeUrl, '/api/workspace/watch');
   const source = new EventSource(url);
-  source.addEventListener('scene_updated', (e) => {
+
+  source.addEventListener('connected', (e) => {
     try {
-      const payload = JSON.parse(e.data);
-      onUpdate?.(payload);
+      onConnected?.(JSON.parse(e.data));
     } catch {}
   });
+  source.addEventListener('scene_updated', (e) => {
+    try {
+      onSceneUpdate?.(JSON.parse(e.data));
+    } catch {}
+  });
+  source.addEventListener('render_request', (e) => {
+    try {
+      onRenderRequest?.(JSON.parse(e.data));
+    } catch {}
+  });
+  source.addEventListener('agent_activity', (e) => {
+    try {
+      onAgentActivity?.(JSON.parse(e.data));
+    } catch {}
+  });
+
   return () => source.close();
 }
 
@@ -201,7 +264,7 @@ async function streamBrowserDirectApi({
     : null;
 
   const sysPrompt =
-    'You are BloxThumb Studio AI, an elite Roblox GFX Thumbnail Designer. Reply briefly and always return the COMPLETE updated Scene v2 JSON inside a single ```json code block. Supported layer types: three3d, image (with robloxUser or src), text (3D extruded), badge, vfx, code.';
+    'You are BloxThumb Studio AI, an elite Roblox GFX Thumbnail Designer. Reply briefly and always return the COMPLETE updated Scene v2 JSON inside a single ```json code block. Supported layer types: three3d (cyber-arena|floating-island|volcano-boss|neon-obby|treasure-vault|haunted-mansion|space-station|anime-dojo|city-heist), image (robloxUser|robloxGameId|src), text (3D extruded), badge, shape (arrow-curve|arrow-straight|starburst|vs-divider|stat-card|circle-ring|speech-bubble), frame (bottom-fade|side-fade-left|cinema-bars|neon-border|spotlight), vfx (glow-orb|sunburst|speedlines|embers|lightning|bokeh|lens-flare|vignette|anime-impact|confetti|snow-mist|halftone), code.';
   const userPrompt = `Current Scene JSON:\n\`\`\`json\n${JSON.stringify(
     sanitized,
     null,
@@ -280,7 +343,6 @@ async function streamBrowserDirectApi({
       return;
     }
 
-    // OpenAI or OpenAI-compatible
     const root = (baseUrl || 'https://api.openai.com/v1').replace(/\/$/, '');
     const url = root.endsWith('/chat/completions') ? root : `${root}/chat/completions`;
     const m = model || 'gpt-4.1';
@@ -330,7 +392,6 @@ export async function streamAiChat({
   onDone,
   onError,
 }) {
-  // If user chose API Key mode and local bridge is offline (e.g. GitHub Pages standalone), call API directly from browser!
   if (payload.mode === 'api' && !bridgeOnline) {
     await streamBrowserDirectApi({
       ...payload,

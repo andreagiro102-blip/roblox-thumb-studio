@@ -1,24 +1,31 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ClipboardCopy,
   Code2,
+  Cpu,
   Download,
   Eye,
   Grid,
   Magnet,
   Redo2,
   Settings,
-  Sliders,
   Sparkles,
   Undo2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
-import { createDefaultLayer, normalizeScene, PRESETS, uid } from './engine/sceneSchema';
+import {
+  createDefaultLayer,
+  normalizeScene,
+  PRESETS,
+  reflowSceneToSize,
+  uid,
+} from './engine/sceneSchema';
 import { TEMPLATES } from './engine/templates';
 import { InteractiveCanvas } from './components/InteractiveCanvas';
 import { LayersSidebar } from './components/LayersSidebar';
-import { InspectorPanel } from './components/InspectorPanel';
 import { AiStudioPanel } from './components/AiStudioPanel';
+import { AgentControlPanel } from './components/AgentControlPanel';
 import { CodeDrawer } from './components/CodeDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import {
@@ -26,6 +33,7 @@ import {
   fetchBridgeHealth,
   getInitialBridgeUrl,
   loadApiConfig,
+  postAgentRenderResult,
   saveActiveWorkspace,
   saveApiConfig,
   saveBridgeUrl,
@@ -38,18 +46,24 @@ export default function App() {
   const [history, setHistory] = useState(() => [structuredClone(TEMPLATES[0].scene)]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
-  const [rightTab, setRightTab] = useState('ai'); // 'inspector' | 'ai'
+  // Left Rail: Layers | Assets | Proprietà (human polish)
+  // Right Rail: ALWAYS AI-First (Chat AI | Agenti MCP) — Chat NEVER unmounts!
+  const [leftTab, setLeftTab] = useState('layers'); // 'layers' | 'assets' | 'inspector'
+  const [rightTab, setRightTab] = useState('ai'); // 'ai' | 'agents'
+
   const [showCodeDrawer, setShowCodeDrawer] = useState(false);
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showDiscoverPreview, setShowDiscoverPreview] = useState(false);
-  const [zoomMode, setZoomMode] = useState('fit'); // 'fit' | 'custom'
+  const [zoomMode, setZoomMode] = useState('fit');
   const [customZoom, setCustomZoom] = useState(0.5);
   const [exporting, setExporting] = useState(false);
 
   const [bridgeUrl, setBridgeUrl] = useState(getInitialBridgeUrl);
   const [bridgeOnline, setBridgeOnline] = useState(false);
+  const [bridgePaths, setBridgePaths] = useState(null);
   const [cliProviders, setCliProviders] = useState(null);
+  const [agentActivity, setAgentActivity] = useState([]);
   const [apiConfig, setApiConfig] = useState(loadApiConfig);
   const [settingsModal, setSettingsModal] = useState({ open: false, tab: 'keys' });
   const [toast, setToast] = useState('');
@@ -57,11 +71,13 @@ export default function App() {
   const canvasRef = useRef(null);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+  const historyIndexRef = useRef(historyIndex);
+  historyIndexRef.current = historyIndex;
   const saveTimerRef = useRef(null);
 
   const showToast = useCallback((msg) => {
     setToast(msg);
-    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2400);
+    setTimeout(() => setToast((cur) => (cur === msg ? '' : cur)), 2600);
   }, []);
 
   const persistWorkspace = useCallback(
@@ -70,23 +86,23 @@ export default function App() {
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
         saveActiveWorkspace(bridgeUrl, nextScene).catch(() => {});
-      }, 500);
+      }, 380);
     },
     [bridgeOnline, bridgeUrl]
   );
 
   const commitScene = useCallback(
-    (nextScene) => {
+    (nextScene, { saveDisk = true } = {}) => {
       const cloned = structuredClone(nextScene);
       setScene(cloned);
       setHistory((prev) => {
-        const next = [...prev.slice(0, historyIndex + 1), cloned].slice(-40);
+        const next = [...prev.slice(0, historyIndexRef.current + 1), cloned].slice(-40);
         setHistoryIndex(next.length - 1);
         return next;
       });
-      persistWorkspace(cloned);
+      if (saveDisk) persistWorkspace(cloned);
     },
-    [historyIndex, persistWorkspace]
+    [persistWorkspace]
   );
 
   // Bridge detection
@@ -97,6 +113,7 @@ export default function App() {
         if (data?.ok) {
           setBridgeOnline(true);
           setCliProviders(data.providers || null);
+          setBridgePaths(data.paths || null);
           return true;
         }
       } catch {
@@ -107,6 +124,7 @@ export default function App() {
               setBridgeUrl('http://127.0.0.1:3847');
               setBridgeOnline(true);
               setCliProviders(fb.providers || null);
+              setBridgePaths(fb.paths || null);
               return true;
             }
           } catch {}
@@ -114,6 +132,7 @@ export default function App() {
       }
       setBridgeOnline(false);
       setCliProviders(null);
+      setBridgePaths(null);
       return false;
     },
     [bridgeUrl]
@@ -123,10 +142,11 @@ export default function App() {
     checkBridge();
   }, [checkBridge]);
 
-  // Live workspace sync with thumbnails/active.scene.json
+  // Live workspace sync + External AI Agent RPC (hot-reload + live WebGL screenshot capture)
   useEffect(() => {
     if (!bridgeOnline) return;
     let cancelled = false;
+
     fetchActiveWorkspace(bridgeUrl)
       .then((res) => {
         if (!cancelled && res?.exists && res.scene?.layers) {
@@ -142,23 +162,67 @@ export default function App() {
       })
       .catch(() => {});
 
-    const unsub = subscribeWorkspaceWatch(bridgeUrl, (evt) => {
-      const normalized = normalizeScene(evt?.scene);
-      if (normalized) {
-        commitScene(normalized);
-        showToast('Aggiornato da thumbnails/active.scene.json');
-      }
+    const unsub = subscribeWorkspaceWatch(bridgeUrl, {
+      onConnected: (info) => {
+        if (Array.isArray(info?.recentActivity)) {
+          setAgentActivity(info.recentActivity);
+        }
+      },
+      onSceneUpdate: (evt) => {
+        const normalized = normalizeScene(evt?.scene);
+        if (normalized) {
+          commitScene(normalized, { saveDisk: false });
+          const who = evt?.agentName || (evt?.source === 'external_file' ? 'active.scene.json' : 'AI Agent');
+          showToast(`Canvas aggiornato live da ${who}`);
+        }
+      },
+      onAgentActivity: (entry) => {
+        if (entry) {
+          setAgentActivity((prev) => [entry, ...prev].slice(0, 35));
+        }
+      },
+      onRenderRequest: async ({ requestId, format, pixelRatio }) => {
+        if (!requestId) return;
+        try {
+          // Small frame yield so any recent scene update has rendered in WebGL
+          await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 80)));
+          const result = await canvasRef.current?.renderForAgent(format, pixelRatio);
+          if (!result?.dataUrl) throw new Error('Renderer returned empty image');
+          await postAgentRenderResult(bridgeUrl, {
+            requestId,
+            dataUrl: result.dataUrl,
+            width: result.width,
+            height: result.height,
+          });
+        } catch (err) {
+          await postAgentRenderResult(bridgeUrl, {
+            requestId,
+            error: err?.message || 'Canvas render failed',
+          }).catch(() => {});
+        }
+      },
     });
+
     return () => {
       cancelled = true;
       unsub();
     };
-  }, [bridgeOnline, bridgeUrl]);
+  }, [bridgeOnline, bridgeUrl, commitScene, showToast]);
 
-  // Layer operations
+  // Smart Aspect-Ratio Format Reflow — NEVER breaks layout when switching 16:9 <-> 1:1 <-> 9:16!
+  const handleResizeScene = useCallback(
+    (nextW, nextH, label = '') => {
+      const reflowed = reflowSceneToSize(sceneRef.current, nextW, nextH);
+      commitScene(reflowed);
+      setZoomMode('fit');
+      showToast(label ? `Adattato a ${label}` : `Canvas adattato a ${reflowed.width}×${reflowed.height}`);
+    },
+    [commitScene, showToast]
+  );
+
+  // Layer operations (selecting a layer NEVER steals focus from Right AI Chat!)
   const handleSelectLayer = useCallback((id) => {
     setSelectedId(id);
-    if (id) setRightTab('inspector');
   }, []);
 
   const handleUpdateLayer = useCallback(
@@ -171,7 +235,7 @@ export default function App() {
         if (commit) {
           const cloned = structuredClone(next);
           setHistory((h) => {
-            const updated = [...h.slice(0, historyIndex + 1), cloned].slice(-40);
+            const updated = [...h.slice(0, historyIndexRef.current + 1), cloned].slice(-40);
             setHistoryIndex(updated.length - 1);
             return updated;
           });
@@ -180,35 +244,69 @@ export default function App() {
         return next;
       });
     },
-    [historyIndex, persistWorkspace]
+    [persistWorkspace]
   );
 
   const handleCommitCurrentHistory = useCallback(() => {
     const cloned = structuredClone(sceneRef.current);
     setHistory((h) => {
-      const updated = [...h.slice(0, historyIndex + 1), cloned].slice(-40);
+      const updated = [...h.slice(0, historyIndexRef.current + 1), cloned].slice(-40);
       setHistoryIndex(updated.length - 1);
       return updated;
     });
     persistWorkspace(cloned);
-  }, [historyIndex, persistWorkspace]);
+  }, [persistWorkspace]);
 
   const handleUpdateSceneProps = (patch) => {
     commitScene({ ...scene, ...patch });
   };
 
   const handleAddLayer = (type, overrides = {}) => {
-    const layer = createDefaultLayer(type, {
-      ...(type === 'three3d' || type === 'vfx'
-        ? { x: 0, y: 0, width: scene.width, height: scene.height }
-        : {}),
-      ...overrides,
-    });
+    const cur = sceneRef.current;
+    const scaleFactor = Math.min(cur.width / 1920, cur.height / 1080);
+    const fullCanvasDefaults =
+      type === 'three3d' || type === 'vfx' || type === 'frame'
+        ? { x: 0, y: 0, width: cur.width, height: cur.height }
+        : type === 'text'
+        ? {
+            x: Math.round(cur.width * 0.06),
+            y: Math.round(cur.height * 0.2),
+            width: Math.round(cur.width * 0.56),
+            height: Math.round(cur.height * 0.24),
+            fontSize: Math.max(48, Math.round(168 * scaleFactor)),
+            strokeWidth: Math.max(8, Math.round(18 * scaleFactor)),
+            extrudeDepth: Math.max(6, Math.round(12 * scaleFactor)),
+          }
+        : type === 'badge'
+        ? {
+            x: Math.round(cur.width * 0.06),
+            y: Math.round(cur.height * 0.08),
+            width: Math.round(cur.width * 0.26),
+            height: Math.round(cur.height * 0.09),
+            fontSize: Math.max(20, Math.round(44 * scaleFactor)),
+          }
+        : type === 'image'
+        ? {
+            x: Math.round(cur.width * 0.52),
+            y: Math.round(cur.height * 0.08),
+            width: Math.round(cur.width * 0.44),
+            height: Math.round(cur.height * 0.85),
+          }
+        : type === 'shape'
+        ? {
+            x: Math.round(cur.width * 0.36),
+            y: Math.round(cur.height * 0.32),
+            width: Math.round(cur.width * 0.2),
+            height: Math.round(cur.height * 0.2),
+          }
+        : {};
+
+    const layer = createDefaultLayer(type, { ...fullCanvasDefaults, ...overrides });
     const nextLayers =
-      type === 'three3d' ? [layer, ...scene.layers] : [...scene.layers, layer];
-    commitScene({ ...scene, layers: nextLayers });
+      type === 'three3d' ? [layer, ...cur.layers] : [...cur.layers, layer];
+    commitScene({ ...cur, layers: nextLayers });
     setSelectedId(layer.id);
-    setRightTab('inspector');
+    setLeftTab('inspector');
   };
 
   const handleDeleteLayer = useCallback(
@@ -243,16 +341,20 @@ export default function App() {
     [commitScene]
   );
 
-  const handleMoveLayer = (id, delta) => {
-    const idx = scene.layers.findIndex((l) => l.id === id);
-    if (idx === -1) return;
-    const nextIdx = Math.max(0, Math.min(scene.layers.length - 1, idx + delta));
-    if (nextIdx === idx) return;
-    const arr = [...scene.layers];
-    const [item] = arr.splice(idx, 1);
-    arr.splice(nextIdx, 0, item);
-    commitScene({ ...scene, layers: arr });
-  };
+  const handleMoveLayer = useCallback(
+    (id, delta) => {
+      const cur = sceneRef.current;
+      const idx = cur.layers.findIndex((l) => l.id === id);
+      if (idx === -1) return;
+      const nextIdx = Math.max(0, Math.min(cur.layers.length - 1, idx + delta));
+      if (nextIdx === idx) return;
+      const arr = [...cur.layers];
+      const [item] = arr.splice(idx, 1);
+      arr.splice(nextIdx, 0, item);
+      commitScene({ ...cur, layers: arr });
+    },
+    [commitScene]
+  );
 
   const readFileAsDataUrl = (file) =>
     new Promise((resolve, reject) => {
@@ -269,6 +371,7 @@ export default function App() {
         name: file.name.replace(/\.[^.]+$/, ''),
         src: dataUrl,
         robloxUser: '',
+        robloxGameId: '',
         x: Math.round(scene.width * 0.25),
         y: Math.round(scene.height * 0.12),
         width: Math.round(scene.width * 0.48),
@@ -283,7 +386,7 @@ export default function App() {
   const handleReplaceImageFile = async (layerId, file) => {
     try {
       const dataUrl = await readFileAsDataUrl(file);
-      handleUpdateLayer(layerId, { src: dataUrl, robloxUser: '' }, true);
+      handleUpdateLayer(layerId, { src: dataUrl, robloxUser: '', robloxGameId: '' }, true);
       showToast(`Immagine aggiornata: ${file.name}`);
     } catch {}
   };
@@ -292,15 +395,19 @@ export default function App() {
     if (historyIndex <= 0) return;
     const nextIdx = historyIndex - 1;
     setHistoryIndex(nextIdx);
-    setScene(structuredClone(history[nextIdx]));
-  }, [history, historyIndex]);
+    const prev = structuredClone(history[nextIdx]);
+    setScene(prev);
+    persistWorkspace(prev);
+  }, [history, historyIndex, persistWorkspace]);
 
   const handleRedo = useCallback(() => {
     if (historyIndex >= history.length - 1) return;
     const nextIdx = historyIndex + 1;
     setHistoryIndex(nextIdx);
-    setScene(structuredClone(history[nextIdx]));
-  }, [history, historyIndex]);
+    const next = structuredClone(history[nextIdx]);
+    setScene(next);
+    persistWorkspace(next);
+  }, [history, historyIndex, persistWorkspace]);
 
   // Global Keyboard Shortcuts (Figma-style)
   useEffect(() => {
@@ -329,6 +436,10 @@ export default function App() {
         handleDeleteLayer(selectedId);
         return;
       }
+      if (e.key === 'Escape' && selectedId) {
+        setSelectedId(null);
+        return;
+      }
       if (selectedId && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
         const layer = sceneRef.current.layers.find((l) => l.id === selectedId);
         if (!layer || layer.locked) return;
@@ -347,14 +458,31 @@ export default function App() {
     if (!canvasRef.current || exporting) return;
     setExporting(true);
     try {
-      const dataUrl = await canvasRef.current.exportImage(format);
+      const dataUrl = await canvasRef.current.exportImage(format, 1);
       const link = document.createElement('a');
-      link.download = `${(scene.name || 'roblox-thumb').toLowerCase().replace(/[^a-z0-9]+/g, '-')}-${scene.width}x${scene.height}.${format}`;
+      link.download = `${(scene.name || 'roblox-thumb')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')}-${scene.width}x${scene.height}.${format}`;
       link.href = dataUrl;
       link.click();
       showToast(`Esportato ${scene.width}×${scene.height} ${format.toUpperCase()}`);
     } catch (err) {
       showToast(`Errore export: ${err.message}`);
+    } finally {
+      setExporting(false);
+    }
+  };
+
+  const handleCopyPng = async () => {
+    if (!canvasRef.current || exporting) return;
+    setExporting(true);
+    try {
+      const dataUrl = await canvasRef.current.exportImage('png', 1);
+      const blob = await (await fetch(dataUrl)).blob();
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+      showToast('PNG copiato negli appunti');
+    } catch {
+      showToast('Copia appunti non supportata: usa Export PNG');
     } finally {
       setExporting(false);
     }
@@ -403,8 +531,9 @@ export default function App() {
             value={activePresetId}
             onChange={(e) => {
               const p = PRESETS.find((x) => x.id === e.target.value);
-              if (p) commitScene({ ...scene, width: p.width, height: p.height });
+              if (p) handleResizeScene(p.width, p.height, `${p.shortLabel} · ${p.label}`);
             }}
+            title="Cambia formato con adattamento automatico di tutti i layer"
           >
             {PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -487,20 +616,30 @@ export default function App() {
             className={`btn ${showDiscoverPreview ? 'btn-active' : ''}`}
             onClick={() => setShowDiscoverPreview((v) => !v)}
           >
-            <Eye size={13} /> Feed Preview
+            <Eye size={13} /> Feed
           </button>
           <button
             className={`btn ${showCodeDrawer ? 'btn-active' : ''}`}
             onClick={() => setShowCodeDrawer((v) => !v)}
           >
-            <Code2 size={13} /> Scene JSON
+            <Code2 size={13} /> JSON
           </button>
         </div>
 
         <div className="topbar-section">
           <button
+            className={`btn btn-outline ${rightTab === 'agents' ? 'btn-active' : ''}`}
+            onClick={() => setRightTab((t) => (t === 'agents' ? 'ai' : 'agents'))}
+            title="Collega agenti AI esterni via MCP / CLI / REST API"
+          >
+            <span className={`dot ${bridgeOnline ? 'dot-ok' : 'dot-off'}`} />
+            <Cpu size={12} /> MCP / Agenti
+          </button>
+
+          <button
             className="btn btn-outline"
             onClick={() => setSettingsModal({ open: true, tab: bridgeOnline ? 'keys' : 'bridge' })}
+            title="Impostazioni CLI e API Keys"
           >
             <span
               className={`dot ${
@@ -508,27 +647,48 @@ export default function App() {
               }`}
             />
             <Settings size={12} />
-            AI ({readyCliCount} CLI · {configuredKeysCount} Key)
+            {readyCliCount} CLI · {configuredKeysCount} Key
           </button>
 
+          <button
+            className="icon-btn"
+            disabled={exporting}
+            onClick={handleCopyPng}
+            title="Copia PNG negli appunti"
+          >
+            <ClipboardCopy size={14} />
+          </button>
+          <button
+            className="btn btn-outline"
+            disabled={exporting}
+            onClick={() => handleExport('jpg')}
+            title="Esporta JPG leggero (94%)"
+          >
+            JPG
+          </button>
           <button
             className="btn btn-primary"
             disabled={exporting}
             onClick={() => handleExport('png')}
           >
-            <Download size={13} /> {exporting ? 'Export...' : 'Export PNG'}
+            <Download size={13} /> {exporting ? '...' : 'PNG'}
           </button>
         </div>
       </header>
 
-      {/* Main 3-Pane Creative Studio */}
+      {/* Main AI-First 3-Pane Creative Studio */}
       <div className="editor-main">
-        {/* Left: Layers & Assets */}
+        {/* Left: Human Polish Rail (Layers | Assets | Proprietà) */}
         <LayersSidebar
+          activeTab={leftTab}
+          onChangeTab={setLeftTab}
           scene={scene}
           selectedId={selectedId}
+          selectedLayer={selectedLayer}
           onSelect={handleSelectLayer}
           onAddLayer={handleAddLayer}
+          onUpdateScene={handleUpdateSceneProps}
+          onResizeScene={handleResizeScene}
           onUpdateLayer={handleUpdateLayer}
           onDeleteLayer={handleDeleteLayer}
           onDuplicateLayer={handleDuplicateLayer}
@@ -536,14 +696,16 @@ export default function App() {
           onApplyTemplate={(tpl) => {
             commitScene(structuredClone(tpl.scene));
             setSelectedId(null);
+            setZoomMode('fit');
             showToast(`Caricato template: ${tpl.name}`);
           }}
           onUploadImageFile={handleUploadImageFile}
+          onReplaceImageFile={handleReplaceImageFile}
           bridgeOnline={bridgeOnline}
           bridgeUrl={bridgeUrl}
         />
 
-        {/* Center: Interactive Canvas + Collapsible Scene JSON Drawer */}
+        {/* Center: Interactive Canvas + Floating Quick Bar + Collapsible JSON Drawer */}
         <div className="center-column">
           <InteractiveCanvas
             ref={canvasRef}
@@ -552,6 +714,10 @@ export default function App() {
             onSelect={handleSelectLayer}
             onUpdateLayer={handleUpdateLayer}
             onCommitHistory={handleCommitCurrentHistory}
+            onDuplicateLayer={handleDuplicateLayer}
+            onDeleteLayer={handleDeleteLayer}
+            onMoveLayer={handleMoveLayer}
+            onOpenInspector={() => setLeftTab('inspector')}
             onDropImageFile={handleUploadImageFile}
             bridgeUrl={bridgeUrl}
             zoomMode={zoomMode}
@@ -584,33 +750,32 @@ export default function App() {
           )}
         </div>
 
-        {/* Right: Tabbed Inspector & AI Studio */}
+        {/* Right: ALWAYS-ON AI-First Studio (Chat AI + Direct External Agents MCP/CLI) */}
         <aside className="right-sidebar">
           <div className="panel-tabs">
-            <button
-              className={`panel-tab ${rightTab === 'inspector' ? 'active' : ''}`}
-              onClick={() => setRightTab('inspector')}
-            >
-              <Sliders size={13} /> Inspector
-            </button>
             <button
               className={`panel-tab ${rightTab === 'ai' ? 'active' : ''}`}
               onClick={() => setRightTab('ai')}
             >
-              <Sparkles size={13} /> AI Studio
+              <Sparkles size={13} /> Chat AI
+            </button>
+            <button
+              className={`panel-tab ${rightTab === 'agents' ? 'active' : ''}`}
+              onClick={() => setRightTab('agents')}
+            >
+              <Cpu size={13} /> Agenti (MCP / CLI)
             </button>
           </div>
 
-          {rightTab === 'inspector' ? (
-            <InspectorPanel
-              scene={scene}
-              layer={selectedLayer}
-              onUpdateScene={handleUpdateSceneProps}
-              onUpdateLayer={handleUpdateLayer}
-              onDeleteLayer={handleDeleteLayer}
-              onReplaceImageFile={handleReplaceImageFile}
-            />
-          ) : (
+          {/* Keep AiStudioPanel permanently mounted so chat/mode/sessions NEVER reset! */}
+          <div
+            style={{
+              display: rightTab === 'ai' ? 'flex' : 'none',
+              flexDirection: 'column',
+              flex: 1,
+              minHeight: 0,
+            }}
+          >
             <AiStudioPanel
               bridgeOnline={bridgeOnline}
               bridgeUrl={bridgeUrl}
@@ -620,10 +785,28 @@ export default function App() {
               onRefreshBridge={() => checkBridge()}
               onOpenSettings={(tab) => setSettingsModal({ open: true, tab })}
               scene={scene}
+              selectedLayer={selectedLayer}
               onApplyScene={handleApplyAiScene}
               capturePreview={() => canvasRef.current?.capturePreviewDataUrl()}
             />
-          )}
+          </div>
+
+          <div
+            style={{
+              display: rightTab === 'agents' ? 'flex' : 'none',
+              flexDirection: 'column',
+              flex: 1,
+              minHeight: 0,
+            }}
+          >
+            <AgentControlPanel
+              bridgeOnline={bridgeOnline}
+              bridgeUrl={bridgeUrl}
+              bridgePaths={bridgePaths}
+              agentActivity={agentActivity}
+              onToast={showToast}
+            />
+          </div>
         </aside>
       </div>
 

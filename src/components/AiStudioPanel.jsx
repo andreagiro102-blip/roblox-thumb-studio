@@ -9,6 +9,7 @@ import {
   Settings,
   Square,
   Terminal,
+  Wand2,
 } from 'lucide-react';
 import { streamAiChat } from '../services/bridgeApi';
 
@@ -58,6 +59,29 @@ const CLI_FALLBACK = {
 
 const API_PROVIDER_IDS = ['gemini-api', 'anthropic-api', 'openai-api', 'custom-api'];
 
+const STARTER_BRIEFS = [
+  {
+    title: 'Boss Raid Vulcano',
+    prompt:
+      'Crea una thumbnail ad alto CTR per un Boss Raid nel vulcano: sfondo 3D volcano-boss con lava intensa, avatar Shedletsky a destra con rim-light fuoco, titolo gigante INFERNO BOSS e badge UPDATE 15.',
+  },
+  {
+    title: 'Anime Katana Dojo',
+    prompt:
+      'Trasforma la scena in stile Anime Fighting: mondo 3D anime-dojo al chiaro di luna, effetto anime-impact rosa/oro, avatar TanqR a destra, titolo SHADOW BLADE e badge MYTHIC FRUIT.',
+  },
+  {
+    title: 'Horror Doors Escape',
+    prompt:
+      'Crea una thumbnail Horror stile Doors: corridoio 3D haunted-mansion con nebbia viola/rossa, freccia rossa curva che indica il pericolo, titolo DOOR 100 in rosso sangue e overlay scuro a sinistra.',
+  },
+  {
+    title: 'Tycoon Miliardario',
+    prompt:
+      'Crea una thumbnail Billionaire Vault Tycoon: mondo 3D treasure-vault con lingotti d’oro e smeraldi, avatar Builderman a destra, titolo MEGA VAULT oro/verde e pillola $999M.',
+  },
+];
+
 function cleanSummary(text) {
   if (!text) return '';
   return text.replace(/```[\s\S]*?```/g, '').trim();
@@ -72,6 +96,7 @@ export function AiStudioPanel({
   onRefreshBridge,
   onOpenSettings,
   scene,
+  selectedLayer,
   onApplyScene,
   capturePreview,
 }) {
@@ -124,8 +149,8 @@ export function AiStudioPanel({
     setMessages([]);
   };
 
-  const send = async () => {
-    const text = input.trim();
+  const send = async (overrideText = null) => {
+    const text = (overrideText ?? input).trim();
     if (!text || streaming) return;
 
     if (mode === 'cli' && !bridgeOnline) {
@@ -137,7 +162,7 @@ export function AiStudioPanel({
       return;
     }
 
-    setInput('');
+    if (!overrideText) setInput('');
     const userId = `u-${Date.now()}`;
     const botId = `a-${Date.now() + 1}`;
     const labelName = mode === 'cli' ? activeCli.name : activeApi.label;
@@ -255,7 +280,7 @@ export function AiStudioPanel({
     <div className="ai-panel">
       <div className="ai-config-head">
         {/* Account CLI vs Direct API Key Toggle */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
           <div className="mode-switch" style={{ flex: 1 }}>
             <button className={mode === 'cli' ? 'active' : ''} onClick={() => setMode('cli')}>
               <Terminal size={12} /> Account CLI
@@ -340,8 +365,8 @@ export function AiStudioPanel({
 
             {!bridgeOnline ? (
               <div className="notice-box">
-                Bridge locale offline. Avvia <code>npm run bridge</code> oppure passa alla tab{' '}
-                <strong>API Key</strong> (funziona anche senza bridge).
+                Bridge locale offline. Avvia <code>npm run bridge</code> oppure usa la tab{' '}
+                <strong>API Key</strong>.
               </div>
             ) : !activeCli.installed ? (
               <div className="notice-box">
@@ -439,15 +464,35 @@ export function AiStudioPanel({
         )}
       </div>
 
-      {/* Messages */}
+      {/* Messages / AI-First Starter Briefs */}
       <div className="ai-messages">
         {messages.length === 0 ? (
-          <div className="ai-empty">
-            <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
-              Genera o modifica layer con l’AI
+          <div className="ai-starter-wrap">
+            <div className="ai-empty" style={{ margin: 0 }}>
+              <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
+                AI-First Thumbnail Director
+              </div>
+              Descrivi il gioco e lo stile: l’AI costruisce mondo 3D, avatar, luci, callout e
+              testo. Tu fai solo gli ultimi ritocchi sul canvas.
             </div>
-            Ogni modifica genera layer reali 3D, Avatar, Testo e VFX che puoi poi spostare,
-            ingrandire e rifinire a mano sul canvas.
+            <div className="section-label" style={{ marginTop: 10 }}>
+              Brief Rapidi
+            </div>
+            <div className="brief-list">
+              {STARTER_BRIEFS.map((b) => (
+                <button
+                  key={b.title}
+                  className="brief-card"
+                  onClick={() => setInput(b.prompt)}
+                  title="Carica questo brief nel prompt"
+                >
+                  <span style={{ fontWeight: 600, color: 'var(--text)' }}>{b.title}</span>
+                  <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>
+                    {b.prompt.slice(0, 74)}...
+                  </span>
+                </button>
+              ))}
+            </div>
           </div>
         ) : (
           messages.map((m) =>
@@ -508,6 +553,21 @@ export function AiStudioPanel({
 
       {/* Composer */}
       <div className="ai-composer">
+        {selectedLayer && (
+          <button
+            className="context-layer-chip"
+            onClick={() =>
+              setInput((prev) =>
+                prev
+                  ? prev
+                  : `Migliora il layer "${selectedLayer.name}" (id: ${selectedLayer.id}): `
+              )
+            }
+          >
+            <Wand2 size={11} /> Modifica selezionato: <strong>{selectedLayer.name}</strong>
+          </button>
+        )}
+
         <div className="composer-wrap">
           <textarea
             value={input}
@@ -518,14 +578,14 @@ export function AiStudioPanel({
                 send();
               }
             }}
-            placeholder="Descrivi la thumbnail o la modifica (es. 'Cambia lo sfondo in vulcano lava, usa l'avatar Builderman a destra e titolo MEGA BOSS')..."
+            placeholder="Descrivi la thumbnail o chiedi una modifica all'AI..."
           />
           {streaming ? (
             <button className="btn btn-outline" onClick={stop}>
               <Square size={11} /> Stop
             </button>
           ) : (
-            <button className="btn btn-primary" disabled={!input.trim()} onClick={send}>
+            <button className="btn btn-primary" disabled={!input.trim()} onClick={() => send()}>
               <Send size={12} />
             </button>
           )}

@@ -7,7 +7,22 @@ import React, {
   useState,
 } from 'react';
 import { toJpeg, toPng } from 'html-to-image';
-import { RotateCw, ThumbsUp, Users, X } from 'lucide-react';
+import {
+  AlignCenterHorizontal,
+  AlignCenterVertical,
+  ArrowDown,
+  ArrowUp,
+  Copy,
+  FlipHorizontal,
+  Lock,
+  RotateCw,
+  Sliders,
+  ThumbsUp,
+  Trash2,
+  Unlock,
+  Users,
+  X,
+} from 'lucide-react';
 import { LayerRenderer } from '../engine/LayerRenderer';
 
 const HANDLES = [
@@ -28,6 +43,10 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onSelect,
     onUpdateLayer,
     onCommitHistory,
+    onDuplicateLayer,
+    onDeleteLayer,
+    onMoveLayer,
+    onOpenInspector,
     onDropImageFile,
     bridgeUrl,
     zoomMode,
@@ -55,7 +74,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     const el = viewportRef.current;
     if (!el) return;
     const calc = () => {
-      const pad = 64;
+      const pad = 84;
       const availW = Math.max(200, el.clientWidth - pad);
       const availH = Math.max(180, el.clientHeight - pad);
       const next = Math.min(availW / scene.width, availH / scene.height, 1);
@@ -67,7 +86,6 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     return () => ro.disconnect();
   }, [scene.width, scene.height]);
 
-  // Clear inline text edit when selecting another layer
   useEffect(() => {
     if (editingTextId && editingTextId !== selectedId) {
       setEditingTextId(null);
@@ -83,6 +101,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         pixelRatio: 0.28,
         quality: 0.8,
         cacheBust: false,
+        style: { transform: 'scale(1)', transformOrigin: 'top left' },
       });
       setDiscoverThumbUrl(url);
     } catch {
@@ -97,17 +116,18 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   }, [showDiscoverPreview, scene, refreshDiscoverPreview]);
 
   useImperativeHandle(ref, () => ({
-    async exportImage(format = 'png') {
+    async exportImage(format = 'png', pixelRatio = 1) {
       if (!stageRef.current) throw new Error('Stage non pronto');
       const opts = {
         width: scene.width,
         height: scene.height,
-        pixelRatio: 1,
-        cacheBust: true,
+        pixelRatio,
+        cacheBust: false,
         backgroundColor: scene.background?.color || '#090b12',
+        style: { transform: 'scale(1)', transformOrigin: 'top left' },
       };
       if (format === 'jpg' || format === 'jpeg') {
-        return await toJpeg(stageRef.current, { ...opts, quality: 0.95 });
+        return await toJpeg(stageRef.current, { ...opts, quality: 0.94 });
       }
       return await toPng(stageRef.current, opts);
     },
@@ -119,14 +139,38 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           height: scene.height,
           pixelRatio: scene.width > 1200 ? 0.5 : 0.75,
           cacheBust: false,
+          backgroundColor: scene.background?.color || '#090b12',
+          style: { transform: 'scale(1)', transformOrigin: 'top left' },
         });
       } catch {
         return null;
       }
     },
+    async renderForAgent(format = 'png', pixelRatio = 0.65) {
+      if (!stageRef.current) throw new Error('Canvas stage not mounted');
+      const ratio = Math.max(0.25, Math.min(1, Number(pixelRatio) || 0.65));
+      const opts = {
+        width: scene.width,
+        height: scene.height,
+        pixelRatio: ratio,
+        cacheBust: false,
+        backgroundColor: scene.background?.color || '#090b12',
+        style: { transform: 'scale(1)', transformOrigin: 'top left' },
+      };
+      const dataUrl =
+        format === 'jpg' || format === 'jpeg'
+          ? await toJpeg(stageRef.current, { ...opts, quality: 0.92 })
+          : await toPng(stageRef.current, opts);
+      return {
+        dataUrl,
+        width: Math.round(scene.width * ratio),
+        height: Math.round(scene.height * ratio),
+      };
+    },
   }));
 
   const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
+  const selectedIndex = selectedLayer ? scene.layers.findIndex((l) => l.id === selectedLayer.id) : -1;
 
   // ---- Drag to Move ----
   const startMove = (e, layer) => {
@@ -141,8 +185,8 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     const origY = layer.y;
     let moved = false;
 
-    const snapTargetsX = [0, 96, scene.width / 2, scene.width - 96, scene.width];
-    const snapTargetsY = [0, 96, scene.height / 2, scene.height - 96, scene.height];
+    const snapTargetsX = [0, Math.round(scene.width * 0.05), scene.width / 2, Math.round(scene.width * 0.95), scene.width];
+    const snapTargetsY = [0, Math.round(scene.height * 0.05), scene.height / 2, Math.round(scene.height * 0.95), scene.height];
     const threshold = 10 / Math.max(0.25, scale);
 
     const onMove = (ev) => {
@@ -251,7 +295,6 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         h = nextH;
       }
 
-      // Preserve aspect on Shift (or by default for corner drags on images/text)
       const lockAspect = ev.shiftKey || (isCorner && (layer.type === 'image' || layer.type === 'text'));
       if (lockAspect && isCorner) {
         const ratioW = w / orig.w;
@@ -272,7 +315,6 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         height: Math.round(h),
       };
 
-      // Proportionally scale text/badge font size on corner resize like Figma/Canva
       if (isCorner && (layer.type === 'text' || layer.type === 'badge') && orig.fontSize) {
         const fontScale = w / Math.max(1, orig.w);
         patch.fontSize = Math.max(14, Math.round(orig.fontSize * fontScale));
@@ -323,7 +365,6 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     window.addEventListener('pointerup', onUp);
   };
 
-  // Ctrl+Wheel Zoom
   const handleWheel = (e) => {
     if (!e.ctrlKey && !e.metaKey) return;
     e.preventDefault();
@@ -331,7 +372,6 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onZoomChange?.(Number(next.toFixed(2)));
   };
 
-  // Drag & Drop PNG/JPG onto Canvas
   const handleDrop = (e) => {
     e.preventDefault();
     setIsDragOverFile(false);
@@ -362,10 +402,103 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       onDragLeave={() => setIsDragOverFile(false)}
       onDrop={handleDrop}
     >
-      <div
-        className="stage-shell"
-        style={{ width: scaledW, height: scaledH }}
-      >
+      {/* Floating Contextual Quick-Action Toolbar for fast human polish */}
+      {selectedLayer && (
+        <div
+          className="floating-action-bar"
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <span className="floating-layer-tag">{selectedLayer.name}</span>
+          <div className="divider-v" />
+          <button
+            className="icon-btn"
+            disabled={selectedLayer.locked}
+            title="Centra orizzontalmente"
+            onClick={() =>
+              onUpdateLayer(
+                selectedLayer.id,
+                { x: Math.round((scene.width - selectedLayer.width) / 2) },
+                true
+              )
+            }
+          >
+            <AlignCenterHorizontal size={13} />
+          </button>
+          <button
+            className="icon-btn"
+            disabled={selectedLayer.locked}
+            title="Centra verticalmente"
+            onClick={() =>
+              onUpdateLayer(
+                selectedLayer.id,
+                { y: Math.round((scene.height - selectedLayer.height) / 2) },
+                true
+              )
+            }
+          >
+            <AlignCenterVertical size={13} />
+          </button>
+          {(selectedLayer.type === 'image' || selectedLayer.type === 'shape') && (
+            <button
+              className={`icon-btn ${selectedLayer.flipX ? 'active' : ''}`}
+              disabled={selectedLayer.locked}
+              title="Specchia orizzontalmente"
+              onClick={() => onUpdateLayer(selectedLayer.id, { flipX: !selectedLayer.flipX }, true)}
+            >
+              <FlipHorizontal size={13} />
+            </button>
+          )}
+          <div className="divider-v" />
+          <button
+            className="icon-btn"
+            disabled={selectedIndex >= scene.layers.length - 1}
+            title="Porta avanti"
+            onClick={() => onMoveLayer?.(selectedLayer.id, 1)}
+          >
+            <ArrowUp size={13} />
+          </button>
+          <button
+            className="icon-btn"
+            disabled={selectedIndex <= 0}
+            title="Porta indietro"
+            onClick={() => onMoveLayer?.(selectedLayer.id, -1)}
+          >
+            <ArrowDown size={13} />
+          </button>
+          <button
+            className="icon-btn"
+            title="Duplica (Ctrl+D)"
+            onClick={() => onDuplicateLayer?.(selectedLayer.id)}
+          >
+            <Copy size={13} />
+          </button>
+          <button
+            className={`icon-btn ${selectedLayer.locked ? 'active' : ''}`}
+            title={selectedLayer.locked ? 'Sblocca layer' : 'Blocca layer'}
+            onClick={() => onUpdateLayer(selectedLayer.id, { locked: !selectedLayer.locked }, true)}
+          >
+            {selectedLayer.locked ? <Lock size={13} /> : <Unlock size={13} />}
+          </button>
+          <div className="divider-v" />
+          <button
+            className="btn"
+            style={{ height: 24, padding: '0 7px', fontSize: 11 }}
+            onClick={() => onOpenInspector?.()}
+            title="Apri Proprietà a sinistra"
+          >
+            <Sliders size={12} /> Proprietà
+          </button>
+          <button
+            className="icon-btn"
+            title="Elimina (Canc)"
+            onClick={() => onDeleteLayer?.(selectedLayer.id)}
+          >
+            <Trash2 size={13} />
+          </button>
+        </div>
+      )}
+
+      <div className="stage-shell" style={{ width: scaledW, height: scaledH }}>
         {/* Native-Resolution Exportable Stage */}
         <div
           ref={stageRef}
@@ -382,12 +515,12 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         >
           {scene.layers.map((layer) => {
             if (!layer.visible) return null;
-            const isPassThroughVfx =
-              layer.type === 'vfx' &&
+            const isFullScreenOverlay =
+              (layer.type === 'vfx' || layer.type === 'frame') &&
               layer.id !== selectedId &&
-              layer.width >= scene.width * 0.75 &&
-              layer.height >= scene.height * 0.75;
-            const isInteractive = !layer.locked && !isPassThroughVfx;
+              layer.width >= scene.width * 0.72 &&
+              layer.height >= scene.height * 0.72;
+            const isInteractive = !layer.locked && !isFullScreenOverlay;
             return (
               <div
                 key={layer.id}
@@ -431,7 +564,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           })}
         </div>
 
-        {/* Non-Exported Interactive UI Overlay (Snap Guides, Safe Zones, Selection Box & Handles) */}
+        {/* Non-Exported Interactive UI Overlay */}
         <div className="stage-overlay-layer">
           {showSafeZones && (
             <div className="safezone-overlay">
@@ -443,16 +576,10 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           )}
 
           {snapLines.x !== null && (
-            <div
-              className="snap-guide-v"
-              style={{ left: Math.round(snapLines.x * scale) }}
-            />
+            <div className="snap-guide-v" style={{ left: Math.round(snapLines.x * scale) }} />
           )}
           {snapLines.y !== null && (
-            <div
-              className="snap-guide-h"
-              style={{ top: Math.round(snapLines.y * scale) }}
-            />
+            <div className="snap-guide-h" style={{ top: Math.round(snapLines.y * scale) }} />
           )}
 
           {selectedLayer && selectedLayer.visible && (
@@ -474,7 +601,6 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
 
               {!selectedLayer.locked && (
                 <>
-                  {/* Rotation Stem + Handle */}
                   <div
                     className="rotate-handle"
                     onPointerDown={(e) => startRotate(e, selectedLayer)}
@@ -483,7 +609,6 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                     <RotateCw size={10} />
                   </div>
 
-                  {/* 8 Resize Handles */}
                   {HANDLES.map((h) => (
                     <div
                       key={h.id}
@@ -506,26 +631,24 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       {/* Bottom Canvas Status Pill */}
       <div className="canvas-hud-bar">
         <span>
-          <strong>{scene.width}×{scene.height}</strong>
+          <strong>
+            {scene.width}×{scene.height}
+          </strong>
         </span>
         <span className="sep">·</span>
         <span>{Math.round(scale * 100)}%</span>
         <span className="sep">·</span>
         <span>{scene.layers.length} layers</span>
         <span className="sep">·</span>
-        <span>Trascina PNG sul canvas per importare</span>
+        <span>Doppio click sul testo · Trascina PNG qui</span>
       </div>
 
       {/* Optional Roblox Discover Card Preview */}
       {showDiscoverPreview && (
-        <div className="discover-card-float">
+        <div className="discover-card-float" onPointerDown={(e) => e.stopPropagation()}>
           <div className="discover-card-head">
             <span>Roblox Discover Preview</span>
-            <button
-              className="icon-btn"
-              onClick={onCloseDiscoverPreview}
-              title="Chiudi"
-            >
+            <button className="icon-btn" onClick={onCloseDiscoverPreview} title="Chiudi">
               <X size={13} />
             </button>
           </div>

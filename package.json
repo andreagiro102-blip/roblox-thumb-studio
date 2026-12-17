@@ -8,11 +8,14 @@
     "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js\" \"vite\"",
     "dev:web": "vite",
     "bridge": "node server/index.js",
+    "mcp": "node server/mcp.js",
+    "cli": "node cli.js",
     "build": "vite build",
     "start": "node server/index.js --serve-dist",
     "preview": "vite preview"
   },
   "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
     "cors": "^2.8.5",
     "express": "^4.21.2",
     "html-to-image": "^1.11.13",
