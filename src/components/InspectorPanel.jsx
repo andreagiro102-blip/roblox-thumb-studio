@@ -11,6 +11,7 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  COLOR_GRADE_PRESETS,
   FONTS,
   FRAME_TYPES,
   SHAPE_TYPES,
@@ -126,6 +127,87 @@ export function InspectorPanel({
             }
           />
         </div>
+
+        {/* Global Post-Processing / Color Grading */}
+        <div className="prop-group">
+          <div className="section-label">Look & Color Grading Finale</div>
+          <div className="quick-chips">
+            {COLOR_GRADE_PRESETS.map((g) => {
+              const active = (scene.colorGrade?.preset || 'none') === g.id;
+              return (
+                <button
+                  key={g.id}
+                  className={`mini-chip ${active ? 'active-chip' : ''}`}
+                  onClick={() =>
+                    onUpdateScene({
+                      colorGrade: {
+                        preset: g.id,
+                        contrast: g.contrast,
+                        saturate: g.saturate,
+                        brightness: g.brightness,
+                        warmth: g.warmth,
+                        vignette: g.vignette,
+                      },
+                    })
+                  }
+                >
+                  {g.label}
+                </button>
+              );
+            })}
+          </div>
+          <SliderInput
+            label="Contrasto Globale"
+            value={scene.colorGrade?.contrast ?? 1}
+            min={0.75}
+            max={1.45}
+            step={0.02}
+            onChange={(contrast) =>
+              onUpdateScene({ colorGrade: { ...(scene.colorGrade || {}), preset: 'custom', contrast } })
+            }
+          />
+          <SliderInput
+            label="Saturazione Globale"
+            value={scene.colorGrade?.saturate ?? 1}
+            min={0.5}
+            max={1.65}
+            step={0.02}
+            onChange={(saturate) =>
+              onUpdateScene({ colorGrade: { ...(scene.colorGrade || {}), preset: 'custom', saturate } })
+            }
+          />
+          <SliderInput
+            label="Luminosità"
+            value={scene.colorGrade?.brightness ?? 1}
+            min={0.75}
+            max={1.3}
+            step={0.02}
+            onChange={(brightness) =>
+              onUpdateScene({ colorGrade: { ...(scene.colorGrade || {}), preset: 'custom', brightness } })
+            }
+          />
+          <SliderInput
+            label="Calore / Temperatura"
+            value={scene.colorGrade?.warmth ?? 0}
+            min={-30}
+            max={35}
+            step={1}
+            onChange={(warmth) =>
+              onUpdateScene({ colorGrade: { ...(scene.colorGrade || {}), preset: 'custom', warmth } })
+            }
+          />
+          <SliderInput
+            label="Vignetta Finale"
+            value={scene.colorGrade?.vignette ?? 0}
+            min={0}
+            max={0.75}
+            step={0.02}
+            onChange={(vignette) =>
+              onUpdateScene({ colorGrade: { ...(scene.colorGrade || {}), preset: 'custom', vignette } })
+            }
+          />
+        </div>
+
         <div style={{ color: 'var(--text-muted)', lineHeight: 1.5, fontSize: 11.5 }}>
           Clicca un elemento sul canvas per spostarlo, ridimensionarlo o rifinirlo qui. La chat AI
           a destra rimane sempre attiva mentre modifichi.
@@ -231,7 +313,7 @@ export function InspectorPanel({
       {/* ---- THREE.JS 3D WORLD INSPECTOR ---- */}
       {layer.type === 'three3d' && (
         <div className="prop-group">
-          <div className="section-label">Scena WebGL 3D (9 Ambienti)</div>
+          <div className="section-label">Scena WebGL 3D (12 Ambienti)</div>
           <div className="prop-field">
             <label>Ambiente 3D</label>
             <select
@@ -246,12 +328,29 @@ export function InspectorPanel({
               ))}
             </select>
           </div>
+          <div className="prop-field">
+            <label>Inquadrature Rapide Camera</label>
+            <div className="quick-chips">
+              {[
+                { label: 'Hero Destra', patch: { cameraAngle: 0.34, cameraHeight: 4.2, cameraDistance: 13, cameraTargetX: 0.8, cameraTargetY: 2.2 } },
+                { label: 'Hero Sinistra', patch: { cameraAngle: -0.34, cameraHeight: 4.2, cameraDistance: 13, cameraTargetX: -0.8, cameraTargetY: 2.2 } },
+                { label: 'Centrale', patch: { cameraAngle: 0, cameraHeight: 3.8, cameraDistance: 11.5, cameraTargetX: 0, cameraTargetY: 2.4 } },
+                { label: 'Epica Bassa', patch: { cameraAngle: 0.22, cameraHeight: 1.8, cameraDistance: 10.5, cameraTargetX: 0.6, cameraTargetY: 3.4 } },
+              ].map((cam) => (
+                <button key={cam.label} className="mini-chip" onClick={() => upd(cam.patch)}>
+                  {cam.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <ColorInput label="Luce Primaria / Neon" value={layer.accentColor} onChange={(accentColor) => upd({ accentColor })} />
           <ColorInput label="Luce Secondaria" value={layer.secondaryColor} onChange={(secondaryColor) => upd({ secondaryColor })} />
           <ColorInput label="Cielo / Atmosfera" value={layer.skyColor} onChange={(skyColor) => upd({ skyColor })} />
           <SliderInput label="Orbita Camera" value={layer.cameraAngle ?? 0.35} min={-1.4} max={1.4} step={0.04} onChange={(cameraAngle) => upd({ cameraAngle })} />
           <SliderInput label="Altezza Camera" value={layer.cameraHeight ?? 4.2} min={1.2} max={9} step={0.2} onChange={(cameraHeight) => upd({ cameraHeight })} />
           <SliderInput label="Distanza Camera" value={layer.cameraDistance ?? 13} min={7} max={22} step={0.3} onChange={(cameraDistance) => upd({ cameraDistance })} />
+          <SliderInput label="Target X" value={layer.cameraTargetX ?? 0.8} min={-4} max={4} step={0.2} onChange={(cameraTargetX) => upd({ cameraTargetX })} />
+          <SliderInput label="Target Y" value={layer.cameraTargetY ?? 2.2} min={0} max={6} step={0.2} onChange={(cameraTargetY) => upd({ cameraTargetY })} />
           <SliderInput label="FOV Camera" value={layer.fov ?? 46} min={30} max={75} step={1} suffix="°" onChange={(fov) => upd({ fov })} />
           <SliderInput label="Esposizione (ACES)" value={layer.exposure ?? 1.25} min={0.6} max={2.0} step={0.05} onChange={(exposure) => upd({ exposure })} />
         </div>
@@ -326,10 +425,14 @@ export function InspectorPanel({
             </button>
           </div>
 
-          <ColorInput label="Colore Rim-Light" value={layer.rimLightColor || '#00e5ff'} onChange={(rimLightColor) => upd({ rimLightColor })} />
-          <SliderInput label="Intensità Rim-Light" value={layer.rimLightSize ?? 28} min={0} max={60} step={1} suffix="px" onChange={(rimLightSize) => upd({ rimLightSize })} />
+          <ColorInput label="Rim-Light 1 (Sinistra)" value={layer.rimLightColor || '#00e5ff'} onChange={(rimLightColor) => upd({ rimLightColor })} />
+          <SliderInput label="Intensità Rim-Light 1" value={layer.rimLightSize ?? 28} min={0} max={60} step={1} suffix="px" onChange={(rimLightSize) => upd({ rimLightSize })} />
+          <ColorInput label="Rim-Light 2 (Destra)" value={layer.rimLight2Color || '#ff2a85'} onChange={(rimLight2Color) => upd({ rimLight2Color })} />
+          <SliderInput label="Intensità Rim-Light 2" value={layer.rimLight2Size ?? 0} min={0} max={60} step={1} suffix="px" onChange={(rimLight2Size) => upd({ rimLight2Size })} />
+          <SliderInput label="Sfumatura Base (Blend)" value={layer.bottomFade ?? 0} min={0} max={0.55} step={0.02} onChange={(bottomFade) => upd({ bottomFade })} />
           <SliderInput label="Contrasto" value={layer.contrast ?? 1.1} min={0.6} max={1.8} step={0.02} onChange={(contrast) => upd({ contrast })} />
           <SliderInput label="Saturazione" value={layer.saturate ?? 1.15} min={0} max={2.0} step={0.05} onChange={(saturate) => upd({ saturate })} />
+          <SliderInput label="Tonalità (Hue)" value={layer.hueRotate ?? 0} min={-180} max={180} step={5} suffix="°" onChange={(hueRotate) => upd({ hueRotate })} />
           <SliderInput label="Contorno Sticker" value={layer.strokeWidth ?? 0} min={0} max={14} step={1} suffix="px" onChange={(strokeWidth) => upd({ strokeWidth })} />
           <SliderInput label="Bordi Arrotondati" value={layer.borderRadius ?? 0} min={0} max={200} step={2} suffix="px" onChange={(borderRadius) => upd({ borderRadius })} />
         </div>
@@ -414,8 +517,10 @@ export function InspectorPanel({
           <ColorInput label="Gradiente Bottom" value={layer.fillEnd} onChange={(fillEnd) => upd({ fillEnd })} />
           <ColorInput label="Colore Bordo" value={layer.strokeColor} onChange={(strokeColor) => upd({ strokeColor })} />
           <SliderInput label="Spessore Bordo" value={layer.strokeWidth ?? 20} min={0} max={40} step={1} suffix="px" onChange={(strokeWidth) => upd({ strokeWidth })} />
+          <SliderInput label="Doppio Bordo Esterno" value={layer.outerStrokeWidth ?? 0} min={0} max={10} step={1} suffix="px" onChange={(outerStrokeWidth) => upd({ outerStrokeWidth })} />
           <SliderInput label="Estrusione 3D" value={layer.extrudeDepth ?? 14} min={0} max={28} step={1} suffix="px" onChange={(extrudeDepth) => upd({ extrudeDepth })} />
           <SliderInput label="Inclinazione (Skew)" value={layer.skewX ?? -6} min={-20} max={20} step={1} suffix="°" onChange={(skewX) => upd({ skewX })} />
+          <SliderInput label="Prospettiva 3D" value={layer.perspectiveTilt ?? 0} min={-18} max={18} step={1} suffix="°" onChange={(perspectiveTilt) => upd({ perspectiveTilt })} />
         </div>
       )}
 

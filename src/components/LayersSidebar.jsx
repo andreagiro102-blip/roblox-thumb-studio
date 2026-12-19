@@ -8,12 +8,15 @@ import {
   Eye,
   EyeOff,
   FilePlus2,
+  FolderOpen,
   Frame,
   Gamepad2,
+  GripVertical,
   Image as ImageIcon,
   Layers,
   LayoutGrid,
   Lock,
+  Save,
   Search,
   Shapes,
   Sliders,
@@ -58,10 +61,15 @@ export function LayersSidebar({
   onDeleteLayer,
   onDuplicateLayer,
   onMoveLayer,
+  onReorderLayerIndex,
   onNewBlank,
   onApplyTemplate,
   onUploadImageFile,
   onReplaceImageFile,
+  projects = [],
+  onSaveProject,
+  onLoadProject,
+  onDeleteProject,
   bridgeOnline,
   bridgeUrl,
 }) {
@@ -70,6 +78,9 @@ export function LayersSidebar({
   const [avatarLoading, setAvatarLoading] = useState(false);
   const [avatarError, setAvatarError] = useState('');
   const [avatarPreview, setAvatarPreview] = useState(null);
+  const [dragLayerId, setDragLayerId] = useState(null);
+  const [dragOverId, setDragOverId] = useState(null);
+  const [variantName, setVariantName] = useState('');
 
   const [gameIdQuery, setGameIdQuery] = useState('');
   const [gameLoading, setGameLoading] = useState(false);
@@ -217,15 +228,44 @@ export function LayersSidebar({
               return (
                 <div
                   key={layer.id}
+                  draggable
+                  onDragStart={(e) => {
+                    setDragLayerId(layer.id);
+                    e.dataTransfer.effectAllowed = 'move';
+                  }}
+                  onDragOver={(e) => {
+                    e.preventDefault();
+                    if (dragLayerId && dragLayerId !== layer.id) setDragOverId(layer.id);
+                  }}
+                  onDragLeave={() => {
+                    if (dragOverId === layer.id) setDragOverId(null);
+                  }}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    if (dragLayerId && dragLayerId !== layer.id) {
+                      const fromIdx = scene.layers.findIndex((l) => l.id === dragLayerId);
+                      const toIdx = scene.layers.findIndex((l) => l.id === layer.id);
+                      if (fromIdx !== -1 && toIdx !== -1) {
+                        onReorderLayerIndex?.(fromIdx, toIdx);
+                      }
+                    }
+                    setDragLayerId(null);
+                    setDragOverId(null);
+                  }}
+                  onDragEnd={() => {
+                    setDragLayerId(null);
+                    setDragOverId(null);
+                  }}
                   className={`layer-row ${isSelected ? 'selected' : ''} ${
                     !layer.visible ? 'hidden-layer' : ''
-                  }`}
+                  } ${dragOverId === layer.id ? 'drag-target' : ''}`}
                   onClick={() => onSelect(layer.id)}
                   onDoubleClick={() => {
                     onSelect(layer.id);
                     onChangeTab('inspector');
                   }}
                 >
+                  <GripVertical size={11} style={{ flexShrink: 0, opacity: 0.35, cursor: 'grab' }} />
                   <Icon size={13} style={{ flexShrink: 0, opacity: 0.75 }} />
                   <span className="layer-name">{layer.name}</span>
 
@@ -290,6 +330,62 @@ export function LayersSidebar({
 
       {activeTab === 'assets' && (
         <div className="assets-scroll">
+          {/* Saved Projects & A/B Variants */}
+          <div>
+            <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <FolderOpen size={11} /> Progetti & Varianti A/B ({projects.length})
+            </div>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                onSaveProject?.(variantName.trim() || `${scene.name || 'Variant'} ${projects.length + 1}`);
+                setVariantName('');
+              }}
+              style={{ display: 'flex', gap: 4, marginBottom: 6 }}
+            >
+              <input
+                className="field-input"
+                style={{ flex: 1, minWidth: 0 }}
+                value={variantName}
+                onChange={(e) => setVariantName(e.target.value)}
+                placeholder="Nome variante (es. Variante A)..."
+              />
+              <button className="btn btn-outline" style={{ padding: '0 8px' }} title="Salva variante corrente">
+                <Save size={12} />
+              </button>
+            </form>
+            {projects.length > 0 && (
+              <div className="projects-list">
+                {projects.slice(0, 8).map((p) => (
+                  <div key={p.id} className="project-row" onClick={() => onLoadProject?.(p.id)}>
+                    {p.previewDataUrl ? (
+                      <img src={p.previewDataUrl} alt={p.name} className="project-thumb" />
+                    ) : (
+                      <div className="project-thumb placeholder">{p.layerCount}L</div>
+                    )}
+                    <div className="project-meta">
+                      <span className="project-name">{p.name}</span>
+                      <span className="project-sub">
+                        {p.width}×{p.height} · {p.layerCount} layers
+                      </span>
+                    </div>
+                    <button
+                      className="icon-btn"
+                      style={{ width: 20, height: 20 }}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onDeleteProject?.(p.id);
+                      }}
+                      title="Elimina variante"
+                    >
+                      <Trash2 size={11} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
           {/* Upload PNG */}
           <div>
             <div className="section-label">Importa Render / PNG</div>

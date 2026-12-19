@@ -29,14 +29,16 @@ bloxthumb cli status         # Controlla lo Studio da shell
 
 ---
 
-## Core Features
-- **Blank Canvas by Default**: Parte da un canvas pulito (0 layer) con azione **Nuovo** nella topbar, guida non esportabile e 8 template 3D opzionali in **Assets**.
-- **AI-First Persistent Workflow**: Barra destra sempre attiva (`Chat AI` + `Agenti MCP/CLI`) che non perde mai cronologia, prompt o sessioni mentre ritocchi gli elementi.
-- **Direct AI Agent Control (13 MCP Tools + CLI + REST API)**:
-  - Server **MCP** ufficiale (`server/mcp.js` + `.mcp.json`) + **Auto-Configurazione 1-click** sia da terminale (`npm run setup -- --all`) che direttamente dalla UI.
-  - **Live Vision Feedback (`bloxthumb_render_preview`)**: gli agenti esterni scattano screenshot reali del canvas WebGL+DOM, valutano il risultato visivamente, lo rifiniscono ed esportano PNG/JPG in `exports/`.
-- **Zero-Breakage Smart Aspect Reflow**: Passa tra `1920×1080` (16:9), `512×512` (1:1 Game Icon), `1280×720` (HD) e `1080×1920` (9:16 Vertical) senza rompere il layout.
-- **9 Real Three.js WebGL 3D Worlds** & **8 Editable Layer Types** (3D World, Roblox 3D Avatar / Game Icon / PNG, 3D Extruded Text, Badges, GFX Callout Shapes, Readability Frames, 12 VFX Effects, Custom HTML/CSS Code).
+## Core Features (v4.0)
+- **Blank Canvas by Default + 1-Click Quick Compose**: Parte da un canvas pulito (0 layer) con pulsante **Nuovo**, **Composizione Rapida** per genere, **Ctrl+V** per incollare screenshot PNG direttamente dagli appunti, e 8 template 3D opzionali.
+- **Projects & A/B Variants Library**: Salva, confronta e ricarica varianti A/B della tua thumbnail (su disco `thumbnails/projects/` con anteprima miniatura o `localStorage` in modalità static web).
+- **Real-Time Spatial CTR Audit & Auto-Fix**: Analizza in tempo reale overlap tra testo e avatar, safe zone di Roblox Discover (angoli UI), z-order, dimensioni leggibili su mobile e offre **Auto-Fix Layout** o **Rifinisci con AI** in 1 click.
+- **AI-First Persistent Workflow**: Barra destra sempre attiva (`Chat AI` + `Agenti MCP/CLI`) con azioni rapide CTR e prompt consapevoli dell'audit spaziale corrente.
+- **Direct AI Agent Control & Orientation (21 MCP Tools + 3 Resources + 3 Guided Prompts + Bundled Skills)**:
+  - Server **MCP** ufficiale (`server/mcp.js` + `.mcp.json`) con istruzioni di orientamento integrate, `bloxthumb_get_guide`, `bloxthumb_compose_scene` (crea scene bilanciate in 1 chiamata), `bloxthumb_audit_scene`, `bloxthumb_batch_edit`, slot semantici e skill incluse in `.agents/skills/bloxthumb/` e `.claude/skills/bloxthumb/`.
+  - **Guided Agent Vision (`bloxthumb_render_preview({ withGuides: true })`)**: gli agenti possono scattare screenshot con righelli pixel, safe zones e bounding box `[z:N] layer-id` disegnati sopra il render WebGL reale per orientarsi al pixel!
+- **12 Three.js WebGL 3D Worlds + Post-Processing Color Grading**: Include `cyber-arena`, `floating-island`, `volcano-boss`, `neon-obby`, `treasure-vault`, `haunted-mansion`, `space-station`, `anime-dojo`, `city-heist`, `tropical-beach`, `ice-fortress`, `stadium-arena` + 6 look di Color Grading, doppio rim-light e sfumatura base sugli avatar, doppio bordo e prospettiva 3D sui testi.
+- **Pro Canvas Ergonomics**: Selezione, drag, resize 8-punti, rotazione, smart snap tra layer, pan (`Spazio + Trascina` o tasto centrale), drag-and-drop riordino layer, menu tasto destro, e preview **Roblox Discover Desktop + Mobile**.
 - **Account Subscription CLI + Direct API Keys**:
   - Rileva automaticamente **Antigravity (`agy`)**, **Claude Code (`claude`)** e **Codex (`codex`)** usando l'abbonamento del tuo account.
   - Supporta **Gemini API**, **Anthropic Claude API**, **OpenAI API** e **Custom / OpenRouter / Ollama** (salvate solo in `localStorage`).
@@ -55,10 +57,11 @@ Puoi anche cliccare **Auto-Configura MCP** direttamente nel pannello **Agenti (M
 
 ### Shell Agent CLI (Senza MCP)
 ```bash
-node cli.js status
-node cli.js clear --format thumb-16-9
-node cli.js template haunted-doors-horror
+node cli.js guide
+node cli.js compose --title "INFERNO BOSS" --world volcano-boss --hero TanqR --badge "UPDATE 15"
+node cli.js audit
+node cli.js render --guides --out .bloxthumb/guided.png
+node cli.js project save "Variante A"
 node cli.js format icon-1-1
-node cli.js render --out .bloxthumb/preview.png
 node cli.js export --name my-icon
 ```

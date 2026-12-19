@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { ThreeSceneLayer } from './ThreeSceneLayer';
 import { VfxLayer } from './VfxLayer';
 import { resolveApiUrl } from '../services/bridgeApi';
@@ -63,105 +63,114 @@ function renderShapeSvg(layer) {
   }
 
   return (
-    <svg
-      viewBox="0 0 320 220"
-      preserveAspectRatio="none"
-      style={{
-        width: '100%',
-        height: '100%',
-        overflow: 'visible',
-        transform: transformFlip || undefined,
-        filter: filters.length ? filters.join(' ') : undefined,
-        pointerEvents: 'none',
-      }}
-    >
-      <defs>
-        <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={fill1} />
-          <stop offset="100%" stopColor={fill2} />
-        </linearGradient>
-      </defs>
+    <div style={{ position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' }}>
+      <svg
+        viewBox="0 0 320 220"
+        preserveAspectRatio="none"
+        style={{
+          width: '100%',
+          height: '100%',
+          overflow: 'visible',
+          transform: transformFlip || undefined,
+          filter: filters.length ? filters.join(' ') : undefined,
+          pointerEvents: 'none',
+        }}
+      >
+        <defs>
+          <linearGradient id={gradId} x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor={fill1} />
+            <stop offset="100%" stopColor={fill2} />
+          </linearGradient>
+        </defs>
 
-      {type === 'arrow-curve' && (
-        <path
-          d="M 22 182 Q 95 45 218 72 L 210 26 L 304 94 L 214 166 L 222 118 Q 124 106 58 196 Z"
-          fill={`url(#${gradId})`}
-          stroke={stroke}
-          strokeWidth={sw}
-          strokeLinejoin="round"
-        />
-      )}
+        {type === 'arrow-curve' && (
+          <path
+            d="M 22 182 Q 95 45 218 72 L 210 26 L 304 94 L 214 166 L 222 118 Q 124 106 58 196 Z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+        )}
 
-      {type === 'arrow-straight' && (
-        <path
-          d="M 18 76 L 196 76 L 196 28 L 304 110 L 196 192 L 196 144 L 18 144 Z"
-          fill={`url(#${gradId})`}
-          stroke={stroke}
-          strokeWidth={sw}
-          strokeLinejoin="round"
-        />
-      )}
+        {type === 'arrow-straight' && (
+          <path
+            d="M 18 76 L 196 76 L 196 28 L 304 110 L 196 192 L 196 144 L 18 144 Z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+        )}
 
-      {type === 'starburst' && (
-        <polygon
-          points="160,8 190,56 248,26 238,82 308,88 260,126 304,174 240,174 236,216 184,186 160,218 136,186 84,216 80,174 16,174 60,126 12,88 82,82 72,26 130,56"
-          fill={`url(#${gradId})`}
-          stroke={stroke}
-          strokeWidth={sw}
-          strokeLinejoin="round"
-        />
-      )}
+        {type === 'starburst' && (
+          <polygon
+            points="160,8 190,56 248,26 238,82 308,88 260,126 304,174 240,174 236,216 184,186 160,218 136,186 84,216 80,174 16,174 60,126 12,88 82,82 72,26 130,56"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+        )}
 
-      {type === 'vs-divider' && (
-        <polygon
-          points="188,0 132,102 182,102 126,220 202,116 154,116 218,0"
-          fill={`url(#${gradId})`}
-          stroke={stroke}
-          strokeWidth={Math.max(4, sw * 0.8)}
-          strokeLinejoin="round"
-        />
-      )}
+        {type === 'vs-divider' && (
+          <polygon
+            points="188,0 132,102 182,102 126,220 202,116 154,116 218,0"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth={Math.max(4, sw * 0.8)}
+            strokeLinejoin="round"
+          />
+        )}
 
-      {type === 'circle-ring' && (
-        <ellipse
-          cx="160"
-          cy="110"
-          rx="132"
-          ry="88"
-          fill="none"
-          stroke={`url(#${gradId})`}
-          strokeWidth={Math.max(12, sw * 1.8)}
-        />
-      )}
+        {type === 'circle-ring' && (
+          <ellipse
+            cx="160"
+            cy="110"
+            rx="132"
+            ry="88"
+            fill="none"
+            stroke={`url(#${gradId})`}
+            strokeWidth={Math.max(12, sw * 1.8)}
+          />
+        )}
 
-      {type === 'speech-bubble' && (
-        <path
-          d="M 44 20 L 276 20 Q 304 20 304 48 L 304 142 Q 304 170 276 170 L 128 170 L 72 208 L 84 170 L 44 170 Q 16 170 16 142 L 16 48 Q 16 20 44 20 Z"
-          fill={`url(#${gradId})`}
-          stroke={stroke}
-          strokeWidth={sw}
-          strokeLinejoin="round"
-        />
-      )}
+        {type === 'speech-bubble' && (
+          <path
+            d="M 44 20 L 276 20 Q 304 20 304 48 L 304 142 Q 304 170 276 170 L 128 170 L 72 208 L 84 170 L 44 170 Q 16 170 16 142 L 16 48 Q 16 20 44 20 Z"
+            fill={`url(#${gradId})`}
+            stroke={stroke}
+            strokeWidth={sw}
+            strokeLinejoin="round"
+          />
+        )}
+      </svg>
 
       {layer.label && (
-        <text
-          x="160"
-          y="118"
-          textAnchor="middle"
-          dominantBaseline="middle"
-          fill={layer.textColor || '#ffffff'}
-          stroke={stroke}
-          strokeWidth="4"
-          paintOrder="stroke fill"
-          fontFamily="Lilita One, Impact, sans-serif"
-          fontSize="44"
-          fontWeight="900"
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: "'Lilita One', Impact, sans-serif",
+            fontSize: `${Math.max(28, Math.round(Math.min(layer.width || 240, layer.height || 240) * 0.36))}px`,
+            fontWeight: 900,
+            color: layer.textColor || '#ffffff',
+            WebkitTextStroke: `${Math.max(4, Math.round(sw * 0.9))}px ${stroke}`,
+            paintOrder: 'stroke fill',
+            textShadow: '0 8px 18px rgba(0,0,0,0.75)',
+            transform: type === 'vs-divider' ? 'skewX(-8deg)' : undefined,
+            letterSpacing: '0.03em',
+            whiteSpace: 'nowrap',
+            pointerEvents: 'none',
+          }}
         >
           {layer.label}
-        </text>
+        </div>
       )}
-    </svg>
+    </div>
   );
 }
 
@@ -236,25 +245,31 @@ function renderFrameLayer(layer) {
 }
 
 export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText }) {
+  const [imgError, setImgError] = useState(false);
+
   const resolvedImageSrc = useMemo(() => {
     if (layer.type !== 'image') return '';
     if (layer.src) return layer.src;
     if (layer.robloxGameId) {
       return resolveApiUrl(
         bridgeUrl,
-        `/api/roblox/game-icon?id=${encodeURIComponent(layer.robloxGameId)}&size=512`
+        `/api/roblox/game-img/${encodeURIComponent(layer.robloxGameId)}/512.png`
       );
     }
     if (layer.robloxUser) {
       return resolveApiUrl(
         bridgeUrl,
-        `/api/roblox/avatar?user=${encodeURIComponent(layer.robloxUser)}&type=${encodeURIComponent(
+        `/api/roblox/avatar-img/${encodeURIComponent(layer.robloxUser)}/${encodeURIComponent(
           layer.robloxType || 'full'
-        )}&size=720`
+        )}/720.png`
       );
     }
     return '';
   }, [layer.type, layer.src, layer.robloxUser, layer.robloxType, layer.robloxGameId, bridgeUrl]);
+
+  useEffect(() => {
+    setImgError(false);
+  }, [resolvedImageSrc]);
 
   if (layer.type === 'three3d') {
     return <ThreeSceneLayer layer={layer} />;
@@ -280,8 +295,13 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
       filters.push(`contrast(${layer.contrast})`);
     if (layer.saturate !== undefined && layer.saturate !== 1)
       filters.push(`saturate(${layer.saturate})`);
+    if (layer.hueRotate && Number(layer.hueRotate) !== 0)
+      filters.push(`hue-rotate(${layer.hueRotate}deg)`);
     if (layer.rimLightColor && layer.rimLightSize > 0) {
-      filters.push(`drop-shadow(0 0 ${layer.rimLightSize}px ${layer.rimLightColor})`);
+      filters.push(`drop-shadow(-6px 0 ${layer.rimLightSize}px ${layer.rimLightColor})`);
+    }
+    if (layer.rimLight2Color && layer.rimLight2Size > 0) {
+      filters.push(`drop-shadow(8px -4px ${layer.rimLight2Size}px ${layer.rimLight2Color})`);
     }
     if (layer.strokeWidth > 0 && layer.strokeColor) {
       const s = layer.strokeWidth;
@@ -298,7 +318,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
       );
     }
 
-    if (!resolvedImageSrc) {
+    if (!resolvedImageSrc || imgError) {
       return (
         <div
           style={{
@@ -307,16 +327,25 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
             border: '3px dashed rgba(255,255,255,0.28)',
             borderRadius: 16,
             display: 'flex',
+            flexDirection: 'column',
+            gap: 8,
             alignItems: 'center',
             justifyContent: 'center',
-            color: 'rgba(255,255,255,0.6)',
+            textAlign: 'center',
+            padding: 18,
+            color: 'rgba(255,255,255,0.72)',
             fontFamily: 'Inter, sans-serif',
-            fontSize: 28,
+            fontSize: 24,
             fontWeight: 600,
-            background: 'rgba(15,23,42,0.45)',
+            background: 'rgba(15,23,42,0.55)',
           }}
         >
-          Drop PNG or Set Roblox User
+          <span>{imgError ? `Immagine non disponibile (${layer.robloxUser || layer.robloxGameId || layer.name})` : 'Trascina PNG o imposta Avatar Roblox'}</span>
+          {imgError && (
+            <span style={{ fontSize: 16, opacity: 0.7 }}>
+              Verifica Bridge locale o username Roblox
+            </span>
+          )}
         </div>
       );
     }
@@ -325,12 +354,19 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
     if (layer.flipX) transformParts.push('scaleX(-1)');
     if (layer.flipY) transformParts.push('scaleY(-1)');
 
+    const bottomFade = Math.max(0, Math.min(0.6, Number(layer.bottomFade || 0)));
+    const fadeMask =
+      bottomFade > 0.01
+        ? `linear-gradient(180deg, #000 0%, #000 ${Math.round((1 - bottomFade) * 100)}%, transparent 100%)`
+        : undefined;
+
     return (
       <img
         src={resolvedImageSrc}
         alt={layer.name}
         crossOrigin="anonymous"
         draggable={false}
+        onError={() => setImgError(true)}
         style={{
           width: '100%',
           height: '100%',
@@ -339,6 +375,8 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
           display: 'block',
           transform: transformParts.length ? transformParts.join(' ') : undefined,
           filter: filters.length ? filters.join(' ') : undefined,
+          WebkitMaskImage: fadeMask,
+          maskImage: fadeMask,
           pointerEvents: 'none',
           userSelect: 'none',
         }}
@@ -349,6 +387,10 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
   if (layer.type === 'text') {
     const content = layer.uppercase ? (layer.text || '').toUpperCase() : layer.text || '';
     const fontFamily = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
+    const typoTransforms = [];
+    if (layer.perspectiveTilt) typoTransforms.push(`perspective(900px) rotateY(${layer.perspectiveTilt}deg)`);
+    if (layer.skewX) typoTransforms.push(`skewX(${layer.skewX}deg)`);
+
     const baseTypo = {
       fontFamily,
       fontSize: `${layer.fontSize || 160}px`,
@@ -368,7 +410,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
           : layer.align === 'right'
           ? 'flex-end'
           : 'flex-start',
-      transform: layer.skewX ? `skewX(${layer.skewX}deg)` : undefined,
+      transform: typoTransforms.length ? typoTransforms.join(' ') : undefined,
     };
 
     if (isEditingText) {
@@ -416,8 +458,27 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
       layer.fillMid || '#ffcb2b'
     } 48%, ${layer.fillEnd || '#ff6b00'} 100%)`;
 
+    const outerW = Math.max(0, Number(layer.outerStrokeWidth || 0));
+
     return (
       <div style={{ position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' }}>
+        {outerW > 0 && (
+          <div
+            aria-hidden="true"
+            style={{
+              ...baseTypo,
+              position: 'absolute',
+              inset: 0,
+              color: layer.outerStrokeColor || '#ffffff',
+              WebkitTextStroke: `${(layer.strokeWidth ?? 20) + outerW * 2}px ${
+                layer.outerStrokeColor || '#ffffff'
+              }`,
+              paintOrder: 'stroke fill',
+            }}
+          >
+            <span>{content}</span>
+          </div>
+        )}
         <div
           aria-hidden="true"
           style={{
@@ -441,7 +502,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
             WebkitBackgroundClip: 'text',
             backgroundClip: 'text',
             WebkitTextFillColor: 'transparent',
-            filter: 'drop-shadow(0 2px 0 rgba(255,255,255,0.22))',
+            filter: 'drop-shadow(0 2px 0 rgba(255,255,255,0.28))',
           }}
         >
           <span>{content}</span>

@@ -1,23 +1,10 @@
 #!/usr/bin/env node
 /**
- * BloxThumb Studio — Direct AI Agent CLI
+ * BloxThumb Studio — Direct AI Agent CLI v4.0
  *
  * Allows any terminal-capable AI agent (Codex, Claude Code, Antigravity, scripts)
- * to control BloxThumb Studio directly without needing MCP setup.
- *
- * Examples:
- *   node cli.js status
- *   node cli.js catalog
- *   node cli.js scene get
- *   node cli.js scene set thumbnails/custom.json
- *   node cli.js template haunted-doors-horror
- *   node cli.js format icon-1-1
- *   node cli.js avatar TanqR --add
- *   node cli.js layer add --json '{"type":"text","text":"BOSS FIGHT","x":90,"y":200}'
- *   node cli.js layer patch title-main --json '{"text":"MEGA UPDATE"}'
- *   node cli.js layer delete badge-top
- *   node cli.js render --out .bloxthumb/preview.png
- *   node cli.js export --name my-thumb --format png
+ * to orient, compose, audit, visually inspect (with guides!), snapshot, and export
+ * Roblox thumbnails directly without MCP config.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -61,22 +48,41 @@ async function api(endpoint, { method = 'GET', body } = {}) {
 }
 
 function printHelp() {
-  console.log(`BloxThumb Studio Agent CLI (Bridge: ${BRIDGE_URL})
+  console.log(`BloxThumb Studio Agent CLI v4.0 (Bridge: ${BRIDGE_URL})
 
-Commands:
-  status                                  Show bridge, live renderer status, and active scene summary
-  catalog                                 List all 3D worlds, VFX, shapes, frames, fonts, templates
-  scene get [--summary]                   Print current active scene JSON (or compact summary)
-  scene set <file.json>                   Apply complete Scene v2 JSON file live to canvas
+Orientation & Audit:
+  guide                                   Full agent orientation manual, slots, schemas & live state
+  status                                  Bridge status, renderer connection, active scene & CTR score
+  catalog                                 List 12 3D worlds, 12 VFX, shapes, frames, fonts, grades, templates
+  audit                                   Run spatial & Roblox CTR audit (overlaps, clipping, z-order)
+  autofix                                 Auto-fix z-order, clipping, and text collisions live
+
+Fast Composition & Formats:
+  compose --json '{...}'                  Build a full balanced thumbnail in 1 call (layout, world, title, heroUser...)
+  compose --title "BOSS" --world volcano-boss --hero TanqR --badge "UPDATE 15" [--layout hero-right] [--format thumb-16-9]
   clear [--format preset|WxH]             Reset canvas to a clean blank state (0 layers)
-  template <id>                           Load a starter template live (e.g. cyber-blade-clash, blank)
+  template <id>                           Load a starter 3D template (or "blank")
   format <preset|WxH> [--no-reflow]       Switch resolution with smart reflow (e.g. icon-1-1, 1080x1920)
-  avatar <user> [--type full|bust|headshot] [--add] [--json '{...}']
-  layer add --json '{...}' [--index N]    Add a layer (three3d|image|text|badge|shape|frame|vfx|code)
+
+Scene & Surgical Layer Control:
+  scene get [--summary]                   Print current active scene JSON (or compact summary)
+  scene set <file.json>                   Apply complete Scene v2 JSON file live
+  avatar <user> [--type full|bust|headshot] [--slot hero-right] [--add] [--json '{...}']
+  game <universeOrPlaceId> [--slot hero-right] [--add]
+  layer add --json '{...}' [--slot ...] [--index N]
   layer patch <id> --json '{...}'         Patch properties on an existing layer
+  layer align <id> [--slot title-left] [--align center|center-x|center-y|full-bleed]
   layer delete <id>                       Delete a layer
   layer reorder <id> --pos top|bottom|up|down | --index N
-  render [--out path.png] [--ratio 0.65]  Capture live WebGL+DOM screenshot from open browser tab
+  batch --json '[{"op":"update",...}]'    Run multiple edits atomically in 1 turn
+  undo | redo                             Undo or redo recent agent edits
+
+Projects / A-B Variants & Visual Output:
+  project list                            List saved projects / A-B thumbnail variants
+  project save <name>                     Save current canvas as a named snapshot
+  project load <id>                       Load saved variant live onto canvas
+  project delete <id>                     Delete saved variant
+  render [--out path.png] [--ratio 0.65] [--guides]   Capture live WebGL screenshot (+ optional coordinate/ID guides!)
   export [--name file] [--format png|jpg] Export full-res thumbnail into exports/
 `);
 }
@@ -90,22 +96,110 @@ async function main() {
     return;
   }
 
+  if (cmd === 'guide') {
+    console.log(JSON.stringify(await api('/api/agent/guide'), null, 2));
+    return;
+  }
+
   if (cmd === 'status') {
-    const data = await api('/api/agent/status');
-    console.log(JSON.stringify(data, null, 2));
+    console.log(JSON.stringify(await api('/api/agent/status'), null, 2));
     return;
   }
 
   if (cmd === 'catalog') {
-    const data = await api('/api/agent/catalog');
+    console.log(JSON.stringify(await api('/api/agent/catalog'), null, 2));
+    return;
+  }
+
+  if (cmd === 'audit') {
+    console.log(JSON.stringify(await api('/api/agent/audit'), null, 2));
+    return;
+  }
+
+  if (cmd === 'autofix') {
+    console.log(JSON.stringify(await api('/api/agent/autofix', { method: 'POST', body: { agentName: AGENT_NAME } }), null, 2));
+    return;
+  }
+
+  if (cmd === 'compose') {
+    const spec = flags.json
+      ? JSON.parse(flags.json)
+      : {
+          title: flags.title,
+          subtitle: flags.subtitle,
+          badge: flags.badge,
+          world: flags.world,
+          layout: flags.layout,
+          format: flags.format,
+          heroUser: flags.hero,
+          rivalUser: flags.rival,
+          textStyle: flags.style,
+          colorGrade: flags.grade,
+        };
+    const data = await api('/api/agent/compose', {
+      method: 'POST',
+      body: { ...spec, agentName: AGENT_NAME },
+    });
+    console.log(JSON.stringify({ summary: data.summary, audit: data.audit }, null, 2));
+    return;
+  }
+
+  if (cmd === 'undo' || cmd === 'redo') {
+    const data = await api(`/api/agent/${cmd}`, { method: 'POST', body: { agentName: AGENT_NAME } });
     console.log(JSON.stringify(data, null, 2));
     return;
+  }
+
+  if (cmd === 'batch') {
+    const ops = flags.json ? JSON.parse(flags.json) : [];
+    const data = await api('/api/agent/batch', {
+      method: 'POST',
+      body: { ops, agentName: AGENT_NAME },
+    });
+    console.log(JSON.stringify(data, null, 2));
+    return;
+  }
+
+  if (cmd === 'project' || cmd === 'snapshot') {
+    if (!sub || sub === 'list') {
+      console.log(JSON.stringify(await api('/api/projects'), null, 2));
+      return;
+    }
+    if (sub === 'save') {
+      const name = arg3 || flags.name || 'Variant';
+      const data = await api('/api/projects', {
+        method: 'POST',
+        body: { name, id: flags.id, agentName: AGENT_NAME },
+      });
+      console.log(JSON.stringify(data.project, null, 2));
+      return;
+    }
+    if (sub === 'load') {
+      if (!arg3) {
+        console.error('Usage: node cli.js project load <id>');
+        process.exit(1);
+      }
+      const data = await api(`/api/projects/${encodeURIComponent(arg3)}/load`, {
+        method: 'POST',
+        body: { agentName: AGENT_NAME },
+      });
+      console.log(JSON.stringify({ id: data.id, summary: data.summary, audit: data.audit }, null, 2));
+      return;
+    }
+    if (sub === 'delete') {
+      if (!arg3) {
+        console.error('Usage: node cli.js project delete <id>');
+        process.exit(1);
+      }
+      console.log(JSON.stringify(await api(`/api/projects/${encodeURIComponent(arg3)}`, { method: 'DELETE' }), null, 2));
+      return;
+    }
   }
 
   if (cmd === 'scene') {
     if (sub === 'get' || !sub) {
       const data = await api('/api/agent/scene');
-      console.log(JSON.stringify(flags.summary ? data.summary : data.scene, null, 2));
+      console.log(JSON.stringify(flags.summary ? { summary: data.summary, audit: data.audit } : data.scene, null, 2));
       return;
     }
     if (sub === 'clear') {
@@ -128,7 +222,7 @@ async function main() {
         method: 'PUT',
         body: { scene, agentName: AGENT_NAME },
       });
-      console.log(JSON.stringify(data.summary, null, 2));
+      console.log(JSON.stringify({ summary: data.summary, audit: data.audit }, null, 2));
       return;
     }
   }
@@ -166,13 +260,13 @@ async function main() {
       ? { width: Number(dimMatch[1]), height: Number(dimMatch[2]), reflow: !flags['no-reflow'], agentName: AGENT_NAME }
       : { preset: sub, reflow: !flags['no-reflow'], agentName: AGENT_NAME };
     const data = await api('/api/agent/format', { method: 'POST', body });
-    console.log(JSON.stringify(data.summary, null, 2));
+    console.log(JSON.stringify({ summary: data.summary, audit: data.audit }, null, 2));
     return;
   }
 
   if (cmd === 'avatar') {
     if (!sub) {
-      console.error('Usage: node cli.js avatar <username|userId> [--type full|bust|headshot] [--add]');
+      console.error('Usage: node cli.js avatar <username|userId> [--type full|bust|headshot] [--slot hero-right] [--add]');
       process.exit(1);
     }
     const layerProps = flags.json ? JSON.parse(flags.json) : {};
@@ -181,6 +275,27 @@ async function main() {
       body: {
         user: sub,
         type: flags.type || 'full',
+        slot: flags.slot || 'hero-right',
+        addToScene: Boolean(flags.add),
+        layerProps,
+        agentName: AGENT_NAME,
+      },
+    });
+    console.log(JSON.stringify(data, null, 2));
+    return;
+  }
+
+  if (cmd === 'game') {
+    if (!sub) {
+      console.error('Usage: node cli.js game <universeId|placeId> [--slot hero-right] [--add]');
+      process.exit(1);
+    }
+    const layerProps = flags.json ? JSON.parse(flags.json) : {};
+    const data = await api('/api/agent/game', {
+      method: 'POST',
+      body: {
+        id: sub,
+        slot: flags.slot || 'hero-right',
         addToScene: Boolean(flags.add),
         layerProps,
         agentName: AGENT_NAME,
@@ -197,6 +312,7 @@ async function main() {
         method: 'POST',
         body: {
           layer,
+          slot: flags.slot || undefined,
           index: flags.index !== undefined ? Number(flags.index) : undefined,
           agentName: AGENT_NAME,
         },
@@ -213,6 +329,18 @@ async function main() {
       const data = await api(`/api/agent/layers/${encodeURIComponent(arg3)}`, {
         method: 'PATCH',
         body: { patch, agentName: AGENT_NAME },
+      });
+      console.log(JSON.stringify(data, null, 2));
+      return;
+    }
+    if (sub === 'align') {
+      if (!arg3) {
+        console.error('Usage: node cli.js layer align <id> --slot <slot> | --align center');
+        process.exit(1);
+      }
+      const data = await api(`/api/agent/layers/${encodeURIComponent(arg3)}/align`, {
+        method: 'POST',
+        body: { slot: flags.slot, align: flags.align, agentName: AGENT_NAME },
       });
       console.log(JSON.stringify(data, null, 2));
       return;
@@ -253,6 +381,7 @@ async function main() {
       body: {
         format: flags.format || 'png',
         pixelRatio: flags.ratio ? Number(flags.ratio) : 0.65,
+        withGuides: Boolean(flags.guides),
         outPath: flags.out || '',
         agentName: AGENT_NAME,
       },

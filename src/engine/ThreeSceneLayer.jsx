@@ -854,6 +854,241 @@ function buildCityHeist(scene, { accent, secondary, sky, rand }) {
   scene.add(redRim);
 }
 
+function buildTropicalBeach(scene, { accent, secondary, sky, rand }) {
+  scene.background = createSkyGradientTexture(sky || '#0284c7', '#38bdf8', '#fde68a');
+  scene.fog = new THREE.FogExp2('#7dd3fc', 0.011);
+
+  // Turquoise glossy ocean
+  const ocean = new THREE.Mesh(
+    new THREE.PlaneGeometry(140, 140),
+    new THREE.MeshStandardMaterial({
+      color: accent || '#06b6d4',
+      roughness: 0.14,
+      metalness: 0.35,
+    })
+  );
+  ocean.rotation.x = -Math.PI / 2;
+  ocean.position.y = -0.35;
+  scene.add(ocean);
+
+  // Golden Roblox stud sand island
+  const { map, bumpMap } = createRobloxStudTextures('#f5d076', '#fde68a');
+  map.repeat.set(8, 8);
+  bumpMap.repeat.set(8, 8);
+  const sand = new THREE.Mesh(
+    new THREE.CylinderGeometry(10.5, 13.5, 1.6, 28),
+    new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.08, roughness: 0.72 })
+  );
+  sand.position.set(1.2, -0.45, -2.5);
+  sand.receiveShadow = true;
+  scene.add(sand);
+
+  // Stylized wooden pier & treasure crate
+  const woodMat = new THREE.MeshStandardMaterial({ color: '#92400e', roughness: 0.7 });
+  for (let i = 0; i < 6; i++) {
+    const plank = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.2, 0.75), woodMat);
+    plank.position.set(-4.5, 0.18, 2.5 - i * 0.9);
+    plank.castShadow = true;
+    scene.add(plank);
+  }
+
+  // Stylized blocky Roblox palm trees
+  const trunkMat = new THREE.MeshStandardMaterial({ color: '#78350f', roughness: 0.78 });
+  const leafMat = new THREE.MeshStandardMaterial({ color: '#16a34a', roughness: 0.55 });
+  const palmSpots = [[-4.8, -5.8], [6.8, -4.6], [4.2, -9.2], [-7.5, -9.8]];
+  for (const [px, pz] of palmSpots) {
+    const group = new THREE.Group();
+    group.position.set(px, 0.2, pz);
+    const segs = 5;
+    for (let s = 0; s < segs; s++) {
+      const seg = new THREE.Mesh(new THREE.BoxGeometry(0.65 - s * 0.05, 1.4, 0.65 - s * 0.05), trunkMat);
+      seg.position.set(s * 0.18, s * 1.25 + 0.7, 0);
+      seg.rotation.z = -0.09 * s;
+      seg.castShadow = true;
+      group.add(seg);
+    }
+    const topX = segs * 0.18;
+    const topY = segs * 1.25 + 0.6;
+    for (let f = 0; f < 6; f++) {
+      const a = (f / 6) * Math.PI * 2;
+      const frond = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 0.95), leafMat);
+      frond.position.set(topX + Math.cos(a) * 1.35, topY - 0.15, Math.sin(a) * 1.35);
+      frond.rotation.y = -a;
+      frond.rotation.z = -0.32;
+      group.add(frond);
+    }
+    group.rotation.y = rand() * Math.PI * 2;
+    scene.add(group);
+  }
+
+  // Glowing golden sunset sun disc
+  const sun = new THREE.Mesh(
+    new THREE.CircleGeometry(6.8, 48),
+    new THREE.MeshBasicMaterial({ color: secondary || '#fb923c' })
+  );
+  sun.position.set(5.5, 9.2, -32);
+  scene.add(sun);
+
+  scene.add(new THREE.HemisphereLight('#fef3c7', '#0284c7', 1.35));
+  const sunLight = new THREE.DirectionalLight('#fff7ed', 2.6);
+  sunLight.position.set(10, 14, 8);
+  sunLight.castShadow = true;
+  scene.add(sunLight);
+}
+
+function buildIceFortress(scene, { accent, secondary, sky, rand }) {
+  scene.background = createSkyGradientTexture('#030712', sky || '#0a1930', '#1e3a5f');
+  scene.fog = new THREE.FogExp2(sky || '#0b1d36', 0.02);
+
+  // Frozen glacial stud floor
+  const { map, bumpMap } = createRobloxStudTextures('#1e3a5f', '#38bdf8');
+  map.repeat.set(14, 14);
+  bumpMap.repeat.set(14, 14);
+  const iceFloor = new THREE.Mesh(
+    new THREE.PlaneGeometry(80, 80),
+    new THREE.MeshStandardMaterial({
+      map,
+      bumpMap,
+      bumpScale: 0.12,
+      roughness: 0.12,
+      metalness: 0.45,
+    })
+  );
+  iceFloor.rotation.x = -Math.PI / 2;
+  iceFloor.receiveShadow = true;
+  scene.add(iceFloor);
+
+  // Giant glowing ice crystals & frozen citadel towers
+  const crystalMat = new THREE.MeshStandardMaterial({
+    color: accent || '#67e8f9',
+    emissive: accent || '#22d3ee',
+    emissiveIntensity: 1.6,
+    roughness: 0.1,
+    metalness: 0.2,
+    transparent: true,
+    opacity: 0.88,
+  });
+  const stoneMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.55, metalness: 0.2 });
+
+  for (let i = 0; i < 18; i++) {
+    const side = i % 2 === 0 ? -1 : 1;
+    const x = side * (4.2 + rand() * 11);
+    const z = -18 + i * 1.7 + (rand() - 0.5) * 2;
+    const h = 3.2 + rand() * 8.5;
+    const r = 0.7 + rand() * 1.1;
+    const crystal = new THREE.Mesh(new THREE.ConeGeometry(r, h, 5), crystalMat);
+    crystal.position.set(x, h / 2 - 0.4, z);
+    crystal.rotation.set((rand() - 0.5) * 0.25, rand() * Math.PI, (rand() - 0.5) * 0.35);
+    crystal.castShadow = true;
+    scene.add(crystal);
+  }
+
+  // Citadel Archway in background
+  const archLeft = new THREE.Mesh(new THREE.BoxGeometry(2.6, 11, 2.6), stoneMat);
+  archLeft.position.set(-4.2, 5.5, -9.5);
+  scene.add(archLeft);
+  const archRight = new THREE.Mesh(new THREE.BoxGeometry(2.6, 11, 2.6), stoneMat);
+  archRight.position.set(5.4, 5.5, -9.5);
+  scene.add(archRight);
+  const archTop = new THREE.Mesh(new THREE.BoxGeometry(12.6, 2.2, 3), stoneMat);
+  archTop.position.set(0.6, 11.4, -9.5);
+  scene.add(archTop);
+
+  // Aurora ribbon arc
+  const aurora = new THREE.Mesh(
+    new THREE.TorusGeometry(14, 0.45, 12, 64, Math.PI),
+    new THREE.MeshBasicMaterial({ color: secondary || '#818cf8', transparent: true, opacity: 0.55 })
+  );
+  aurora.position.set(1, 5.5, -20);
+  scene.add(aurora);
+
+  scene.add(new THREE.AmbientLight('#93c5fd', 0.9));
+  const frostLight = new THREE.PointLight(accent || '#38bdf8', 58, 36, 1.3);
+  frostLight.position.set(3, 7, -3);
+  scene.add(frostLight);
+  const auroraLight = new THREE.PointLight(secondary || '#818cf8', 42, 34, 1.3);
+  auroraLight.position.set(-7, 8, -6);
+  scene.add(auroraLight);
+}
+
+function buildStadiumArena(scene, { accent, secondary, sky }) {
+  scene.background = createSkyGradientTexture('#020617', sky || '#071526', '#0f2942');
+  scene.fog = new THREE.FogExp2('#09192e', 0.014);
+
+  // Turf pitch with stud texture
+  const { map, bumpMap } = createRobloxStudTextures('#15803d', '#22c55e');
+  map.repeat.set(16, 16);
+  bumpMap.repeat.set(16, 16);
+  const pitch = new THREE.Mesh(
+    new THREE.PlaneGeometry(76, 76),
+    new THREE.MeshStandardMaterial({ map, bumpMap, bumpScale: 0.08, roughness: 0.58 })
+  );
+  pitch.rotation.x = -Math.PI / 2;
+  pitch.receiveShadow = true;
+  scene.add(pitch);
+
+  // Crisp glowing white/accent pitch center ring + midfield line
+  const lineMat = new THREE.MeshBasicMaterial({ color: '#ffffff', side: THREE.DoubleSide });
+  const centerCircle = new THREE.Mesh(new THREE.RingGeometry(4.4, 4.75, 56), lineMat);
+  centerCircle.rotation.x = -Math.PI / 2;
+  centerCircle.position.set(1.2, 0.03, -2);
+  scene.add(centerCircle);
+
+  const midLine = new THREE.Mesh(new THREE.PlaneGeometry(42, 0.3), lineMat);
+  midLine.rotation.x = -Math.PI / 2;
+  midLine.position.set(0, 0.03, -2);
+  scene.add(midLine);
+
+  // Tiered stadium stands curving around the pitch
+  const standMat = new THREE.MeshStandardMaterial({ color: '#1e293b', roughness: 0.5, metalness: 0.3 });
+  const neonBandMat = new THREE.MeshStandardMaterial({
+    color: secondary || '#38bdf8',
+    emissive: secondary || '#38bdf8',
+    emissiveIntensity: 2.8,
+  });
+  for (let tier = 0; tier < 4; tier++) {
+    const r = 17 + tier * 2.8;
+    const stand = new THREE.Mesh(
+      new THREE.CylinderGeometry(r + 1.2, r, 1.8, 32, 1, true, Math.PI * 0.85, Math.PI * 1.3),
+      standMat
+    );
+    stand.position.set(0, 1.2 + tier * 1.9, -4);
+    stand.material.side = THREE.DoubleSide;
+    scene.add(stand);
+  }
+
+  const ledRibbon = new THREE.Mesh(
+    new THREE.TorusGeometry(16.6, 0.22, 12, 64, Math.PI * 1.25),
+    neonBandMat
+  );
+  ledRibbon.rotation.x = Math.PI / 2;
+  ledRibbon.rotation.z = Math.PI * 0.88;
+  ledRibbon.position.set(0, 4.2, -4);
+  scene.add(ledRibbon);
+
+  // 4 Floodlight towers blazing down
+  const towerMat = new THREE.MeshStandardMaterial({ color: '#334155', metalness: 0.7, roughness: 0.3 });
+  const bulbMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+  for (const [tx, tz] of [[-12, -16], [13, -16], [-16, -6], [16, -6]]) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.45, 16, 8), towerMat);
+    pole.position.set(tx, 8, tz);
+    scene.add(pole);
+    const panel = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.6, 0.5), bulbMat);
+    panel.position.set(tx, 16.2, tz);
+    panel.lookAt(0, 0, 0);
+    scene.add(panel);
+  }
+
+  scene.add(new THREE.HemisphereLight('#e0f2fe', '#14532d', 1.1));
+  const floodA = new THREE.DirectionalLight('#ffffff', 2.4);
+  floodA.position.set(-10, 18, 6);
+  floodA.castShadow = true;
+  scene.add(floodA);
+  const accentLight = new THREE.PointLight(accent || '#22c55e', 44, 32, 1.3);
+  accentLight.position.set(2, 5, -2);
+  scene.add(accentLight);
+}
+
 export function ThreeSceneLayer({ layer }) {
   const canvasRef = useRef(null);
 
@@ -890,8 +1125,10 @@ export function ThreeSceneLayer({ layer }) {
     const angle = Number(layer.cameraAngle ?? 0.35);
     const dist = Number(layer.cameraDistance ?? 13.5);
     const height = Number(layer.cameraHeight ?? 4.2);
+    const targetX = Number(layer.cameraTargetX ?? 0.8);
+    const targetY = Number(layer.cameraTargetY ?? 2.2);
     camera.position.set(Math.sin(angle) * dist, height, Math.cos(angle) * dist);
-    camera.lookAt(0.8, 2.2, -2.5);
+    camera.lookAt(targetX, targetY, -2.5);
 
     const rand = createSeededRandom(layer.seed || 42);
     const cfg = {
@@ -910,6 +1147,9 @@ export function ThreeSceneLayer({ layer }) {
     else if (preset === 'space-station') buildSpaceStation(scene, cfg);
     else if (preset === 'anime-dojo') buildAnimeDojo(scene, cfg);
     else if (preset === 'city-heist') buildCityHeist(scene, cfg);
+    else if (preset === 'tropical-beach') buildTropicalBeach(scene, cfg);
+    else if (preset === 'ice-fortress') buildIceFortress(scene, cfg);
+    else if (preset === 'stadium-arena') buildStadiumArena(scene, cfg);
     else buildCyberArena(scene, cfg);
 
     renderer.render(scene, camera);
@@ -939,6 +1179,8 @@ export function ThreeSceneLayer({ layer }) {
     layer.cameraAngle,
     layer.cameraHeight,
     layer.cameraDistance,
+    layer.cameraTargetX,
+    layer.cameraTargetY,
     layer.fov,
     layer.exposure,
     layer.seed,

@@ -93,22 +93,23 @@ BLOXTHUMB_BRIDGE_URL = "${effectiveBridge}"`;
   }
 }`;
 
-  const cliExamples = `# Stato + canvas vuoto + lista mondi 3D / VFX
-node "${cliPath}" status
-node "${cliPath}" clear --format thumb-16-9
-node "${cliPath}" catalog
+  const cliExamples = `# Orientamento + composizione completa in 1 comando
+node "${cliPath}" guide
+node "${cliPath}" compose --title "INFERNO BOSS" --world volcano-boss --hero TanqR --badge "UPDATE 15"
 
-# Modifica live il canvas + scatta screenshot visivo
-node "${cliPath}" template moonlit-anime-dojo
-node "${cliPath}" format icon-1-1
-node "${cliPath}" render --out .bloxthumb/preview.png
+# Audit spaziale + screenshot con guide coordinate & ID layer
+node "${cliPath}" audit
+node "${cliPath}" render --guides --out .bloxthumb/guided.png
+node "${cliPath}" project save "Variante A"
 node "${cliPath}" export --name final-thumb`;
 
-  const runSelfTest = async () => {
+  const runSelfTest = async (withGuides = false) => {
     setTestingRender(true);
     try {
-      const res = await triggerAgentTestRender(bridgeUrl);
-      onToast?.(`Snapshot salvato: ${res.relativePath} (${Math.round(res.bytes / 1024)} KB)`);
+      const res = await triggerAgentTestRender(bridgeUrl, withGuides);
+      onToast?.(
+        `Snapshot${withGuides ? ' + guide' : ''} salvato: ${res.relativePath} (${Math.round(res.bytes / 1024)} KB)`
+      );
     } catch (err) {
       onToast?.(`Test fallito: ${err.message}`);
     } finally {
@@ -125,15 +126,26 @@ node "${cliPath}" export --name final-thumb`;
             <span className={`dot ${bridgeOnline ? 'dot-ok' : 'dot-off'}`} />
             <span>{bridgeOnline ? 'Agent API & Live Renderer Attivi' : 'Bridge Locale Offline'}</span>
           </div>
-          <button
-            className="btn btn-outline"
-            style={{ height: 24, fontSize: 10.5, padding: '0 7px' }}
-            disabled={!bridgeOnline || testingRender}
-            onClick={runSelfTest}
-            title="Verifica che un agente AI possa scattare screenshot del canvas live"
-          >
-            <Camera size={11} /> {testingRender ? 'Render...' : 'Test Vision'}
-          </button>
+          <div style={{ display: 'flex', gap: 4 }}>
+            <button
+              className="btn btn-outline"
+              style={{ height: 24, fontSize: 10.5, padding: '0 7px' }}
+              disabled={!bridgeOnline || testingRender}
+              onClick={() => runSelfTest(false)}
+              title="Scatta screenshot pulito del canvas live"
+            >
+              <Camera size={11} /> {testingRender ? '...' : 'Vision'}
+            </button>
+            <button
+              className="btn btn-outline"
+              style={{ height: 24, fontSize: 10.5, padding: '0 7px' }}
+              disabled={!bridgeOnline || testingRender}
+              onClick={() => runSelfTest(true)}
+              title="Scatta screenshot con griglia, coordinate pixel e ID layer per gli agenti AI"
+            >
+              + Guide
+            </button>
+          </div>
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
           Qualsiasi agente esterno (Antigravity, Claude Code, Codex, Cursor) può controllare
@@ -217,21 +229,24 @@ node "${cliPath}" export --name final-thumb`;
         )}
       </div>
 
-      {/* Capabilities summary */}
+      {/* Capabilities summary (v4.0 — 21 MCP tools + Resources + Prompts) */}
       <div className="agent-tools-grid">
         {[
-          'bloxthumb_clear_scene',
-          'bloxthumb_get_scene',
-          'bloxthumb_set_scene',
-          'bloxthumb_add_layer',
-          'bloxthumb_update_layer',
-          'bloxthumb_set_format',
-          'bloxthumb_fetch_roblox_avatar',
-          'bloxthumb_render_preview',
-          'bloxthumb_export_thumbnail',
+          'get_guide',
+          'compose_scene',
+          'audit_scene',
+          'autofix_scene',
+          'batch_edit',
+          'align_layer',
+          'fetch_roblox_avatar',
+          'fetch_roblox_game',
+          'snapshot',
+          'render_preview (+guides)',
+          'set_format',
+          'export_thumbnail',
         ].map((t) => (
           <span key={t} className="tool-chip">
-            <Cpu size={10} /> {t.replace('bloxthumb_', '')}
+            <Cpu size={10} /> {t}
           </span>
         ))}
       </div>

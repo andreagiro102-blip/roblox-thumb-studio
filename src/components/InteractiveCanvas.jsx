@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useEffect,
   useImperativeHandle,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -19,12 +20,14 @@ import {
   Lock,
   RotateCw,
   Sliders,
+  Sparkles,
   ThumbsUp,
   Trash2,
   Type,
   Unlock,
   Upload,
   Users,
+  Wand2,
   X,
 } from 'lucide-react';
 import { LayerRenderer } from '../engine/LayerRenderer';
@@ -40,6 +43,80 @@ const HANDLES = [
   { id: 'w', cursor: 'ew-resize', x: 0, y: 0.5 },
 ];
 
+const QUICK_COMPOSE_CARDS = [
+  {
+    label: 'Boss Raid 16:9',
+    spec: {
+      name: 'Inferno Boss Raid',
+      format: 'thumb-16-9',
+      layout: 'hero-right',
+      world: 'volcano-boss',
+      title: 'INFERNO BOSS',
+      badge: 'UPDATE 15',
+      heroUser: 'Shedletsky',
+      textStyle: 'lava-boss',
+    },
+  },
+  {
+    label: 'Anime VS PvP',
+    spec: {
+      name: 'Anime Katana Clash',
+      format: 'thumb-16-9',
+      layout: 'versus-split',
+      world: 'anime-dojo',
+      title: 'SHADOW CLASH',
+      badge: 'NEW FRUIT',
+      heroUser: 'TanqR',
+      rivalUser: 'KreekCraft',
+      textStyle: 'royal-anime',
+    },
+  },
+  {
+    label: 'Sky Simulator',
+    spec: {
+      name: 'Sky Pet Simulator',
+      format: 'thumb-16-9',
+      layout: 'hero-right',
+      world: 'floating-island',
+      title: 'SKY PETS',
+      badge: '10X LUCK',
+      heroUser: 'Builderman',
+      textStyle: 'gold-mythic',
+    },
+  },
+  {
+    label: 'Game Icon 1:1',
+    spec: {
+      name: 'Cyber Icon',
+      format: 'icon-1-1',
+      layout: 'center-icon',
+      world: 'cyber-arena',
+      title: 'BLADE X',
+      badge: 'NEW',
+      heroUser: 'TanqR',
+      heroType: 'bust',
+      textStyle: 'cyber-ice',
+    },
+  },
+];
+
+const GUIDE_COLORS = ['#38bdf8', '#facc15', '#f472b6', '#4ade80', '#fb923c', '#c084fc'];
+
+function buildColorGradeFilter(grade) {
+  if (!grade) return undefined;
+  const parts = [];
+  const contrast = Number(grade.contrast ?? 1);
+  const saturate = Number(grade.saturate ?? 1);
+  const brightness = Number(grade.brightness ?? 1);
+  const warmth = Number(grade.warmth ?? 0);
+  if (Math.abs(contrast - 1) > 0.005) parts.push(`contrast(${contrast})`);
+  if (Math.abs(saturate - 1) > 0.005) parts.push(`saturate(${saturate})`);
+  if (Math.abs(brightness - 1) > 0.005) parts.push(`brightness(${brightness})`);
+  if (warmth > 1) parts.push(`sepia(${(warmth / 100).toFixed(2)})`);
+  if (warmth < -1) parts.push(`hue-rotate(${Math.round(warmth * 0.6)}deg)`);
+  return parts.length ? parts.join(' ') : undefined;
+}
+
 export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   {
     scene,
@@ -50,9 +127,12 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onDuplicateLayer,
     onDeleteLayer,
     onMoveLayer,
+    onReorderLayerExtreme,
     onOpenInspector,
     onOpenTemplates,
     onAddQuickLayer,
+    onQuickCompose,
+    onAskAiForLayer,
     onDropImageFile,
     bridgeUrl,
     zoomMode,
@@ -62,6 +142,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     snapEnabled,
     showDiscoverPreview,
     onCloseDiscoverPreview,
+    auditScore,
   },
   ref
 ) {
@@ -74,8 +155,33 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   const [dragHud, setDragHud] = useState(null);
   const [isDragOverFile, setIsDragOverFile] = useState(false);
   const [discoverThumbUrl, setDiscoverThumbUrl] = useState(null);
+  const [showAgentGuides, setShowAgentGuides] = useState(false);
+  const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
+  const [spaceDown, setSpaceDown] = useState(false);
+  const [contextMenu, setContextMenu] = useState(null);
 
   const scale = zoomMode === 'fit' ? fitScale : customZoom;
+
+  useEffect(() => {
+    if (zoomMode === 'fit') setPanOffset({ x: 0, y: 0 });
+  }, [zoomMode, scene.width, scene.height]);
+
+  useEffect(() => {
+    const onKeyDown = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+      if (e.code === 'Space' && !e.repeat) setSpaceDown(true);
+    };
+    const onKeyUp = (e) => {
+      if (e.code === 'Space') setSpaceDown(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('keyup', onKeyUp);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('keyup', onKeyUp);
+    };
+  }, []);
 
   useEffect(() => {
     const el = viewportRef.current;
@@ -108,6 +214,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         pixelRatio: 0.28,
         quality: 0.8,
         cacheBust: false,
+        includeQueryParams: true,
         style: { transform: 'scale(1)', transformOrigin: 'top left' },
       });
       setDiscoverThumbUrl(url);
@@ -130,6 +237,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         height: scene.height,
         pixelRatio,
         cacheBust: false,
+        includeQueryParams: true,
         backgroundColor: scene.background?.color || '#090b12',
         style: { transform: 'scale(1)', transformOrigin: 'top left' },
       };
@@ -137,6 +245,23 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         return await toJpeg(stageRef.current, { ...opts, quality: 0.94 });
       }
       return await toPng(stageRef.current, opts);
+    },
+    async captureMiniThumb() {
+      if (!stageRef.current) return '';
+      try {
+        return await toJpeg(stageRef.current, {
+          width: scene.width,
+          height: scene.height,
+          pixelRatio: Math.min(0.24, 320 / Math.max(1, scene.width)),
+          quality: 0.72,
+          cacheBust: false,
+          includeQueryParams: true,
+          backgroundColor: scene.background?.color || '#090b12',
+          style: { transform: 'scale(1)', transformOrigin: 'top left' },
+        });
+      } catch {
+        return '';
+      }
     },
     async capturePreviewDataUrl() {
       if (!stageRef.current) return null;
@@ -146,6 +271,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           height: scene.height,
           pixelRatio: scene.width > 1200 ? 0.5 : 0.75,
           cacheBust: false,
+          includeQueryParams: true,
           backgroundColor: scene.background?.color || '#090b12',
           style: { transform: 'scale(1)', transformOrigin: 'top left' },
         });
@@ -153,36 +279,71 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         return null;
       }
     },
-    async renderForAgent(format = 'png', pixelRatio = 0.65) {
+    async renderForAgent(format = 'png', pixelRatio = 0.65, withGuides = false) {
       if (!stageRef.current) throw new Error('Canvas stage not mounted');
       const ratio = Math.max(0.25, Math.min(1, Number(pixelRatio) || 0.65));
-      const opts = {
-        width: scene.width,
-        height: scene.height,
-        pixelRatio: ratio,
-        cacheBust: false,
-        backgroundColor: scene.background?.color || '#090b12',
-        style: { transform: 'scale(1)', transformOrigin: 'top left' },
-      };
-      const dataUrl =
-        format === 'jpg' || format === 'jpeg'
-          ? await toJpeg(stageRef.current, { ...opts, quality: 0.92 })
-          : await toPng(stageRef.current, opts);
-      return {
-        dataUrl,
-        width: Math.round(scene.width * ratio),
-        height: Math.round(scene.height * ratio),
-      };
+      if (withGuides) {
+        setShowAgentGuides(true);
+        await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+      }
+      try {
+        const opts = {
+          width: scene.width,
+          height: scene.height,
+          pixelRatio: ratio,
+          cacheBust: false,
+          includeQueryParams: true,
+          backgroundColor: scene.background?.color || '#090b12',
+          style: { transform: 'scale(1)', transformOrigin: 'top left' },
+        };
+        const dataUrl =
+          format === 'jpg' || format === 'jpeg'
+            ? await toJpeg(stageRef.current, { ...opts, quality: 0.92 })
+            : await toPng(stageRef.current, opts);
+        return {
+          dataUrl,
+          width: Math.round(scene.width * ratio),
+          height: Math.round(scene.height * ratio),
+        };
+      } finally {
+        if (withGuides) {
+          setShowAgentGuides(false);
+        }
+      }
     },
   }));
 
   const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
   const selectedIndex = selectedLayer ? scene.layers.findIndex((l) => l.id === selectedLayer.id) : -1;
+  const gradeFilter = useMemo(() => buildColorGradeFilter(scene.colorGrade), [scene.colorGrade]);
+  const gradeVignette = Math.max(0, Math.min(0.85, Number(scene.colorGrade?.vignette || 0)));
 
-  // ---- Drag to Move ----
+  // ---- Canvas Pan (Space+Drag or Middle Mouse) ----
+  const startPan = (e) => {
+    e.preventDefault();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const orig = { ...panOffset };
+    const onMove = (ev) => {
+      setPanOffset({ x: orig.x + (ev.clientX - startX), y: orig.y + (ev.clientY - startY) });
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // ---- Drag to Move (with Canvas + Layer-to-Layer Smart Snap) ----
   const startMove = (e, layer) => {
+    if (e.button === 1 || spaceDown) {
+      startPan(e);
+      return;
+    }
     if (e.button !== 0) return;
     e.stopPropagation();
+    setContextMenu(null);
     onSelect(layer.id);
     if (layer.locked || editingTextId === layer.id) return;
 
@@ -192,9 +353,35 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     const origY = layer.y;
     let moved = false;
 
-    const snapTargetsX = [0, Math.round(scene.width * 0.05), scene.width / 2, Math.round(scene.width * 0.95), scene.width];
-    const snapTargetsY = [0, Math.round(scene.height * 0.05), scene.height / 2, Math.round(scene.height * 0.95), scene.height];
-    const threshold = 10 / Math.max(0.25, scale);
+    const snapTargetsX = [
+      0,
+      Math.round(scene.width * 0.045),
+      Math.round(scene.width / 3),
+      scene.width / 2,
+      Math.round((scene.width * 2) / 3),
+      Math.round(scene.width * 0.955),
+      scene.width,
+    ];
+    const snapTargetsY = [
+      0,
+      Math.round(scene.height * 0.05),
+      Math.round(scene.height / 3),
+      scene.height / 2,
+      Math.round((scene.height * 2) / 3),
+      Math.round(scene.height * 0.84),
+      scene.height,
+    ];
+
+    // Add other visible non-full-bleed layers' edges & centers as snap targets
+    for (const other of scene.layers) {
+      if (other.id === layer.id || other.visible === false) continue;
+      if (other.type === 'three3d' || other.type === 'frame') continue;
+      if (other.width >= scene.width * 0.85 && other.height >= scene.height * 0.85) continue;
+      snapTargetsX.push(other.x, Math.round(other.x + other.width / 2), other.x + other.width);
+      snapTargetsY.push(other.y, Math.round(other.y + other.height / 2), other.y + other.height);
+    }
+
+    const threshold = 9 / Math.max(0.25, scale);
 
     const onMove = (ev) => {
       const dx = (ev.clientX - startClientX) / scale;
@@ -388,6 +575,18 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     }
   };
 
+  const handleLayerContextMenu = (e, layer) => {
+    e.preventDefault();
+    e.stopPropagation();
+    onSelect(layer.id);
+    const rect = viewportRef.current?.getBoundingClientRect();
+    setContextMenu({
+      layer,
+      x: Math.min((rect?.width || 800) - 210, Math.max(8, e.clientX - (rect?.left || 0))),
+      y: Math.min((rect?.height || 600) - 270, Math.max(8, e.clientY - (rect?.top || 0))),
+    });
+  };
+
   const stageBg =
     scene.background?.type === 'solid'
       ? scene.background.color
@@ -400,7 +599,15 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     <div
       ref={viewportRef}
       className={`canvas-viewport ${isDragOverFile ? 'drag-over' : ''}`}
-      onPointerDown={() => onSelect(null)}
+      style={{ cursor: spaceDown ? 'grab' : undefined }}
+      onPointerDown={(e) => {
+        setContextMenu(null);
+        if (e.button === 1 || spaceDown) {
+          startPan(e);
+          return;
+        }
+        onSelect(null);
+      }}
       onWheel={handleWheel}
       onDragOver={(e) => {
         e.preventDefault();
@@ -409,7 +616,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       onDragLeave={() => setIsDragOverFile(false)}
       onDrop={handleDrop}
     >
-      {/* Floating Contextual Quick-Action Toolbar for fast human polish */}
+      {/* Floating Contextual Quick-Action Toolbar */}
       {selectedLayer && (
         <div
           className="floating-action-bar"
@@ -505,7 +712,14 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         </div>
       )}
 
-      <div className="stage-shell" style={{ width: scaledW, height: scaledH }}>
+      <div
+        className="stage-shell"
+        style={{
+          width: scaledW,
+          height: scaledH,
+          transform: panOffset.x || panOffset.y ? `translate(${panOffset.x}px, ${panOffset.y}px)` : undefined,
+        }}
+      >
         {/* Native-Resolution Exportable Stage */}
         <div
           ref={stageRef}
@@ -520,55 +734,236 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
             background: stageBg,
           }}
         >
-          {scene.layers.map((layer) => {
-            if (!layer.visible) return null;
-            const isFullScreenOverlay =
-              (layer.type === 'vfx' || layer.type === 'frame') &&
-              layer.id !== selectedId &&
-              layer.width >= scene.width * 0.72 &&
-              layer.height >= scene.height * 0.72;
-            const isInteractive = !layer.locked && !isFullScreenOverlay;
-            return (
+          {/* Color-Graded Scene Content Wrapper */}
+          <div
+            style={{
+              position: 'absolute',
+              inset: 0,
+              filter: gradeFilter,
+            }}
+          >
+            {scene.layers.map((layer) => {
+              if (!layer.visible) return null;
+              const isFullScreenOverlay =
+                (layer.type === 'vfx' || layer.type === 'frame') &&
+                layer.id !== selectedId &&
+                layer.width >= scene.width * 0.72 &&
+                layer.height >= scene.height * 0.72;
+              const isInteractive = !layer.locked && !isFullScreenOverlay && !spaceDown;
+              return (
+                <div
+                  key={layer.id}
+                  data-layer-id={layer.id}
+                  onPointerDown={(e) => {
+                    if (!isInteractive) return;
+                    startMove(e, layer);
+                  }}
+                  onContextMenu={(e) => {
+                    if (!isInteractive) return;
+                    handleLayerContextMenu(e, layer);
+                  }}
+                  onDoubleClick={(e) => {
+                    e.stopPropagation();
+                    if (!layer.locked && (layer.type === 'text' || layer.type === 'badge')) {
+                      setEditingTextId(layer.id);
+                    }
+                  }}
+                  style={{
+                    position: 'absolute',
+                    left: layer.x,
+                    top: layer.y,
+                    width: layer.width,
+                    height: layer.height,
+                    transform: `rotate(${layer.rotation || 0}deg)`,
+                    transformOrigin: 'center center',
+                    opacity: layer.opacity ?? 1,
+                    mixBlendMode: layer.blendMode || 'normal',
+                    cursor: isInteractive ? 'move' : 'default',
+                    userSelect: 'none',
+                    pointerEvents: isInteractive ? 'auto' : 'none',
+                  }}
+                >
+                  <LayerRenderer
+                    layer={layer}
+                    bridgeUrl={bridgeUrl}
+                    isEditingText={editingTextId === layer.id}
+                    onCommitText={(val) => {
+                      onUpdateLayer(layer.id, { text: val }, true);
+                      setEditingTextId(null);
+                    }}
+                  />
+                </div>
+              );
+            })}
+
+            {/* Global Color-Grade Vignette Pass */}
+            {gradeVignette > 0.01 && (
               <div
-                key={layer.id}
-                data-layer-id={layer.id}
-                onPointerDown={(e) => {
-                  if (!isInteractive) return;
-                  startMove(e, layer);
-                }}
-                onDoubleClick={(e) => {
-                  e.stopPropagation();
-                  if (!layer.locked && (layer.type === 'text' || layer.type === 'badge')) {
-                    setEditingTextId(layer.id);
-                  }
-                }}
                 style={{
                   position: 'absolute',
-                  left: layer.x,
-                  top: layer.y,
-                  width: layer.width,
-                  height: layer.height,
-                  transform: `rotate(${layer.rotation || 0}deg)`,
-                  transformOrigin: 'center center',
-                  opacity: layer.opacity ?? 1,
-                  mixBlendMode: layer.blendMode || 'normal',
-                  cursor: isInteractive ? 'move' : 'default',
-                  userSelect: 'none',
-                  pointerEvents: isInteractive ? 'auto' : 'none',
+                  inset: 0,
+                  pointerEvents: 'none',
+                  background: `radial-gradient(ellipse at center, transparent 48%, rgba(4, 6, 14, ${gradeVignette}) 100%)`,
                 }}
+              />
+            )}
+          </div>
+
+          {/* Temporary Spatial Debug Guides Overlay (ONLY rendered during Agent Vision withGuides=true) */}
+          {showAgentGuides && (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                pointerEvents: 'none',
+                zIndex: 9999,
+                fontFamily: 'JetBrains Mono, monospace',
+              }}
+            >
+              {/* 3x3 Rule of Thirds & Center Crosshair */}
+              <svg
+                width={scene.width}
+                height={scene.height}
+                viewBox={`0 0 ${scene.width} ${scene.height}`}
+                style={{ position: 'absolute', inset: 0 }}
               >
-                <LayerRenderer
-                  layer={layer}
-                  bridgeUrl={bridgeUrl}
-                  isEditingText={editingTextId === layer.id}
-                  onCommitText={(val) => {
-                    onUpdateLayer(layer.id, { text: val }, true);
-                    setEditingTextId(null);
-                  }}
+                {[1 / 3, 0.5, 2 / 3].map((f, i) => (
+                  <line
+                    key={`vx-${i}`}
+                    x1={scene.width * f}
+                    y1={0}
+                    x2={scene.width * f}
+                    y2={scene.height}
+                    stroke={f === 0.5 ? 'rgba(56,189,248,0.65)' : 'rgba(255,255,255,0.32)'}
+                    strokeWidth={f === 0.5 ? 2 : 1.5}
+                    strokeDasharray="10 8"
+                  />
+                ))}
+                {[1 / 3, 0.5, 2 / 3].map((f, i) => (
+                  <line
+                    key={`hy-${i}`}
+                    x1={0}
+                    y1={scene.height * f}
+                    x2={scene.width}
+                    y2={scene.height * f}
+                    stroke={f === 0.5 ? 'rgba(56,189,248,0.65)' : 'rgba(255,255,255,0.32)'}
+                    strokeWidth={f === 0.5 ? 2 : 1.5}
+                    strokeDasharray="10 8"
+                  />
+                ))}
+                {/* Safe Margin Frame */}
+                <rect
+                  x={scene.width * 0.04}
+                  y={scene.height * 0.05}
+                  width={scene.width * 0.92}
+                  height={scene.height * 0.9}
+                  fill="none"
+                  stroke="rgba(74, 222, 128, 0.65)"
+                  strokeWidth={3}
+                  strokeDasharray="14 8"
                 />
-              </div>
-            );
-          })}
+                {/* Roblox UI Bottom Danger Corners */}
+                <rect
+                  x={0}
+                  y={scene.height * 0.84}
+                  width={scene.width * 0.2}
+                  height={scene.height * 0.16}
+                  fill="rgba(239, 68, 68, 0.22)"
+                  stroke="#ef4444"
+                  strokeWidth={3}
+                />
+                <rect
+                  x={scene.width * 0.78}
+                  y={scene.height * 0.84}
+                  width={scene.width * 0.22}
+                  height={scene.height * 0.16}
+                  fill="rgba(239, 68, 68, 0.22)"
+                  stroke="#ef4444"
+                  strokeWidth={3}
+                />
+              </svg>
+
+              {/* Pixel Coordinate Ruler Ticks */}
+              {[0.25, 0.5, 0.75].map((f) => (
+                <div
+                  key={`tx-${f}`}
+                  style={{
+                    position: 'absolute',
+                    left: Math.round(scene.width * f),
+                    top: 6,
+                    transform: 'translateX(-50%)',
+                    background: 'rgba(9,11,18,0.85)',
+                    color: '#e2e8f0',
+                    fontSize: Math.max(12, Math.round(scene.width * 0.011)),
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                  }}
+                >
+                  x={Math.round(scene.width * f)}
+                </div>
+              ))}
+              {[0.25, 0.5, 0.75].map((f) => (
+                <div
+                  key={`ty-${f}`}
+                  style={{
+                    position: 'absolute',
+                    left: 6,
+                    top: Math.round(scene.height * f),
+                    transform: 'translateY(-50%)',
+                    background: 'rgba(9,11,18,0.85)',
+                    color: '#e2e8f0',
+                    fontSize: Math.max(12, Math.round(scene.width * 0.011)),
+                    padding: '2px 6px',
+                    borderRadius: 4,
+                  }}
+                >
+                  y={Math.round(scene.height * f)}
+                </div>
+              ))}
+
+              {/* Layer Bounding Boxes + IDs for non-full-bleed visible layers */}
+              {scene.layers.map((layer, idx) => {
+                if (layer.visible === false) return null;
+                if (layer.type === 'three3d' || layer.type === 'frame') return null;
+                if (layer.type === 'vfx' && layer.width >= scene.width * 0.7 && layer.height >= scene.height * 0.7) {
+                  return null;
+                }
+                const col = GUIDE_COLORS[idx % GUIDE_COLORS.length];
+                const fontSize = Math.max(13, Math.round(scene.width * 0.0125));
+                return (
+                  <div
+                    key={`guide-${layer.id}`}
+                    style={{
+                      position: 'absolute',
+                      left: layer.x,
+                      top: layer.y,
+                      width: layer.width,
+                      height: layer.height,
+                      border: `3px dashed ${col}`,
+                      boxSizing: 'border-box',
+                    }}
+                  >
+                    <div
+                      style={{
+                        position: 'absolute',
+                        ...(layer.type === 'shape' ? { bottom: 0 } : { top: 0 }),
+                        left: 0,
+                        background: 'rgba(9,11,18,0.9)',
+                        color: col,
+                        fontSize,
+                        fontWeight: 700,
+                        padding: '3px 8px',
+                        whiteSpace: 'nowrap',
+                        borderRadius: 4,
+                      }}
+                    >
+                      [z:{idx}] {layer.id} ({layer.x},{layer.y} {layer.width}×{layer.height})
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* Non-Exported Interactive UI Overlay */}
@@ -594,32 +989,33 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                   Canvas vuoto · {scene.width}×{scene.height}
                 </div>
                 <div className="empty-stage-sub">
-                  Descrivi la thumbnail nella <strong>Chat AI</strong> a destra, collega un agente{' '}
-                  <strong>MCP/CLI</strong>, trascina un PNG qui o aggiungi il primo elemento:
+                  Scrivi nella <strong>Chat AI</strong> a destra, collega un agente{' '}
+                  <strong>MCP/CLI</strong>, incolla un PNG con <strong>Ctrl+V</strong> oppure avvia in 1 click:
                 </div>
+
+                <div className="empty-quick-compose">
+                  {QUICK_COMPOSE_CARDS.map((q) => (
+                    <button
+                      key={q.label}
+                      className="btn btn-outline quick-compose-pill"
+                      onClick={() => onQuickCompose?.(q.spec)}
+                    >
+                      <Wand2 size={11} /> {q.label}
+                    </button>
+                  ))}
+                </div>
+
                 <div className="empty-stage-actions">
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => onAddQuickLayer?.('three3d')}
-                  >
+                  <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('three3d')}>
                     <Box size={13} /> Mondo 3D
                   </button>
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => onAddQuickLayer?.('text')}
-                  >
+                  <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('text')}>
                     <Type size={13} /> Titolo 3D
                   </button>
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => emptyUploadRef.current?.click()}
-                  >
+                  <button className="btn btn-outline" onClick={() => emptyUploadRef.current?.click()}>
                     <Upload size={13} /> Carica PNG
                   </button>
-                  <button
-                    className="btn btn-outline"
-                    onClick={() => onOpenTemplates?.()}
-                  >
+                  <button className="btn btn-outline" onClick={() => onOpenTemplates?.()}>
                     <LayoutGrid size={13} /> Template
                   </button>
                 </div>
@@ -654,6 +1050,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                 transform: `rotate(${selectedLayer.rotation || 0}deg)`,
               }}
               onPointerDown={(e) => startMove(e, selectedLayer)}
+              onContextMenu={(e) => handleLayerContextMenu(e, selectedLayer)}
             >
               <div className="selection-label">
                 {selectedLayer.name}
@@ -689,6 +1086,84 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         </div>
       </div>
 
+      {/* Right-Click Layer Context Menu */}
+      {contextMenu && (
+        <div
+          className="context-menu"
+          style={{ left: contextMenu.x, top: contextMenu.y }}
+          onPointerDown={(e) => e.stopPropagation()}
+        >
+          <div className="context-menu-title">{contextMenu.layer.name}</div>
+          <button
+            onClick={() => {
+              onAskAiForLayer?.(contextMenu.layer);
+              setContextMenu(null);
+            }}
+          >
+            <Sparkles size={12} /> Chiedi all’AI su questo layer
+          </button>
+          <div className="context-sep" />
+          <button
+            onClick={() => {
+              onUpdateLayer(
+                contextMenu.layer.id,
+                {
+                  x: Math.round((scene.width - contextMenu.layer.width) / 2),
+                  y: Math.round((scene.height - contextMenu.layer.height) / 2),
+                },
+                true
+              );
+              setContextMenu(null);
+            }}
+          >
+            <AlignCenterHorizontal size={12} /> Centra sul Canvas
+          </button>
+          <button
+            onClick={() => {
+              onReorderLayerExtreme?.(contextMenu.layer.id, 'top');
+              setContextMenu(null);
+            }}
+          >
+            <ArrowUp size={12} /> Porta in Primo Piano
+          </button>
+          <button
+            onClick={() => {
+              onReorderLayerExtreme?.(contextMenu.layer.id, 'bottom');
+              setContextMenu(null);
+            }}
+          >
+            <ArrowDown size={12} /> Manda sullo Sfondo
+          </button>
+          <button
+            onClick={() => {
+              onDuplicateLayer?.(contextMenu.layer.id);
+              setContextMenu(null);
+            }}
+          >
+            <Copy size={12} /> Duplica (Ctrl+D)
+          </button>
+          <button
+            onClick={() => {
+              onUpdateLayer(contextMenu.layer.id, { locked: !contextMenu.layer.locked }, true);
+              setContextMenu(null);
+            }}
+          >
+            {contextMenu.layer.locked ? <Unlock size={12} /> : <Lock size={12} />}
+            {contextMenu.layer.locked ? 'Sblocca Layer' : 'Blocca Layer'}
+          </button>
+          <div className="context-sep" />
+          <button
+            className="danger"
+            onClick={() => {
+              onDeleteLayer?.(contextMenu.layer.id);
+              setContextMenu(null);
+            }}
+          >
+            <Trash2 size={12} /> Elimina
+          </button>
+        </div>
+      )}
+
       {/* Bottom Canvas Status Pill */}
       <div className="canvas-hud-bar">
         <span>
@@ -701,36 +1176,66 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         <span className="sep">·</span>
         <span>{scene.layers.length} layers</span>
         <span className="sep">·</span>
-        <span>Doppio click sul testo · Trascina PNG qui</span>
+        <span>Ctrl+V incolla PNG · Spazio+Trascina pan · Tasto destro menu</span>
       </div>
 
-      {/* Optional Roblox Discover Card Preview */}
+      {/* Upgraded Roblox Discover Feed Comparison Preview (Desktop + Mobile scale!) */}
       {showDiscoverPreview && (
-        <div className="discover-card-float" onPointerDown={(e) => e.stopPropagation()}>
+        <div className="discover-card-float discover-wide" onPointerDown={(e) => e.stopPropagation()}>
           <div className="discover-card-head">
-            <span>Roblox Discover Preview</span>
-            <button className="icon-btn" onClick={onCloseDiscoverPreview} title="Chiudi">
-              <X size={13} />
-            </button>
+            <span>Roblox Discover Feed (Desktop + Mobile)</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
+              {typeof auditScore === 'number' && (
+                <span className="discover-score-pill">CTR {auditScore}/100</span>
+              )}
+              <button className="icon-btn" onClick={onCloseDiscoverPreview} title="Chiudi">
+                <X size={13} />
+              </button>
+            </div>
           </div>
-          <div
-            className="discover-card-img"
-            style={{ aspectRatio: `${scene.width} / ${scene.height}` }}
-          >
-            {discoverThumbUrl ? (
-              <img src={discoverThumbUrl} alt="Feed preview" />
-            ) : (
-              <div className="discover-loading">Rendering...</div>
-            )}
-          </div>
-          <div className="discover-card-name">{scene.name}</div>
-          <div className="discover-card-meta">
-            <span>
-              <ThumbsUp size={11} /> 96%
-            </span>
-            <span>
-              <Users size={11} /> 24.8K
-            </span>
+
+          <div className="discover-grid-sim">
+            {/* Your Thumbnail (Desktop Size) */}
+            <div className="discover-tile main-tile">
+              <div
+                className="discover-card-img"
+                style={{ aspectRatio: `${scene.width} / ${scene.height}` }}
+              >
+                {discoverThumbUrl ? (
+                  <img src={discoverThumbUrl} alt="Feed preview" />
+                ) : (
+                  <div className="discover-loading">Rendering...</div>
+                )}
+              </div>
+              <div className="discover-card-name">{scene.name}</div>
+              <div className="discover-card-meta">
+                <span><ThumbsUp size={10} /> 96%</span>
+                <span><Users size={10} /> 24.8K</span>
+              </div>
+            </div>
+
+            {/* Simulated Competitor Card + Mobile Mini Test */}
+            <div className="discover-side-col">
+              <div className="discover-tile mock-tile">
+                <div className="discover-mock-art" />
+                <div className="discover-card-name" style={{ opacity: 0.55 }}>Competitor Game</div>
+                <div className="discover-card-meta">
+                  <span><ThumbsUp size={10} /> 89%</span>
+                  <span><Users size={10} /> 11.2K</span>
+                </div>
+              </div>
+
+              <div className="discover-mobile-box">
+                <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>Mobile Card (leggibilità)</span>
+                <div className="discover-mobile-thumb">
+                  {discoverThumbUrl ? (
+                    <img src={discoverThumbUrl} alt="Mobile preview" />
+                  ) : (
+                    <div className="discover-loading" style={{ fontSize: 9 }}>...</div>
+                  )}
+                </div>
+              </div>
+            </div>
           </div>
         </div>
       )}

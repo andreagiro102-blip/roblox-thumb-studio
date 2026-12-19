@@ -98,7 +98,10 @@ export function AiStudioPanel({
   scene,
   selectedLayer,
   onApplyScene,
+  onSaveCurrentVariant,
   capturePreview,
+  externalPrompt,
+  onClearExternalPrompt,
 }) {
   const providers = cliProviders || CLI_FALLBACK;
   const [mode, setMode] = useState('cli'); // 'cli' | 'api'
@@ -133,6 +136,12 @@ export function AiStudioPanel({
   useEffect(() => {
     endRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages, statusLine]);
+
+  useEffect(() => {
+    if (!externalPrompt?.text) return;
+    setInput(externalPrompt.text);
+    onClearExternalPrompt?.();
+  }, [externalPrompt, onClearExternalPrompt]);
 
   const activeCli = providers[cliId] || CLI_FALLBACK[cliId];
   const activeApi = apiConfig[apiId];
@@ -530,13 +539,25 @@ export function AiStudioPanel({
                             ? `Applicata (${m.extractedScene.layers?.length || 0} layers)`
                             : `Scena pronta (${m.extractedScene.layers?.length || 0} layers)`}
                         </span>
-                        <button
-                          className="btn btn-blue"
-                          style={{ height: 22, padding: '0 8px', fontSize: 11 }}
-                          onClick={() => onApplyScene?.(m.extractedScene, m.providerLabel)}
-                        >
-                          <Check size={11} /> {m.applied ? 'Riapplica' : 'Applica'}
-                        </button>
+                        <div style={{ display: 'flex', gap: 4 }}>
+                          {onSaveCurrentVariant && (
+                            <button
+                              className="btn btn-outline"
+                              style={{ height: 22, padding: '0 6px', fontSize: 10.5 }}
+                              onClick={() => onSaveCurrentVariant(`${m.extractedScene.name || 'AI Variant'}`)}
+                              title="Salva questa scena tra le Varianti A/B"
+                            >
+                              Salva A/B
+                            </button>
+                          )}
+                          <button
+                            className="btn btn-blue"
+                            style={{ height: 22, padding: '0 8px', fontSize: 11 }}
+                            onClick={() => onApplyScene?.(m.extractedScene, m.providerLabel)}
+                          >
+                            <Check size={11} /> {m.applied ? 'Riapplica' : 'Applica'}
+                          </button>
+                        </div>
                       </div>
                     )}
                   </>
@@ -553,6 +574,37 @@ export function AiStudioPanel({
 
       {/* Composer */}
       <div className="ai-composer">
+        {scene?.layers?.length > 0 && !streaming && (
+          <div className="ai-quick-actions">
+            {[
+              {
+                label: 'Fix CTR & Contrasto',
+                prompt:
+                  'Analizza la scena corrente, correggi eventuali overlap o problemi di leggibilità in Roblox Discover, potenzia il contrasto e applica un Color Grading da prima pagina.',
+              },
+              {
+                label: 'Più Epico / VFX',
+                prompt:
+                  'Rendi la scena molto più epica e cinematografica: migliora l’angolazione 3D, aggiungi doppio rim-light all’avatar e particelle/luci drammatiche mantenendo il titolo super leggibile.',
+              },
+              {
+                label: 'Variante B Alternativa',
+                prompt:
+                  'Crea una Variante B alternativa ad alto CTR con composizione diversa (es. layout opposto o VS split) e palette colori più aggressiva per test A/B su Roblox.',
+              },
+            ].map((qa) => (
+              <button
+                key={qa.label}
+                className="mini-chip"
+                onClick={() => setInput(qa.prompt)}
+                title={qa.prompt}
+              >
+                {qa.label}
+              </button>
+            ))}
+          </div>
+        )}
+
         {selectedLayer && (
           <button
             className="context-layer-chip"

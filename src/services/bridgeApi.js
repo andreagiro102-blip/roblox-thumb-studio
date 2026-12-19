@@ -1,5 +1,6 @@
 const BRIDGE_STORAGE_KEY = 'bloxthumb.bridgeUrl';
 const API_CONFIG_STORAGE_KEY = 'bloxthumb.apiConfig';
+const LOCAL_PROJECTS_KEY = 'bloxthumb.localProjects';
 const DEFAULT_LOCAL_BRIDGE = 'http://127.0.0.1:3847';
 
 export const DEFAULT_API_CONFIG = {
@@ -116,15 +117,139 @@ export async function runMcpAutoSetup(bridgeUrl, target) {
   return data;
 }
 
-export async function triggerAgentTestRender(bridgeUrl) {
+export async function triggerAgentTestRender(bridgeUrl, withGuides = false) {
   const res = await fetch(resolveApiUrl(bridgeUrl, '/api/agent/render'), {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ format: 'png', pixelRatio: 0.5, agentName: 'Studio Self-Test' }),
+    body: JSON.stringify({
+      format: 'png',
+      pixelRatio: 0.55,
+      withGuides: Boolean(withGuides),
+      agentName: withGuides ? 'Studio Guided Vision Test' : 'Studio Self-Test',
+    }),
   });
   const data = await res.json();
   if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
   return data;
+}
+
+// ---- Projects & A/B Variants (Bridge disk storage + localStorage fallback for static web) ----
+function readLocalProjects() {
+  try {
+    const raw = localStorage.getItem(LOCAL_PROJECTS_KEY);
+    const list = raw ? JSON.parse(raw) : [];
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+function writeLocalProjects(list) {
+  try {
+    localStorage.setItem(LOCAL_PROJECTS_KEY, JSON.stringify(list.slice(0, 24)));
+  } catch {}
+}
+
+export async function fetchProjects(bridgeOnline, bridgeUrl) {
+  if (bridgeOnline) {
+    try {
+      const res = await fetch(resolveApiUrl(bridgeUrl, '/api/projects'));
+      const data = await res.json();
+      if (res.ok && data.ok) return data.projects || [];
+    } catch {}
+  }
+  return readLocalProjects().map((p) => ({
+    id: p.id,
+    name: p.name,
+    width: p.scene?.width || 1920,
+    height: p.scene?.height || 1080,
+    layerCount: p.scene?.layers?.length || 0,
+    updatedAt: p.updatedAt,
+    previewDataUrl: p.previewDataUrl || '',
+  }));
+}
+
+export async function saveProjectVariant(bridgeOnline, bridgeUrl, { id, name, scene, previewDataUrl = '' }) {
+  if (bridgeOnline) {
+    const res = await fetch(resolveApiUrl(bridgeUrl, '/api/projects'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id, name, scene, previewDataUrl }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data;
+  }
+  const list = readLocalProjects();
+  const projId = id || `proj_${Date.now().toString(36)}`;
+  const record = {
+    id: projId,
+    name: name || scene?.name || 'Variant',
+    updatedAt: Date.now(),
+    previewDataUrl: previewDataUrl.length < 250000 ? previewDataUrl : '',
+    scene: structuredClone(scene),
+  };
+  const next = [record, ...list.filter((p) => p.id !== projId)];
+  writeLocalProjects(next);
+  return {
+    ok: true,
+    project: {
+      id: record.id,
+      name: record.name,
+      width: record.scene.width,
+      height: record.scene.height,
+      layerCount: record.scene.layers.length,
+      updatedAt: record.updatedAt,
+      previewDataUrl: record.previewDataUrl,
+    },
+    projects: next.map((p) => ({
+      id: p.id,
+      name: p.name,
+      width: p.scene.width,
+      height: p.scene.height,
+      layerCount: p.scene.layers.length,
+      updatedAt: p.updatedAt,
+      previewDataUrl: p.previewDataUrl,
+    })),
+  };
+}
+
+export async function loadProjectVariant(bridgeOnline, bridgeUrl, id) {
+  if (bridgeOnline) {
+    const res = await fetch(resolveApiUrl(bridgeUrl, `/api/projects/${encodeURIComponent(id)}/load`), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ agentName: 'Studio UI' }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data.scene;
+  }
+  const found = readLocalProjects().find((p) => p.id === id);
+  if (!found) throw new Error('Progetto non trovato');
+  return found.scene;
+}
+
+export async function deleteProjectVariant(bridgeOnline, bridgeUrl, id) {
+  if (bridgeOnline) {
+    const res = await fetch(resolveApiUrl(bridgeUrl, `/api/projects/${encodeURIComponent(id)}`), {
+      method: 'DELETE',
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) throw new Error(data.error || `HTTP ${res.status}`);
+    return data.projects || [];
+  }
+  const next = readLocalProjects().filter((p) => p.id !== id);
+  writeLocalProjects(next);
+  return next.map((p) => ({
+    id: p.id,
+    name: p.name,
+    width: p.scene.width,
+    height: p.scene.height,
+    layerCount: p.scene.layers.length,
+    updatedAt: p.updatedAt,
+    previewDataUrl: p.previewDataUrl,
+  }));
 }
 
 export async function postAgentRenderResult(bridgeUrl, payload) {

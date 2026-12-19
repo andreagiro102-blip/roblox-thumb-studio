@@ -27,7 +27,84 @@ export const THREE_SCENE_PRESETS = [
   { id: 'space-station', label: 'Orbital Station (Sci-Fi / Mech)', genre: 'Sci-Fi' },
   { id: 'anime-dojo', label: 'Moonlit Dojo (Anime / Katana)', genre: 'Anime' },
   { id: 'city-heist', label: 'Neon City Rooftop (Heist / RP)', genre: 'City' },
+  { id: 'tropical-beach', label: 'Tropical Beach (Summer / Island)', genre: 'Summer' },
+  { id: 'ice-fortress', label: 'Frost Citadel (Winter / Ice Boss)', genre: 'Winter' },
+  { id: 'stadium-arena', label: 'Floodlit Stadium (Sports / Ball)', genre: 'Sports' },
 ];
+
+export const COLOR_GRADE_PRESETS = [
+  { id: 'none', label: 'Naturale', contrast: 1, saturate: 1, brightness: 1, warmth: 0, vignette: 0 },
+  { id: 'vibrant-roblox', label: 'Roblox Front-Page', contrast: 1.09, saturate: 1.22, brightness: 1.03, warmth: 4, vignette: 0.18 },
+  { id: 'anime-pop', label: 'Anime Impact', contrast: 1.14, saturate: 1.32, brightness: 1.04, warmth: -2, vignette: 0.22 },
+  { id: 'cinematic-teal', label: 'Cinematic Action', contrast: 1.12, saturate: 1.12, brightness: 0.99, warmth: -6, vignette: 0.3 },
+  { id: 'golden-hour', label: 'Golden Glow', contrast: 1.06, saturate: 1.2, brightness: 1.04, warmth: 16, vignette: 0.16 },
+  { id: 'horror-cold', label: 'Horror Cold', contrast: 1.2, saturate: 0.78, brightness: 0.92, warmth: -18, vignette: 0.48 },
+];
+
+export const LAYOUT_ARCHETYPES = [
+  { id: 'hero-right', label: 'Hero Right + Title Left (16:9 Classic)', bestFor: '16:9 action, simulator, tycoon, boss raid' },
+  { id: 'hero-left', label: 'Hero Left + Title Right (16:9 Reverse)', bestFor: '16:9 reveal, escape, clickbait pointer' },
+  { id: 'versus-split', label: 'VS Split Battle (2 Avatars)', bestFor: '16:9 PvP, anime duel, battlegrounds' },
+  { id: 'center-icon', label: 'Centered Hero Icon (1:1 Game Icon)', bestFor: '512x512 Roblox game icons & badges' },
+  { id: 'top-headline', label: 'Top Headline + Bottom Showcase', bestFor: '16:9 obby, map showcase, event updates' },
+  { id: 'vertical-poster', label: 'Vertical Poster (9:16 Shorts/TikTok)', bestFor: '1080x1920 vertical promos' },
+];
+
+export const SEMANTIC_SLOTS = [
+  'full-bleed',
+  'title-left',
+  'title-right',
+  'title-top',
+  'title-bottom',
+  'title-center',
+  'subtitle-left',
+  'subtitle-right',
+  'hero-right',
+  'hero-left',
+  'hero-center',
+  'rival-left',
+  'rival-right',
+  'badge-top-left',
+  'badge-top-right',
+  'badge-top-center',
+  'callout-center',
+  'callout-arrow',
+];
+
+export const LAYER_FIELD_GUIDE = {
+  three3d: {
+    purpose: 'Real Three.js WebGL 3D Roblox Studio backdrop. Place at z-index 0 (bottom), full canvas size.',
+    keyProps: ['scenePreset (12 worlds)', 'accentColor', 'secondaryColor', 'skyColor', 'cameraAngle (-1.4..1.4)', 'cameraHeight (1.2..9)', 'cameraDistance (7..22)', 'cameraTargetX (-4..4)', 'cameraTargetY (0..6)', 'fov (30..75)', 'exposure (0.6..2.0)', 'seed'],
+  },
+  image: {
+    purpose: 'Real 720x720 Roblox 3D Avatar, official Roblox Game Icon, or uploaded PNG render.',
+    keyProps: ['robloxUser (username or UserId)', 'robloxType (full|bust|headshot)', 'robloxGameId (Universe/Place ID)', 'src (data URL or image URL)', 'rimLightColor', 'rimLightSize (0..60)', 'rimLight2Color', 'rimLight2Size (0..60)', 'bottomFade (0..0.6)', 'strokeWidth (0..14)', 'strokeColor', 'brightness', 'contrast', 'saturate', 'hueRotate', 'flipX', 'borderRadius'],
+  },
+  text: {
+    purpose: 'Pro 3D-extruded Roblox GFX headline with 3-stop gradient, thick stroke, optional outer highlight stroke, and 3D depth.',
+    keyProps: ['text', 'fontFamily (9 bold fonts)', 'fontSize', 'align (left|center|right)', 'uppercase', 'fillStart', 'fillMid', 'fillEnd', 'strokeColor', 'strokeWidth', 'outerStrokeWidth (0..10)', 'outerStrokeColor', 'extrudeDepth (0..28)', 'extrudeColor', 'skewX (-20..20)', 'perspectiveTilt (-18..18)', 'glowColor', 'glowBlur'],
+  },
+  badge: {
+    purpose: 'High-CTR pill/slanted/ribbon/burst callout tag ("UPDATE 15", "10X LUCK", "NEW BOSS").',
+    keyProps: ['text', 'badgeStyle (slanted|pill|ribbon|burst)', 'bgStart', 'bgEnd', 'textColor', 'borderColor', 'borderWidth', 'fontSize', 'fontFamily'],
+  },
+  shape: {
+    purpose: 'Vector GFX callouts: curved/straight clickbait arrows, starbursts, VS lightning split, stat cards, target rings, speech bubbles.',
+    keyProps: ['shapeType (7 shapes)', 'fillColor', 'fillEnd', 'strokeColor', 'strokeWidth', 'label', 'textColor', 'glowColor', 'glowBlur', 'flipX'],
+  },
+  frame: {
+    purpose: 'Readability gradient fades (place BEHIND text, ABOVE 3D world) & cinematic borders.',
+    keyProps: ['frameType (bottom-fade|side-fade-left|cinema-bars|neon-border|spotlight)', 'color', 'accentColor', 'intensity (0.1..1)', 'thickness'],
+  },
+  vfx: {
+    purpose: 'Atmospheric particles, speedlines, lightning arcs, volumetric glows, bokeh, lens flare, vignette.',
+    keyProps: ['fxType (12 effects)', 'color', 'secondaryColor', 'intensity (0.05..1)', 'count (4..160)', 'seed', 'blendMode (screen|normal|overlay)'],
+  },
+  code: {
+    purpose: 'Custom self-contained HTML/CSS/SVG layer for bespoke HUD bars, counters, or custom illustrations.',
+    keyProps: ['html', 'css'],
+  },
+};
 
 export const VFX_TYPES = [
   { id: 'glow-orb', label: 'Volumetric Glow Orb' },
@@ -161,6 +238,14 @@ export function createEmptyScene(width = 1920, height = 1080, name = 'Nuova Thum
       color: '#0c0e14',
       gradient: 'radial-gradient(circle at 50% 45%, #161925 0%, #090b10 100%)',
     },
+    colorGrade: {
+      preset: 'none',
+      contrast: 1,
+      saturate: 1,
+      brightness: 1,
+      warmth: 0,
+      vignette: 0,
+    },
     layers: [],
   };
 }
@@ -205,6 +290,8 @@ export function createDefaultLayer(type, overrides = {}) {
       cameraAngle: 0.35,
       cameraHeight: 4.2,
       cameraDistance: 13.5,
+      cameraTargetX: 0,
+      cameraTargetY: 2.2,
       fov: 46,
       exposure: 1.25,
       fogDensity: 0.022,
@@ -230,8 +317,12 @@ export function createDefaultLayer(type, overrides = {}) {
       brightness: 1.06,
       contrast: 1.12,
       saturate: 1.18,
+      hueRotate: 0,
       rimLightColor: '#38e8ff',
       rimLightSize: 28,
+      rimLight2Color: '',
+      rimLight2Size: 0,
+      bottomFade: 0,
       strokeWidth: 0,
       strokeColor: '#ffffff',
       shadow: {
@@ -267,9 +358,12 @@ export function createDefaultLayer(type, overrides = {}) {
       fillEnd: '#ff6b00',
       strokeColor: '#0a0c14',
       strokeWidth: 18,
+      outerStrokeWidth: 0,
+      outerStrokeColor: '#ffffff',
       extrudeDepth: 12,
       extrudeColor: '#0a0c14',
       skewX: -6,
+      perspectiveTilt: 0,
       glowColor: 'rgba(255, 165, 0, 0.45)',
       glowBlur: 26,
       ...overrides,
@@ -416,6 +510,14 @@ export function normalizeScene(raw, fallbackWidth = 1920, fallbackHeight = 1080)
       gradient:
         raw.background?.gradient ||
         'radial-gradient(circle at 60% 45%, #1d2642 0%, #090b12 100%)',
+    },
+    colorGrade: {
+      preset: raw.colorGrade?.preset || 'none',
+      contrast: Number(raw.colorGrade?.contrast ?? 1),
+      saturate: Number(raw.colorGrade?.saturate ?? 1),
+      brightness: Number(raw.colorGrade?.brightness ?? 1),
+      warmth: Number(raw.colorGrade?.warmth ?? 0),
+      vignette: Number(raw.colorGrade?.vignette ?? 0),
     },
     layers,
   };

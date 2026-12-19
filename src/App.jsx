@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ClipboardCopy,
   Code2,
@@ -6,9 +6,11 @@ import {
   Download,
   Eye,
   FilePlus2,
+  Gauge,
   Grid,
   Magnet,
   Redo2,
+  Save,
   Settings,
   Sparkles,
   Undo2,
@@ -16,6 +18,9 @@ import {
   ZoomOut,
 } from 'lucide-react';
 import {
+  analyzeSceneLayout,
+  autoFixSceneIssues,
+  composeRobloxScene,
   createDefaultLayer,
   createEmptyScene,
   normalizeScene,
@@ -27,17 +32,22 @@ import { InteractiveCanvas } from './components/InteractiveCanvas';
 import { LayersSidebar } from './components/LayersSidebar';
 import { AiStudioPanel } from './components/AiStudioPanel';
 import { AgentControlPanel } from './components/AgentControlPanel';
+import { CtrAuditPopover } from './components/CtrAuditPopover';
 import { CodeDrawer } from './components/CodeDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import {
+  deleteProjectVariant,
   fetchActiveWorkspace,
   fetchBridgeHealth,
+  fetchProjects,
   getInitialBridgeUrl,
   loadApiConfig,
+  loadProjectVariant,
   postAgentRenderResult,
   saveActiveWorkspace,
   saveApiConfig,
   saveBridgeUrl,
+  saveProjectVariant,
   subscribeWorkspaceWatch,
 } from './services/bridgeApi';
 
@@ -56,9 +66,12 @@ export default function App() {
   const [showSafeZones, setShowSafeZones] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showDiscoverPreview, setShowDiscoverPreview] = useState(false);
+  const [showAuditPopover, setShowAuditPopover] = useState(false);
   const [zoomMode, setZoomMode] = useState('fit');
   const [customZoom, setCustomZoom] = useState(0.5);
   const [exporting, setExporting] = useState(false);
+  const [projects, setProjects] = useState([]);
+  const [externalAiPrompt, setExternalAiPrompt] = useState(null);
 
   const [bridgeUrl, setBridgeUrl] = useState(getInitialBridgeUrl);
   const [bridgeOnline, setBridgeOnline] = useState(false);
@@ -182,12 +195,12 @@ export default function App() {
           setAgentActivity((prev) => [entry, ...prev].slice(0, 35));
         }
       },
-      onRenderRequest: async ({ requestId, format, pixelRatio }) => {
+      onRenderRequest: async ({ requestId, format, pixelRatio, withGuides }) => {
         if (!requestId) return;
         try {
           // Small frame yield so any recent scene update has rendered in WebGL
           await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 80)));
-          const result = await canvasRef.current?.renderForAgent(format, pixelRatio);
+          const result = await canvasRef.current?.renderForAgent(format, pixelRatio, Boolean(withGuides));
           if (!result?.dataUrl) throw new Error('Renderer returned empty image');
           await postAgentRenderResult(bridgeUrl, {
             requestId,
@@ -209,6 +222,120 @@ export default function App() {
       unsub();
     };
   }, [bridgeOnline, bridgeUrl, commitScene, showToast]);
+
+  // Refresh saved projects / A-B variants whenever bridge status changes
+  const refreshProjects = useCallback(() => {
+    fetchProjects(bridgeOnline, bridgeUrl)
+      .then((list) => setProjects(list))
+      .catch(() => {});
+  }, [bridgeOnline, bridgeUrl]);
+
+  useEffect(() => {
+    refreshProjects();
+  }, [refreshProjects]);
+
+  const handleSaveProject = useCallback(
+    async (customName = '') => {
+      try {
+        const previewDataUrl = (await canvasRef.current?.captureMiniThumb()) || '';
+        const name = customName || `${sceneRef.current.name || 'Thumbnail'} · V${projects.length + 1}`;
+        const res = await saveProjectVariant(bridgeOnline, bridgeUrl, {
+          name,
+          scene: sceneRef.current,
+          previewDataUrl,
+        });
+        setProjects(res.projects || []);
+        showToast(`Variante salvata: ${name}`);
+      } catch (err) {
+        showToast(`Errore salvataggio: ${err.message}`);
+      }
+    },
+    [bridgeOnline, bridgeUrl, projects.length, showToast]
+  );
+
+  const handleLoadProject = useCallback(
+    async (id) => {
+      try {
+        const loaded = await loadProjectVariant(bridgeOnline, bridgeUrl, id);
+        const normalized = normalizeScene(loaded);
+        if (normalized) {
+          commitScene(normalized);
+          setSelectedId(null);
+          setZoomMode('fit');
+          showToast(`Caricato progetto: ${normalized.name}`);
+        }
+      } catch (err) {
+        showToast(`Errore caricamento: ${err.message}`);
+      }
+    },
+    [bridgeOnline, bridgeUrl, commitScene, showToast]
+  );
+
+  const handleDeleteProject = useCallback(
+    async (id) => {
+      try {
+        const list = await deleteProjectVariant(bridgeOnline, bridgeUrl, id);
+        setProjects(list);
+        showToast('Variante eliminata');
+      } catch {}
+    },
+    [bridgeOnline, bridgeUrl, showToast]
+  );
+
+  const handleQuickCompose = useCallback(
+    (spec) => {
+      const composed = composeRobloxScene(spec);
+      commitScene(composed);
+      setSelectedId(null);
+      setZoomMode('fit');
+      showToast(`Scena composta: ${composed.name}`);
+    },
+    [commitScene, showToast]
+  );
+
+  const handleReorderLayerIndex = useCallback(
+    (fromIdx, toIdx) => {
+      const cur = sceneRef.current;
+      if (fromIdx === toIdx || fromIdx < 0 || toIdx < 0) return;
+      const arr = [...cur.layers];
+      const [item] = arr.splice(fromIdx, 1);
+      arr.splice(toIdx, 0, item);
+      commitScene({ ...cur, layers: arr });
+    },
+    [commitScene]
+  );
+
+  const handleReorderLayerExtreme = useCallback(
+    (id, pos) => {
+      const cur = sceneRef.current;
+      const idx = cur.layers.findIndex((l) => l.id === id);
+      if (idx === -1) return;
+      const arr = [...cur.layers];
+      const [item] = arr.splice(idx, 1);
+      if (pos === 'top') arr.push(item);
+      else arr.unshift(item);
+      commitScene({ ...cur, layers: arr });
+    },
+    [commitScene]
+  );
+
+  const handleAutoFixLayout = useCallback(() => {
+    const { scene: fixed, fixes } = autoFixSceneIssues(sceneRef.current);
+    if (fixes.length === 0) {
+      showToast('Nessun problema meccanico rilevato');
+      return;
+    }
+    commitScene(fixed);
+    showToast(`Auto-Fix applicato (${fixes.length} correzioni)`);
+  }, [commitScene, showToast]);
+
+  const handleAskAiForLayer = useCallback((layer) => {
+    setRightTab('ai');
+    setExternalAiPrompt({
+      id: Date.now(),
+      text: `Migliora il layer "${layer.name}" (id: ${layer.id}, tipo: ${layer.type}): `,
+    });
+  }, []);
 
   // Reset to a clean blank canvas (preserves current format by default)
   const handleNewBlankCanvas = useCallback(
@@ -468,6 +595,28 @@ export default function App() {
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [selectedId, handleUndo, handleRedo, handleDuplicateLayer, handleDeleteLayer, handleUpdateLayer]);
 
+  // Global Ctrl+V Clipboard Image Paste (paste Roblox Studio / Blender screenshots right onto canvas!)
+  useEffect(() => {
+    const onPaste = (e) => {
+      const tag = document.activeElement?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const item of items) {
+        if (item.type && item.type.startsWith('image/')) {
+          const file = item.getAsFile();
+          if (file) {
+            e.preventDefault();
+            handleUploadImageFile(file);
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  });
+
   const handleExport = async (format = 'png') => {
     if (!canvasRef.current || exporting) return;
     setExporting(true);
@@ -523,6 +672,15 @@ export default function App() {
   };
 
   const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
+  const audit = useMemo(() => analyzeSceneLayout(scene), [scene]);
+  const auditColor =
+    scene.layers.length === 0
+      ? 'var(--text-muted)'
+      : audit.score >= 85
+      ? '#4ade80'
+      : audit.score >= 65
+      ? '#f59e0b'
+      : '#f87171';
   const activePresetId =
     PRESETS.find((p) => p.width === scene.width && p.height === scene.height)?.id || 'custom';
   const readyCliCount = cliProviders
@@ -546,6 +704,14 @@ export default function App() {
             title="Inizia da un canvas vuoto (0 layer)"
           >
             <FilePlus2 size={13} /> Nuovo
+          </button>
+
+          <button
+            className="icon-btn"
+            onClick={() => handleSaveProject()}
+            title="Salva snapshot / Variante A-B corrente"
+          >
+            <Save size={14} />
           </button>
 
           <select
@@ -635,6 +801,16 @@ export default function App() {
             <Grid size={14} />
           </button>
           <button
+            className={`btn ${showAuditPopover ? 'btn-active' : ''}`}
+            onClick={() => setShowAuditPopover((v) => !v)}
+            title="Audit Spaziale & Roblox CTR Score"
+          >
+            <Gauge size={13} color={auditColor} />
+            <span style={{ color: auditColor, fontWeight: 600 }}>
+              {scene.layers.length === 0 ? 'CTR --' : `CTR ${audit.score}`}
+            </span>
+          </button>
+          <button
             className={`btn ${showDiscoverPreview ? 'btn-active' : ''}`}
             onClick={() => setShowDiscoverPreview((v) => !v)}
           >
@@ -715,6 +891,7 @@ export default function App() {
           onDeleteLayer={handleDeleteLayer}
           onDuplicateLayer={handleDuplicateLayer}
           onMoveLayer={handleMoveLayer}
+          onReorderLayerIndex={handleReorderLayerIndex}
           onNewBlank={() => handleNewBlankCanvas()}
           onApplyTemplate={(tpl) => {
             commitScene(structuredClone(tpl.scene));
@@ -724,6 +901,10 @@ export default function App() {
           }}
           onUploadImageFile={handleUploadImageFile}
           onReplaceImageFile={handleReplaceImageFile}
+          projects={projects}
+          onSaveProject={handleSaveProject}
+          onLoadProject={handleLoadProject}
+          onDeleteProject={handleDeleteProject}
           bridgeOnline={bridgeOnline}
           bridgeUrl={bridgeUrl}
         />
@@ -740,9 +921,12 @@ export default function App() {
             onDuplicateLayer={handleDuplicateLayer}
             onDeleteLayer={handleDeleteLayer}
             onMoveLayer={handleMoveLayer}
+            onReorderLayerExtreme={handleReorderLayerExtreme}
             onOpenInspector={() => setLeftTab('inspector')}
             onOpenTemplates={() => setLeftTab('assets')}
             onAddQuickLayer={(type) => handleAddLayer(type)}
+            onQuickCompose={handleQuickCompose}
+            onAskAiForLayer={handleAskAiForLayer}
             onDropImageFile={handleUploadImageFile}
             bridgeUrl={bridgeUrl}
             zoomMode={zoomMode}
@@ -755,7 +939,35 @@ export default function App() {
             snapEnabled={snapEnabled}
             showDiscoverPreview={showDiscoverPreview}
             onCloseDiscoverPreview={() => setShowDiscoverPreview(false)}
+            auditScore={scene.layers.length > 0 ? audit.score : undefined}
           />
+
+          {showAuditPopover && (
+            <CtrAuditPopover
+              audit={audit}
+              onAutoFix={handleAutoFixLayout}
+              onAskAiFix={() => {
+                setShowAuditPopover(false);
+                setRightTab('ai');
+                const issueSummary = audit.issues
+                  .slice(0, 4)
+                  .map((i) => `- ${i.message} (${i.suggestion})`)
+                  .join('\n');
+                setExternalAiPrompt({
+                  id: Date.now(),
+                  text:
+                    issueSummary.length > 0
+                      ? `Risolvi questi problemi di CTR/layout e rendi la thumbnail da prima pagina Roblox:\n${issueSummary}`
+                      : 'Rifinisci luci, contrasto, rim-light e color grading per massimizzare il CTR su Roblox Discover.',
+                });
+              }}
+              onSelectLayer={(id) => {
+                setSelectedId(id);
+                setLeftTab('inspector');
+              }}
+              onClose={() => setShowAuditPopover(false)}
+            />
+          )}
 
           {showCodeDrawer && (
             <CodeDrawer
@@ -812,7 +1024,10 @@ export default function App() {
               scene={scene}
               selectedLayer={selectedLayer}
               onApplyScene={handleApplyAiScene}
+              onSaveCurrentVariant={(label) => handleSaveProject(label)}
               capturePreview={() => canvasRef.current?.capturePreviewDataUrl()}
+              externalPrompt={externalAiPrompt}
+              onClearExternalPrompt={() => setExternalAiPrompt(null)}
             />
           </div>
 

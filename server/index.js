@@ -9,10 +9,14 @@ import { runDirectApiStream } from './apiProviders.js';
 import { SCENE_SYSTEM_PROMPT, buildScenePrompt, extractSceneJson } from './prompts.js';
 import { getRobloxAvatarUrl, getRobloxGameIconUrl, proxyImageResponse } from './roblox.js';
 import {
+  COLOR_GRADE_PRESETS,
   FONTS,
   FRAME_TYPES,
+  LAYOUT_ARCHETYPES,
+  LAYER_FIELD_GUIDE,
   POPULAR_AVATARS,
   PRESETS,
+  SEMANTIC_SLOTS,
   SHAPE_TYPES,
   TEXT_STYLE_PRESETS,
   THREE_SCENE_PRESETS,
@@ -22,6 +26,8 @@ import {
   normalizeScene,
   reflowSceneToSize,
 } from '../shared/sceneCore.js';
+import { analyzeSceneLayout, autoFixSceneIssues } from '../shared/sceneAnalysis.js';
+import { composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
 import { TEMPLATES } from '../shared/templates.js';
 import { configureMcpTarget, getMcpSetupStatus } from './setupMcp.js';
 
@@ -29,6 +35,7 @@ const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
 const THUMB_DIR = path.join(ROOT_DIR, 'thumbnails');
+const PROJECTS_DIR = path.join(THUMB_DIR, 'projects');
 const EXPORTS_DIR = path.join(ROOT_DIR, 'exports');
 const ACTIVE_SCENE_FILE = path.join(THUMB_DIR, 'active.scene.json');
 const CACHE_DIR = path.join(ROOT_DIR, '.bloxthumb');
@@ -36,6 +43,7 @@ const PREVIEW_IMAGE_PATH = path.join(CACHE_DIR, 'last-preview.png');
 const AGENT_PREVIEW_PATH = path.join(CACHE_DIR, 'agent-preview.png');
 
 fs.mkdirSync(THUMB_DIR, { recursive: true });
+fs.mkdirSync(PROJECTS_DIR, { recursive: true });
 fs.mkdirSync(EXPORTS_DIR, { recursive: true });
 fs.mkdirSync(CACHE_DIR, { recursive: true });
 
@@ -55,7 +63,66 @@ app.use(express.json({ limit: '35mb' }));
 const watcherClients = new Set();
 const agentActivity = [];
 const pendingRenders = new Map();
+const undoStack = [];
+const redoStack = [];
 let lastSavedText = '';
+
+function pushUndoSnapshot(scene) {
+  if (!scene) return;
+  undoStack.push(structuredClone(scene));
+  if (undoStack.length > 25) undoStack.shift();
+  redoStack.length = 0;
+}
+
+function compactAudit(scene) {
+  const full = analyzeSceneLayout(scene);
+  return {
+    score: full.score,
+    grade: full.grade,
+    readyForExport: full.readyForExport,
+    issueCount: full.issues.length,
+    issues: full.issues.slice(0, 6).map((i) => ({
+      severity: i.severity,
+      code: i.code,
+      message: i.message,
+      layerIds: i.layerIds,
+      suggestion: i.suggestion,
+    })),
+  };
+}
+
+function listProjectsDisk() {
+  if (!fs.existsSync(PROJECTS_DIR)) return [];
+  const files = fs.readdirSync(PROJECTS_DIR).filter((f) => f.endsWith('.json'));
+  const items = [];
+  for (const file of files) {
+    try {
+      const fullPath = path.join(PROJECTS_DIR, file);
+      const raw = JSON.parse(fs.readFileSync(fullPath, 'utf8'));
+      const stat = fs.statSync(fullPath);
+      const sc = raw.scene || raw;
+      items.push({
+        id: raw.id || file.replace(/\.json$/, ''),
+        name: raw.name || sc.name || file.replace(/\.json$/, ''),
+        width: sc.width || 1920,
+        height: sc.height || 1080,
+        layerCount: Array.isArray(sc.layers) ? sc.layers.length : 0,
+        updatedAt: raw.updatedAt || stat.mtimeMs,
+        previewDataUrl: raw.previewDataUrl || '',
+      });
+    } catch {}
+  }
+  return items.sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+}
+
+function slugProjectId(name) {
+  const base = String(name || 'project')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 40) || 'project';
+  return `${base}-${Date.now().toString(36).slice(-4)}`;
+}
 
 function recordActivity(agent, action, detail = '') {
   const entry = {
@@ -105,7 +172,16 @@ function readCurrentScene() {
   return fallback;
 }
 
-function writeCurrentScene(scene, { broadcast = true, source = 'agent', agentName = '' } = {}) {
+function writeCurrentScene(
+  scene,
+  { broadcast = true, source = 'agent', agentName = '', recordUndo = false } = {}
+) {
+  if (recordUndo) {
+    try {
+      const prev = readCurrentScene();
+      if (prev) pushUndoSnapshot(prev);
+    } catch {}
+  }
   const normalized = normalizeScene(scene);
   if (!normalized) throw new Error('Invalid scene object');
   const serialized = JSON.stringify(normalized, null, 2);
@@ -144,7 +220,12 @@ function summarizeScene(scene) {
   };
 }
 
-function requestBrowserRender({ format = 'png', pixelRatio = 0.65, timeoutMs = 12000 } = {}) {
+function requestBrowserRender({
+  format = 'png',
+  pixelRatio = 0.65,
+  withGuides = false,
+  timeoutMs = 12000,
+} = {}) {
   if (watcherClients.size === 0) {
     return Promise.reject(
       new Error(
@@ -172,7 +253,7 @@ function requestBrowserRender({ format = 'png', pixelRatio = 0.65, timeoutMs = 1
       },
     });
 
-    const payload = JSON.stringify({ requestId, format, pixelRatio });
+    const payload = JSON.stringify({ requestId, format, pixelRatio, withGuides: Boolean(withGuides) });
     // Broadcast to all connected clients (newest first); first valid response resolves the request
     const clients = Array.from(watcherClients).reverse();
     let sent = 0;
@@ -226,7 +307,7 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
     service: 'bloxthumb-bridge',
-    version: '3.1.0',
+    version: '4.0.0',
     port: PORT,
     workspaceFile: 'thumbnails/active.scene.json',
     readyCount,
@@ -323,18 +404,339 @@ app.get('/api/workspace/watch', (req, res) => {
 });
 
 // =========================================================================
+// PROJECTS & A/B VARIANTS LIBRARY (Shared by Web Studio UI & AI Agents)
+// =========================================================================
+
+app.get('/api/projects', (_req, res) => {
+  res.json({ ok: true, projects: listProjectsDisk() });
+});
+
+app.post('/api/projects', (req, res) => {
+  try {
+    const { id, name, scene, previewDataUrl = '', agentName = '' } = req.body || {};
+    const targetScene = normalizeScene(scene || readCurrentScene());
+    if (!targetScene) return res.status(400).json({ ok: false, error: 'Valid scene required' });
+    const projName = (name || targetScene.name || 'Thumbnail Variant').trim();
+    const projId = id
+      ? String(id).replace(/[^a-zA-Z0-9_-]/g, '')
+      : slugProjectId(projName);
+    const record = {
+      id: projId,
+      name: projName,
+      updatedAt: Date.now(),
+      previewDataUrl: typeof previewDataUrl === 'string' && previewDataUrl.length < 350000 ? previewDataUrl : '',
+      scene: { ...targetScene, name: projName },
+    };
+    fs.writeFileSync(path.join(PROJECTS_DIR, `${projId}.json`), JSON.stringify(record, null, 2), 'utf8');
+    if (agentName) recordActivity(agentName, 'save_snapshot', `${projName} (${projId})`);
+    res.json({
+      ok: true,
+      project: {
+        id: record.id,
+        name: record.name,
+        width: record.scene.width,
+        height: record.scene.height,
+        layerCount: record.scene.layers.length,
+        updatedAt: record.updatedAt,
+        previewDataUrl: record.previewDataUrl,
+      },
+      projects: listProjectsDisk(),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/projects/:id/load', (req, res) => {
+  try {
+    const safeId = String(req.params.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const filePath = path.join(PROJECTS_DIR, `${safeId}.json`);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ ok: false, error: `Project "${safeId}" not found` });
+    }
+    const raw = JSON.parse(fs.readFileSync(filePath, 'utf8'));
+    const agentName = req.body?.agentName || 'Project Library';
+    const saved = writeCurrentScene(raw.scene || raw, {
+      broadcast: true,
+      source: 'agent',
+      agentName,
+      recordUndo: true,
+    });
+    recordActivity(agentName, 'load_snapshot', raw.name || safeId);
+    res.json({ ok: true, id: safeId, scene: saved, summary: summarizeScene(saved), audit: compactAudit(saved) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.delete('/api/projects/:id', (req, res) => {
+  try {
+    const safeId = String(req.params.id || '').replace(/[^a-zA-Z0-9_-]/g, '');
+    const filePath = path.join(PROJECTS_DIR, `${safeId}.json`);
+    if (fs.existsSync(filePath)) fs.unlinkSync(filePath);
+    res.json({ ok: true, deletedId: safeId, projects: listProjectsDisk() });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+// =========================================================================
 // DIRECT AI AGENT CONTROL API (Used by MCP Server, Agent CLI, & External Agents)
 // =========================================================================
+
+app.get('/api/agent/guide', (_req, res) => {
+  const scene = readCurrentScene();
+  const audit = analyzeSceneLayout(scene);
+  res.json({
+    ok: true,
+    version: '4.0.0',
+    mission:
+      'BloxThumb Studio is an AI-First Roblox Thumbnail & Game Icon studio. You do 90%+ of composition, 3D world staging, avatar framing, typography, VFX, and CTR checks.',
+    liveState: {
+      bridgeUrl: `http://127.0.0.1:${PORT}`,
+      rendererConnected: watcherClients.size > 0,
+      canvas: `${scene.width}x${scene.height}`,
+      layerCount: scene.layers.length,
+      ctrScore: audit.score,
+      ctrGrade: audit.grade,
+      savedSnapshots: listProjectsDisk().length,
+    },
+    coordinateSystem: {
+      origin: 'Top-left (0, 0). X increases right, Y increases down, in native canvas pixels.',
+      zOrder: 'layers[0] is BOTTOM (3D world backdrop). layers[last] is TOP (headline text & badges).',
+      recommendedStackOrder: [
+        '0: three3d (full-bleed 3D world, locked:true)',
+        '1-2: background glow-orb / speedlines / sunburst VFX',
+        '3: image (Roblox 3D hero avatar / game icon / PNG)',
+        '4: frame (side-fade-left or bottom-fade readability backing — ALWAYS BEHIND text!)',
+        '5: foreground embers / lightning / callout shapes',
+        '6-7: badge + main 3D text headline (topmost)',
+      ],
+      robloxSafeZones:
+        'Keep text & badges inside 4% horizontal / 5% vertical margin, and avoid bottom-left (0..20% W, 84..100% H) and bottom-right (78..100% W, 84..100% H) corners where Roblox Discover overlays icons/ratings.',
+    },
+    recommendedWorkflow: [
+      '1. ORIENT: Read this guide or call bloxthumb_get_scene to see canvas size & layers.',
+      '2. COMPOSE FAST: Call bloxthumb_compose_scene with layout archetype (hero-right | hero-left | versus-split | center-icon | top-headline | vertical-poster), world, title, badge, heroUser — builds a balanced high-CTR scene in 1 call.',
+      '3. REFINE: Use bloxthumb_batch_edit, bloxthumb_add_layer (with semantic slot), bloxthumb_update_layer, or bloxthumb_align_layer.',
+      '4. AUDIT & INSPECT VISUALLY: Call bloxthumb_audit_scene (spatial overlap/clipping check) AND bloxthumb_render_preview({ withGuides: true }) to see bounding boxes, coordinates, and layer IDs drawn right onto the real WebGL render!',
+      '5. POLISH & EXPORT: Fix any overlap or contrast issues (or call bloxthumb_autofix_scene), verify clean preview (withGuides: false), optionally save A/B snapshot, then export via bloxthumb_export_thumbnail.',
+    ],
+    layoutArchetypes: LAYOUT_ARCHETYPES,
+    semanticSlots: SEMANTIC_SLOTS,
+    layerSchemas: LAYER_FIELD_GUIDE,
+    validEnums: {
+      presets: PRESETS.map((p) => `${p.id} (${p.width}x${p.height})`),
+      threeScenePresets: THREE_SCENE_PRESETS.map((w) => w.id),
+      vfxTypes: VFX_TYPES.map((v) => v.id),
+      shapeTypes: SHAPE_TYPES.map((s) => s.id),
+      frameTypes: FRAME_TYPES.map((f) => f.id),
+      fonts: FONTS,
+      textStylePresets: TEXT_STYLE_PRESETS.map((t) => t.id),
+      colorGradePresets: COLOR_GRADE_PRESETS.map((c) => c.id),
+      templates: TEMPLATES.map((t) => t.id),
+    },
+    currentAudit: compactAudit(scene),
+  });
+});
+
+app.get('/api/agent/audit', (_req, res) => {
+  const scene = readCurrentScene();
+  res.json({ ok: true, audit: analyzeSceneLayout(scene) });
+});
+
+app.post('/api/agent/autofix', (req, res) => {
+  try {
+    const agentName = req.body?.agentName || 'External AI Agent';
+    const cur = readCurrentScene();
+    const { scene: fixed, fixes } = autoFixSceneIssues(cur);
+    const saved = fixes.length
+      ? writeCurrentScene(fixed, { broadcast: true, source: 'agent', agentName, recordUndo: true })
+      : cur;
+    if (fixes.length) recordActivity(agentName, 'autofix_scene', `${fixes.length} fix applicati`);
+    res.json({
+      ok: true,
+      fixes,
+      summary: summarizeScene(saved),
+      audit: analyzeSceneLayout(saved),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/agent/compose', (req, res) => {
+  try {
+    const { agentName = 'External AI Agent', ...spec } = req.body || {};
+    const composed = composeRobloxScene(spec);
+    const saved = writeCurrentScene(composed, {
+      broadcast: true,
+      source: 'agent',
+      agentName,
+      recordUndo: true,
+    });
+    recordActivity(agentName, 'compose_scene', `${saved.name} (${spec.layout || 'auto'}, ${spec.world || 'cyber-arena'})`);
+    res.json({
+      ok: true,
+      scene: saved,
+      summary: summarizeScene(saved),
+      audit: compactAudit(saved),
+    });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/agent/undo', (req, res) => {
+  const agentName = req.body?.agentName || 'External AI Agent';
+  if (undoStack.length === 0) {
+    return res.status(400).json({ ok: false, error: 'Nothing to undo' });
+  }
+  const cur = readCurrentScene();
+  redoStack.push(structuredClone(cur));
+  const prev = undoStack.pop();
+  const saved = writeCurrentScene(prev, { broadcast: true, source: 'agent', agentName, recordUndo: false });
+  recordActivity(agentName, 'undo', `${saved.name} (${saved.layers.length} layers)`);
+  res.json({ ok: true, summary: summarizeScene(saved), audit: compactAudit(saved) });
+});
+
+app.post('/api/agent/redo', (req, res) => {
+  const agentName = req.body?.agentName || 'External AI Agent';
+  if (redoStack.length === 0) {
+    return res.status(400).json({ ok: false, error: 'Nothing to redo' });
+  }
+  const cur = readCurrentScene();
+  undoStack.push(structuredClone(cur));
+  const next = redoStack.pop();
+  const saved = writeCurrentScene(next, { broadcast: true, source: 'agent', agentName, recordUndo: false });
+  recordActivity(agentName, 'redo', `${saved.name} (${saved.layers.length} layers)`);
+  res.json({ ok: true, summary: summarizeScene(saved), audit: compactAudit(saved) });
+});
+
+app.post('/api/agent/batch', (req, res) => {
+  try {
+    const { ops = [], agentName = 'External AI Agent' } = req.body || {};
+    if (!Array.isArray(ops) || ops.length === 0) {
+      return res.status(400).json({ ok: false, error: 'ops[] array is required' });
+    }
+    const scene = structuredClone(readCurrentScene());
+    const results = [];
+
+    for (const item of ops) {
+      const op = item?.op;
+      if (op === 'add') {
+        const layerType = item.type || item.layer?.type || 'text';
+        const slotBox = item.slot ? resolveSlotBox(item.slot, scene.width, scene.height) : null;
+        const fullDefaults =
+          layerType === 'three3d' || layerType === 'frame' || layerType === 'vfx'
+            ? { x: 0, y: 0, width: scene.width, height: scene.height }
+            : {};
+        const created = createDefaultLayer(layerType, {
+          ...fullDefaults,
+          ...(slotBox || {}),
+          ...(item.props || item.layer || {}),
+        });
+        if (typeof item.index === 'number') {
+          scene.layers.splice(Math.max(0, Math.min(scene.layers.length, Math.round(item.index))), 0, created);
+        } else if (layerType === 'three3d') {
+          scene.layers.unshift(created);
+        } else {
+          scene.layers.push(created);
+        }
+        results.push({ op, ok: true, id: created.id });
+      } else if (op === 'update') {
+        const idx = scene.layers.findIndex((l) => l.id === item.id);
+        if (idx === -1) {
+          results.push({ op, ok: false, id: item.id, error: 'Layer not found' });
+          continue;
+        }
+        const cur = scene.layers[idx];
+        const patch = item.patch || {};
+        scene.layers[idx] = {
+          ...cur,
+          ...patch,
+          id: cur.id,
+          shadow: patch.shadow ? { ...(cur.shadow || {}), ...patch.shadow } : cur.shadow,
+        };
+        results.push({ op, ok: true, id: cur.id });
+      } else if (op === 'align') {
+        const idx = scene.layers.findIndex((l) => l.id === item.id);
+        if (idx === -1) {
+          results.push({ op, ok: false, id: item.id, error: 'Layer not found' });
+          continue;
+        }
+        const cur = scene.layers[idx];
+        if (item.slot) {
+          const box = resolveSlotBox(item.slot, scene.width, scene.height);
+          if (box) Object.assign(cur, box);
+        }
+        if (item.align === 'center-x' || item.align === 'center') {
+          cur.x = Math.round((scene.width - cur.width) / 2);
+        }
+        if (item.align === 'center-y' || item.align === 'center') {
+          cur.y = Math.round((scene.height - cur.height) / 2);
+        }
+        if (item.align === 'full-bleed') {
+          cur.x = 0;
+          cur.y = 0;
+          cur.width = scene.width;
+          cur.height = scene.height;
+        }
+        results.push({ op, ok: true, id: cur.id });
+      } else if (op === 'remove') {
+        const before = scene.layers.length;
+        scene.layers = scene.layers.filter((l) => l.id !== item.id);
+        results.push({ op, ok: scene.layers.length < before, id: item.id });
+      } else if (op === 'reorder') {
+        const curIdx = scene.layers.findIndex((l) => l.id === item.id);
+        if (curIdx === -1) {
+          results.push({ op, ok: false, id: item.id, error: 'Layer not found' });
+          continue;
+        }
+        const [moved] = scene.layers.splice(curIdx, 1);
+        let nextIdx = curIdx;
+        if (item.position === 'top') nextIdx = scene.layers.length;
+        else if (item.position === 'bottom') nextIdx = 0;
+        else if (item.position === 'up') nextIdx = Math.min(scene.layers.length, curIdx + 1);
+        else if (item.position === 'down') nextIdx = Math.max(0, curIdx - 1);
+        else if (typeof item.index === 'number') nextIdx = Math.max(0, Math.min(scene.layers.length, Math.round(item.index)));
+        scene.layers.splice(nextIdx, 0, moved);
+        results.push({ op, ok: true, id: moved.id, index: nextIdx });
+      } else if (op === 'colorGrade') {
+        const found = item.preset ? COLOR_GRADE_PRESETS.find((g) => g.id === item.preset) : null;
+        scene.colorGrade = {
+          ...(scene.colorGrade || {}),
+          ...(found ? { preset: found.id, contrast: found.contrast, saturate: found.saturate, brightness: found.brightness, warmth: found.warmth, vignette: found.vignette } : {}),
+          ...(item.patch || {}),
+        };
+        results.push({ op, ok: true, colorGrade: scene.colorGrade });
+      }
+    }
+
+    const saved = writeCurrentScene(scene, {
+      broadcast: true,
+      source: 'agent',
+      agentName,
+      recordUndo: true,
+    });
+    recordActivity(agentName, 'batch_edit', `${ops.length} operazioni`);
+    res.json({ ok: true, results, summary: summarizeScene(saved), audit: compactAudit(saved) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
 
 app.get('/api/agent/status', (_req, res) => {
   const scene = readCurrentScene();
   res.json({
     ok: true,
-    version: '3.0.0',
+    version: '4.0.0',
     bridgeUrl: `http://127.0.0.1:${PORT}`,
     rendererConnected: watcherClients.size > 0,
     rendererClients: watcherClients.size,
     sceneSummary: summarizeScene(scene),
+    audit: compactAudit(scene),
+    savedSnapshots: listProjectsDisk().length,
     recentActivity: agentActivity.slice(0, 20),
     paths: {
       rootDir: ROOT_DIR,
@@ -350,6 +752,9 @@ app.get('/api/agent/catalog', (_req, res) => {
   res.json({
     ok: true,
     presets: PRESETS,
+    layoutArchetypes: LAYOUT_ARCHETYPES,
+    semanticSlots: SEMANTIC_SLOTS,
+    colorGradePresets: COLOR_GRADE_PRESETS,
     fonts: FONTS,
     threeScenePresets: THREE_SCENE_PRESETS,
     vfxTypes: VFX_TYPES,
@@ -357,6 +762,7 @@ app.get('/api/agent/catalog', (_req, res) => {
     frameTypes: FRAME_TYPES,
     textStylePresets: TEXT_STYLE_PRESETS,
     popularAvatars: POPULAR_AVATARS,
+    layerSchemas: LAYER_FIELD_GUIDE,
     templates: TEMPLATES.map((t) => ({
       id: t.id,
       name: t.name,
@@ -370,7 +776,7 @@ app.get('/api/agent/catalog', (_req, res) => {
 
 app.get('/api/agent/scene', (_req, res) => {
   const scene = readCurrentScene();
-  res.json({ ok: true, scene, summary: summarizeScene(scene) });
+  res.json({ ok: true, scene, summary: summarizeScene(scene), audit: compactAudit(scene) });
 });
 
 app.put('/api/agent/scene', (req, res) => {
@@ -380,9 +786,14 @@ app.put('/api/agent/scene', (req, res) => {
     if (!target || !Array.isArray(target.layers)) {
       return res.status(400).json({ ok: false, error: 'Valid scene object with layers[] is required' });
     }
-    const saved = writeCurrentScene(target, { broadcast: true, source: 'agent', agentName });
+    const saved = writeCurrentScene(target, {
+      broadcast: true,
+      source: 'agent',
+      agentName,
+      recordUndo: true,
+    });
     recordActivity(agentName, 'set_scene', `${saved.name} (${saved.width}×${saved.height}, ${saved.layers.length} layers)`);
-    res.json({ ok: true, scene: saved, summary: summarizeScene(saved) });
+    res.json({ ok: true, scene: saved, summary: summarizeScene(saved), audit: compactAudit(saved) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
@@ -415,9 +826,14 @@ app.post('/api/agent/format', (req, res) => {
     const updated = reflow
       ? reflowSceneToSize(scene, targetW, targetH)
       : { ...scene, width: targetW, height: targetH };
-    const saved = writeCurrentScene(updated, { broadcast: true, source: 'agent', agentName });
+    const saved = writeCurrentScene(updated, {
+      broadcast: true,
+      source: 'agent',
+      agentName,
+      recordUndo: true,
+    });
     recordActivity(agentName, 'set_format', `${saved.width}×${saved.height}${reflow ? ' (smart reflow)' : ''}`);
-    res.json({ ok: true, scene: saved, summary: summarizeScene(saved) });
+    res.json({ ok: true, scene: saved, summary: summarizeScene(saved), audit: compactAudit(saved) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
@@ -441,9 +857,14 @@ app.post('/api/agent/clear', (req, res) => {
       }
     }
     const blank = createEmptyScene(targetW, targetH, name);
-    const saved = writeCurrentScene(blank, { broadcast: true, source: 'agent', agentName });
+    const saved = writeCurrentScene(blank, {
+      broadcast: true,
+      source: 'agent',
+      agentName,
+      recordUndo: true,
+    });
     recordActivity(agentName, 'clear_scene', `Canvas vuoto (${saved.width}×${saved.height})`);
-    res.json({ ok: true, scene: saved, summary: summarizeScene(saved) });
+    res.json({ ok: true, scene: saved, summary: summarizeScene(saved), audit: compactAudit(saved) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
@@ -480,15 +901,20 @@ app.post('/api/agent/template', (req, res) => {
 
 app.post('/api/agent/layers', (req, res) => {
   try {
-    const { layer, type, props = {}, index, agentName = 'External AI Agent' } = req.body || {};
+    const { layer, type, slot, props = {}, index, agentName = 'External AI Agent' } = req.body || {};
     const scene = readCurrentScene();
     const spec = layer || { type, ...props };
     const layerType = spec?.type || 'text';
+    const slotBox = slot ? resolveSlotBox(slot, scene.width, scene.height) : null;
     const fullSizeDefaults =
       layerType === 'three3d' || layerType === 'frame' || layerType === 'vfx'
         ? { x: 0, y: 0, width: scene.width, height: scene.height }
         : {};
-    const created = createDefaultLayer(layerType, { ...fullSizeDefaults, ...spec });
+    const created = createDefaultLayer(layerType, {
+      ...fullSizeDefaults,
+      ...(slotBox || {}),
+      ...spec,
+    });
 
     const layers = [...scene.layers];
     if (typeof index === 'number' && Number.isFinite(index)) {
@@ -500,9 +926,57 @@ app.post('/api/agent/layers', (req, res) => {
       layers.push(created);
     }
 
-    const saved = writeCurrentScene({ ...scene, layers }, { broadcast: true, source: 'agent', agentName });
-    recordActivity(agentName, 'add_layer', `${created.name} (${created.type})`);
-    res.json({ ok: true, layer: created, summary: summarizeScene(saved) });
+    const saved = writeCurrentScene(
+      { ...scene, layers },
+      { broadcast: true, source: 'agent', agentName, recordUndo: true }
+    );
+    recordActivity(agentName, 'add_layer', `${created.name} (${created.type}${slot ? `, ${slot}` : ''})`);
+    res.json({ ok: true, layer: created, summary: summarizeScene(saved), audit: compactAudit(saved) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/agent/layers/:id/align', (req, res) => {
+  try {
+    const { id } = req.params;
+    const { slot, align, agentName = 'External AI Agent' } = req.body || {};
+    const scene = readCurrentScene();
+    const idx = scene.layers.findIndex((l) => l.id === id);
+    if (idx === -1) return res.status(404).json({ ok: false, error: `Layer "${id}" not found` });
+    const layers = [...scene.layers];
+    const cur = { ...layers[idx] };
+
+    if (slot) {
+      const box = resolveSlotBox(slot, scene.width, scene.height);
+      if (!box) {
+        return res.status(400).json({
+          ok: false,
+          error: `Unknown slot "${slot}". Valid: ${SEMANTIC_SLOTS.join(', ')}`,
+        });
+      }
+      Object.assign(cur, box);
+    }
+    if (align === 'center-x' || align === 'center') cur.x = Math.round((scene.width - cur.width) / 2);
+    if (align === 'center-y' || align === 'center') cur.y = Math.round((scene.height - cur.height) / 2);
+    if (align === 'left') cur.x = Math.round(scene.width * 0.045);
+    if (align === 'right') cur.x = Math.round(scene.width * 0.955 - cur.width);
+    if (align === 'top') cur.y = Math.round(scene.height * 0.055);
+    if (align === 'bottom') cur.y = Math.round(scene.height * 0.84 - cur.height);
+    if (align === 'full-bleed') {
+      cur.x = 0;
+      cur.y = 0;
+      cur.width = scene.width;
+      cur.height = scene.height;
+    }
+
+    layers[idx] = cur;
+    const saved = writeCurrentScene(
+      { ...scene, layers },
+      { broadcast: true, source: 'agent', agentName, recordUndo: true }
+    );
+    recordActivity(agentName, 'align_layer', `${cur.name} → ${slot || align}`);
+    res.json({ ok: true, layer: cur, summary: summarizeScene(saved), audit: compactAudit(saved) });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
@@ -585,6 +1059,7 @@ app.post('/api/agent/avatar', async (req, res) => {
     const {
       user,
       type = 'full',
+      slot = 'hero-right',
       addToScene = false,
       layerProps = {},
       agentName = 'External AI Agent',
@@ -593,29 +1068,81 @@ app.post('/api/agent/avatar', async (req, res) => {
     const info = await getRobloxAvatarUrl(user, { type, size: 720 });
     let addedLayer = null;
     let summary = null;
+    let audit = null;
 
     if (addToScene) {
       const scene = readCurrentScene();
+      const box = resolveSlotBox(slot, scene.width, scene.height) || {
+        x: Math.round(scene.width * 0.54),
+        y: Math.round(scene.height * 0.06),
+        width: Math.round(scene.width * 0.44),
+        height: Math.round(scene.height * 0.88),
+      };
       const created = createDefaultLayer('image', {
         name: `Avatar (${info.name})`,
         robloxUser: info.name,
         robloxType: type,
         src: '',
-        x: Math.round(scene.width * 0.54),
-        y: Math.round(scene.height * 0.08),
-        width: Math.round(scene.width * 0.44),
-        height: Math.round(scene.height * 0.86),
+        ...box,
         ...layerProps,
       });
       const saved = writeCurrentScene(
         { ...scene, layers: [...scene.layers, created] },
-        { broadcast: true, source: 'agent', agentName }
+        { broadcast: true, source: 'agent', agentName, recordUndo: true }
       );
       addedLayer = created;
       summary = summarizeScene(saved);
+      audit = compactAudit(saved);
       recordActivity(agentName, 'add_avatar', `${info.name} (${type})`);
     }
-    res.json({ ok: true, avatar: info, addedLayer, summary });
+    res.json({ ok: true, avatar: info, addedLayer, summary, audit });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/agent/game', async (req, res) => {
+  try {
+    const {
+      id,
+      slot = 'hero-right',
+      addToScene = false,
+      layerProps = {},
+      agentName = 'External AI Agent',
+    } = req.body || {};
+    if (!id) return res.status(400).json({ ok: false, error: 'id (Universe ID or Place ID) is required' });
+    const info = await getRobloxGameIconUrl(id, 512);
+    let addedLayer = null;
+    let summary = null;
+    let audit = null;
+
+    if (addToScene) {
+      const scene = readCurrentScene();
+      const side = Math.round(Math.min(scene.width, scene.height) * 0.54);
+      const box = resolveSlotBox(slot, scene.width, scene.height);
+      const created = createDefaultLayer('image', {
+        name: `Game Icon (${info.universeId || id})`,
+        robloxGameId: String(info.universeId || id),
+        robloxUser: '',
+        src: '',
+        x: box ? box.x : Math.round(scene.width * 0.6),
+        y: box ? box.y : Math.round((scene.height - side) / 2),
+        width: side,
+        height: side,
+        borderRadius: 28,
+        rimLightSize: 18,
+        ...layerProps,
+      });
+      const saved = writeCurrentScene(
+        { ...scene, layers: [...scene.layers, created] },
+        { broadcast: true, source: 'agent', agentName, recordUndo: true }
+      );
+      addedLayer = created;
+      summary = summarizeScene(saved);
+      audit = compactAudit(saved);
+      recordActivity(agentName, 'add_game_icon', `Universe ${info.universeId || id}`);
+    }
+    res.json({ ok: true, game: info, addedLayer, summary, audit });
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
   }
@@ -626,11 +1153,12 @@ app.post('/api/agent/render', async (req, res) => {
     const {
       format = 'png',
       pixelRatio = 0.65,
+      withGuides = false,
       outPath = '',
       agentName = 'External AI Agent',
     } = req.body || {};
 
-    const result = await requestBrowserRender({ format, pixelRatio });
+    const result = await requestBrowserRender({ format, pixelRatio, withGuides: Boolean(withGuides) });
     const match = String(result.dataUrl || '').match(/^data:image\/([a-zA-Z0-9.+-]+);base64,(.+)$/);
     if (!match) {
       return res.status(500).json({ ok: false, error: 'Invalid image data returned by browser renderer' });
@@ -642,13 +1170,18 @@ app.post('/api/agent/render', async (req, res) => {
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, buf);
 
-    recordActivity(agentName, 'render_preview', `${result.width}×${result.height} (${Math.round(buf.length / 1024)} KB)`);
+    recordActivity(
+      agentName,
+      'render_preview',
+      `${result.width}×${result.height}${withGuides ? ' + guides' : ''} (${Math.round(buf.length / 1024)} KB)`
+    );
     res.json({
       ok: true,
       path: targetPath,
       relativePath: path.relative(ROOT_DIR, targetPath),
       width: result.width,
       height: result.height,
+      withGuides: Boolean(withGuides),
       bytes: buf.length,
       mimeType: `image/${match[1]}`,
       base64: match[2],
@@ -723,6 +1256,17 @@ app.get('/api/roblox/avatar', async (req, res) => {
   }
 });
 
+// Path-based unique URLs so DOM-to-PNG exporters never collide on query-string cache keys
+app.get('/api/roblox/avatar-img/:user/:type/:size.png', async (req, res) => {
+  try {
+    const { user, type = 'full', size = '720' } = req.params;
+    const info = await getRobloxAvatarUrl(user, { type, size: Number(size) });
+    await proxyImageResponse(info.imageUrl, res);
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
 app.get('/api/roblox/game-icon', async (req, res) => {
   try {
     const { id, size = '512', raw = '1' } = req.query;
@@ -730,6 +1274,16 @@ app.get('/api/roblox/game-icon', async (req, res) => {
     if (raw === '0' || req.query.meta === '1') {
       return res.json({ ok: true, ...info });
     }
+    await proxyImageResponse(info.imageUrl, res);
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/roblox/game-img/:id/:size.png', async (req, res) => {
+  try {
+    const { id, size = '512' } = req.params;
+    const info = await getRobloxGameIconUrl(id, Number(size));
     await proxyImageResponse(info.imageUrl, res);
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
@@ -883,7 +1437,7 @@ if (SERVE_DIST && fs.existsSync(distDir)) {
 
 app.listen(PORT, '127.0.0.1', async () => {
   const providers = await detectProviders();
-  console.log(`\n  BloxThumb Studio v3 (AI-First + MCP Agent Bridge) on http://127.0.0.1:${PORT}`);
+  console.log(`\n  BloxThumb Studio v4.0 (AI-First + MCP Agent Studio) on http://127.0.0.1:${PORT}`);
   console.log(`  Live Scene Sync: thumbnails/active.scene.json`);
   console.log(`  MCP Server:      node server/mcp.js`);
   console.log(`  Agent CLI:       node cli.js status`);
