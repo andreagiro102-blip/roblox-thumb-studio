@@ -1,11 +1,13 @@
-import React, { useRef } from 'react';
+import React, { useRef, useState } from 'react';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
+  Eraser,
   FlipHorizontal,
   FlipVertical,
   Lock,
   Maximize2,
+  RotateCcw,
   Trash2,
   Unlock,
   Upload,
@@ -14,11 +16,14 @@ import {
   COLOR_GRADE_PRESETS,
   FONTS,
   FRAME_TYPES,
+  PROP_3D_PRESETS,
   SHAPE_TYPES,
   TEXT_STYLE_PRESETS,
   THREE_SCENE_PRESETS,
   VFX_TYPES,
 } from '../engine/sceneSchema';
+import { removeBackgroundFromImage } from '../utils/backgroundCutout';
+import { resolveApiUrl } from '../services/bridgeApi';
 
 function NumInput({ label, value, onChange, step = 1, min, max }) {
   return (
@@ -80,13 +85,19 @@ function SliderInput({ label, value, min, max, step = 0.05, suffix = '', onChang
 export function InspectorPanel({
   scene,
   layer,
+  bridgeUrl,
   onUpdateScene,
   onResizeScene,
   onUpdateLayer,
   onDeleteLayer,
   onReplaceImageFile,
+  onUpload3dModelFile,
 }) {
   const fileRef = useRef(null);
+  const modelFileRef = useRef(null);
+  const [cutoutTol, setCutoutTol] = useState(36);
+  const [cutoutBusy, setCutoutBusy] = useState(false);
+  const [cutoutStatus, setCutoutStatus] = useState('');
 
   if (!layer) {
     return (
@@ -356,10 +367,79 @@ export function InspectorPanel({
         </div>
       )}
 
+      {/* ---- THREE.JS 3D PROP / MODEL INSPECTOR ---- */}
+      {layer.type === 'prop3d' && (
+        <div className="prop-group">
+          <div className="section-label">Prop 3D PBR / Modello Custom</div>
+          <div className="prop-field">
+            <label>Oggetto 3D</label>
+            <select
+              className="field-select"
+              value={layer.propType || 'pet-dragon'}
+              onChange={(e) => upd({ propType: e.target.value })}
+            >
+              {PROP_3D_PRESETS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <input
+            ref={modelFileRef}
+            type="file"
+            accept=".glb,.gltf,.obj"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) onUpload3dModelFile?.(layer.id, f);
+              e.target.value = '';
+            }}
+          />
+          <button
+            className="btn btn-outline"
+            style={{ width: '100%' }}
+            onClick={() => modelFileRef.current?.click()}
+            title="Importa un modello 3D esportato da Roblox Studio (.obj) o Blender (.glb/.gltf)"
+          >
+            <Upload size={12} /> Importa Modello .GLB / .OBJ
+          </button>
+
+          <div className="prop-field">
+            <label>Pose Rapide 3D</label>
+            <div className="quick-chips">
+              {[
+                { label: 'Hero 3/4', patch: { yaw: 0.52, pitch: 0.22, roll: 0, zoom: 1.08 } },
+                { label: 'Sinistra 3/4', patch: { yaw: -0.52, pitch: 0.22, roll: 0, zoom: 1.08 } },
+                { label: 'Frontale', patch: { yaw: 0, pitch: 0.1, roll: 0, zoom: 1.15 } },
+                { label: 'Dinamico', patch: { yaw: 0.72, pitch: 0.34, roll: -0.18, zoom: 1.2 } },
+              ].map((pose) => (
+                <button key={pose.label} className="mini-chip" onClick={() => upd(pose.patch)}>
+                  {pose.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <ColorInput label="Colore Primario" value={layer.primaryColor || '#38bdf8'} onChange={(primaryColor) => upd({ primaryColor })} />
+          <ColorInput label="Accento / Oro / Glow" value={layer.accentColor || '#facc15'} onChange={(accentColor) => upd({ accentColor })} />
+          <ColorInput label="Secondario / Gemme" value={layer.secondaryColor || '#a855f7'} onChange={(secondaryColor) => upd({ secondaryColor })} />
+          <SliderInput label="Rotazione Y (Yaw)" value={layer.yaw ?? 0.48} min={-3.14} max={3.14} step={0.05} onChange={(yaw) => upd({ yaw })} />
+          <SliderInput label="Inclinazione X (Pitch)" value={layer.pitch ?? 0.22} min={-1.2} max={1.2} step={0.05} onChange={(pitch) => upd({ pitch })} />
+          <SliderInput label="Rollio Z (Roll)" value={layer.roll ?? 0} min={-1.2} max={1.2} step={0.05} onChange={(roll) => upd({ roll })} />
+          <SliderInput label="Zoom Modello" value={layer.zoom ?? 1.05} min={0.5} max={2.2} step={0.05} onChange={(zoom) => upd({ zoom })} />
+          <SliderInput label="Metallicità" value={layer.metalness ?? 0.35} min={0} max={1} step={0.05} onChange={(metalness) => upd({ metalness })} />
+          <SliderInput label="Esposizione Studio" value={layer.exposure ?? 1.32} min={0.6} max={2.2} step={0.05} onChange={(exposure) => upd({ exposure })} />
+          <ColorInput label="Rim-Light Glow" value={layer.rimLightColor || '#38e8ff'} onChange={(rimLightColor) => upd({ rimLightColor })} />
+          <SliderInput label="Intensità Rim-Light" value={layer.rimLightSize ?? 22} min={0} max={56} step={1} suffix="px" onChange={(rimLightSize) => upd({ rimLightSize })} />
+        </div>
+      )}
+
       {/* ---- IMAGE / ROBLOX AVATAR INSPECTOR ---- */}
       {layer.type === 'image' && (
         <div className="prop-group">
-          <div className="section-label">Avatar Roblox / Game Icon / PNG</div>
+          <div className="section-label">Avatar Roblox / Catalog UGC / PNG</div>
           <div className="prop-grid-2">
             <div className="prop-field">
               <label>Username / UserId</label>
@@ -367,7 +447,7 @@ export function InspectorPanel({
                 className="field-input"
                 value={layer.robloxUser || ''}
                 placeholder="es. TanqR..."
-                onChange={(e) => upd({ robloxUser: e.target.value, robloxGameId: '', src: '' })}
+                onChange={(e) => upd({ robloxUser: e.target.value, robloxGameId: '', robloxAssetId: '', src: '' })}
               />
             </div>
             <div className="prop-field">
@@ -384,14 +464,25 @@ export function InspectorPanel({
             </div>
           </div>
 
-          <div className="prop-field">
-            <label>Oppure Game Universe / Place ID</label>
-            <input
-              className="field-input"
-              value={layer.robloxGameId || ''}
-              placeholder="es. 994732206 (Blox Fruits)"
-              onChange={(e) => upd({ robloxGameId: e.target.value, robloxUser: '', src: '' })}
-            />
+          <div className="prop-grid-2">
+            <div className="prop-field">
+              <label>Catalog / UGC Asset ID</label>
+              <input
+                className="field-input"
+                value={layer.robloxAssetId || ''}
+                placeholder="es. 21070012"
+                onChange={(e) => upd({ robloxAssetId: e.target.value, robloxUser: '', robloxGameId: '', src: '' })}
+              />
+            </div>
+            <div className="prop-field">
+              <label>Game Universe / Place ID</label>
+              <input
+                className="field-input"
+                value={layer.robloxGameId || ''}
+                placeholder="es. 994732206"
+                onChange={(e) => upd({ robloxGameId: e.target.value, robloxUser: '', robloxAssetId: '', src: '' })}
+              />
+            </div>
           </div>
 
           <div style={{ display: 'flex', gap: 4 }}>
@@ -423,6 +514,76 @@ export function InspectorPanel({
             >
               <FlipVertical size={12} />
             </button>
+          </div>
+
+          {/* 1-Click Magic Background Cutout for Roblox Studio Screenshots */}
+          <div className="cutout-box">
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 4 }}>
+              <span style={{ fontSize: 10.5, fontWeight: 600, color: 'var(--text-secondary)' }}>
+                Magic Cutout (Rimuovi Sfondo)
+              </span>
+              {layer._originalSrc && (
+                <button
+                  className="icon-btn"
+                  style={{ width: 20, height: 20 }}
+                  title="Ripristina immagine originale"
+                  onClick={() => {
+                    upd({ src: layer._originalSrc, _originalSrc: '' });
+                    setCutoutStatus('');
+                  }}
+                >
+                  <RotateCcw size={11} />
+                </button>
+              )}
+            </div>
+            <SliderInput
+              label="Tolleranza Colore"
+              value={cutoutTol}
+              min={10}
+              max={95}
+              step={2}
+              onChange={setCutoutTol}
+            />
+            <button
+              className="btn btn-outline"
+              style={{ width: '100%', marginTop: 4 }}
+              disabled={cutoutBusy || (!layer.src && !layer.robloxUser && !layer.robloxAssetId && !layer.robloxGameId)}
+              onClick={async () => {
+                setCutoutBusy(true);
+                setCutoutStatus('');
+                try {
+                  const sourceUrl =
+                    layer._originalSrc ||
+                    layer.src ||
+                    (layer.robloxAssetId
+                      ? resolveApiUrl(bridgeUrl, `/api/roblox/asset-img/${encodeURIComponent(layer.robloxAssetId)}/420.png`)
+                      : layer.robloxGameId
+                      ? resolveApiUrl(bridgeUrl, `/api/roblox/game-img/${encodeURIComponent(layer.robloxGameId)}/512.png`)
+                      : resolveApiUrl(
+                          bridgeUrl,
+                          `/api/roblox/avatar-img/${encodeURIComponent(layer.robloxUser)}/${encodeURIComponent(
+                            layer.robloxType || 'full'
+                          )}/720.png`
+                        ));
+                  const res = await removeBackgroundFromImage(sourceUrl, { tolerance: cutoutTol, feather: 18 });
+                  upd({
+                    _originalSrc: layer._originalSrc || layer.src || sourceUrl,
+                    src: res.dataUrl,
+                    robloxUser: '',
+                    robloxAssetId: '',
+                    robloxGameId: '',
+                  });
+                  setCutoutStatus(`Sfondo rimosso (${res.removedPct}% area)`);
+                } catch (err) {
+                  setCutoutStatus(err.message || 'Errore cutout');
+                } finally {
+                  setCutoutBusy(false);
+                }
+              }}
+            >
+              <Eraser size={12} /> {cutoutBusy ? 'Elaborazione...' : 'Rimuovi Sfondo (Auto)'}
+            </button>
+            {cutoutStatus && <div style={{ fontSize: 10, color: '#4ade80', marginTop: 4 }}>{cutoutStatus}</div>}
           </div>
 
           <ColorInput label="Rim-Light 1 (Sinistra)" value={layer.rimLightColor || '#00e5ff'} onChange={(rimLightColor) => upd({ rimLightColor })} />
@@ -521,6 +682,14 @@ export function InspectorPanel({
           <SliderInput label="Estrusione 3D" value={layer.extrudeDepth ?? 14} min={0} max={28} step={1} suffix="px" onChange={(extrudeDepth) => upd({ extrudeDepth })} />
           <SliderInput label="Inclinazione (Skew)" value={layer.skewX ?? -6} min={-20} max={20} step={1} suffix="°" onChange={(skewX) => upd({ skewX })} />
           <SliderInput label="Prospettiva 3D" value={layer.perspectiveTilt ?? 0} min={-18} max={18} step={1} suffix="°" onChange={(perspectiveTilt) => upd({ perspectiveTilt })} />
+          <label className="check-inline" style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+            <input
+              type="checkbox"
+              checked={Boolean(layer.glossy)}
+              onChange={(e) => upd({ glossy: e.target.checked })}
+            />
+            <span>Riflesso Glossy Studio (Top Sheen)</span>
+          </label>
         </div>
       )}
 

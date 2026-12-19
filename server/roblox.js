@@ -123,6 +123,43 @@ export async function getRobloxGameIconUrl(placeOrUniverseId, size = 512) {
   return { id: cleanId, universeId, imageUrl };
 }
 
+export async function getRobloxAssetThumbnailUrl(assetId, size = 420) {
+  const cleanId = String(assetId || '').replace(/\D/g, '');
+  if (!cleanId) throw new Error('Valid Roblox Asset ID required');
+
+  const dim = Number(size) >= 700 ? '700x700' : Number(size) >= 420 ? '420x420' : '250x250';
+  const cacheKey = `asset:${cleanId}:${dim}`;
+  if (thumbUrlCache.has(cacheKey)) {
+    return thumbUrlCache.get(cacheKey);
+  }
+
+  const apiUrl = `https://thumbnails.roblox.com/v1/assets?assetIds=${cleanId}&returnPolicy=PlaceHolder&size=${dim}&format=Png&isCircular=false`;
+  const res = await fetch(apiUrl, { headers: { Accept: 'application/json' } });
+  if (!res.ok) {
+    throw new Error(`Roblox Assets Thumbnail API returned ${res.status}`);
+  }
+  const json = await res.json();
+  const imageUrl = json?.data?.[0]?.imageUrl;
+  if (!imageUrl || imageUrl.includes('UnapprovedImage')) {
+    throw new Error(`Roblox asset #${cleanId} thumbnail not available`);
+  }
+
+  let name = `Asset #${cleanId}`;
+  try {
+    const infoRes = await fetch(`https://economy.roblox.com/v2/assets/${cleanId}/details`);
+    if (infoRes.ok) {
+      const infoJson = await infoRes.json();
+      if (infoJson?.Name) name = infoJson.Name;
+    }
+  } catch {
+    // non-fatal
+  }
+
+  const result = { id: cleanId, name, imageUrl, size: dim };
+  thumbUrlCache.set(cacheKey, result);
+  return result;
+}
+
 export async function proxyImageResponse(imageUrl, res) {
   const parsed = new URL(imageUrl);
   if (!parsed.hostname.endsWith('.rbxcdn.com') && !parsed.hostname.endsWith('.roblox.com')) {

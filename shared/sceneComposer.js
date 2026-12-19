@@ -37,7 +37,7 @@ export const WORLD_DEFAULT_PALETTES = {
     sky: '#2a0804',
     textStyle: 'lava-boss',
     vfx: ['embers', 'vignette'],
-    grade: 'high-contrast',
+    grade: 'anime-pop',
   },
   'neon-obby': {
     accent: '#22d3ee',
@@ -212,6 +212,30 @@ export function resolveSlotBox(slot, width = 1920, height = 1080) {
       y: Math.round(H * 0.32),
       width: Math.round(W * 0.16),
       height: Math.round(H * 0.2),
+    },
+    'prop-left': {
+      x: Math.round(W * 0.08),
+      y: Math.round(H * 0.36),
+      width: Math.round(Math.min(W, H) * 0.48),
+      height: Math.round(Math.min(W, H) * 0.48),
+    },
+    'prop-right': {
+      x: Math.round(W * 0.56),
+      y: Math.round(H * 0.22),
+      width: Math.round(Math.min(W, H) * 0.56),
+      height: Math.round(Math.min(W, H) * 0.56),
+    },
+    'prop-center': {
+      x: Math.round(W * 0.34),
+      y: Math.round(H * 0.2),
+      width: Math.round(Math.min(W, H) * 0.58),
+      height: Math.round(Math.min(W, H) * 0.58),
+    },
+    'prop-corner': {
+      x: Math.round(W * 0.44),
+      y: Math.round(H * 0.42),
+      width: Math.round(Math.min(W, H) * 0.42),
+      height: Math.round(Math.min(W, H) * 0.42),
     },
   };
 
@@ -426,6 +450,54 @@ export function composeRobloxScene(spec = {}) {
         bottomFade: layout === 'center-icon' ? 0.22 : 0.14,
         contrast: 1.14,
         saturate: 1.2,
+      })
+    );
+  }
+
+  // 4b. Optional 3D PBR Roblox Prop (e.g. pet-dragon, pet-egg, mythic-sword, treasure-chest)
+  if (spec.prop3d) {
+    const pObj = typeof spec.prop3d === 'string' ? { propType: spec.prop3d } : spec.prop3d;
+    const defaultSlot =
+      spec.heroUser === null || spec.heroUser === 'none'
+        ? layout === 'hero-left'
+          ? 'prop-left'
+          : layout === 'center-icon'
+          ? 'prop-center'
+          : 'prop-right'
+        : 'prop-corner';
+    const pBox = resolveSlotBox(pObj.slot || defaultSlot, W, H);
+    layers.push(
+      createDefaultLayer('prop3d', {
+        id: 'prop-3d-main',
+        name: `3D Prop (${pObj.propType || 'pet-dragon'})`,
+        ...pBox,
+        rotation: pObj.rotation ?? (layout === 'hero-left' ? 6 : -6),
+        propType: pObj.propType || 'pet-dragon',
+        primaryColor: pObj.primaryColor || accent,
+        accentColor: pObj.accentColor || secondary,
+        secondaryColor: pObj.secondaryColor || '#ffffff',
+        yaw: pObj.yaw ?? (layout === 'hero-left' ? 0.55 : -0.45),
+        pitch: pObj.pitch ?? 0.22,
+        zoom: pObj.zoom ?? 1.08,
+        rimLightColor: accent,
+        rimLightSize: Math.max(10, Math.round(24 * scale)),
+      })
+    );
+  }
+
+  // 4c. Optional Official Roblox Catalog / UGC Asset (e.g. Dominus, Valkyrie, Darkheart)
+  if (spec.robloxAssetId) {
+    const aBox = resolveSlotBox(spec.assetSlot || 'prop-corner', W, H);
+    layers.push(
+      createDefaultLayer('image', {
+        id: 'roblox-asset-main',
+        name: `Roblox Item (${spec.robloxAssetId})`,
+        ...aBox,
+        robloxUser: '',
+        robloxGameId: '',
+        robloxAssetId: String(spec.robloxAssetId),
+        rimLightColor: secondary,
+        rimLightSize: Math.max(10, Math.round(22 * scale)),
       })
     );
   }

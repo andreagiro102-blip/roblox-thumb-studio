@@ -2,16 +2,19 @@ import React, { useEffect, useRef, useState } from 'react';
 import {
   Camera,
   Check,
+  Columns2,
   KeyRound,
   RefreshCw,
   RotateCcw,
   Send,
   Settings,
+  Sparkles,
   Square,
   Terminal,
   Wand2,
 } from 'lucide-react';
 import { streamAiChat } from '../services/bridgeApi';
+import { analyzeSceneLayout, autoFixSceneIssues } from '../engine/sceneSchema';
 
 const CLI_FALLBACK = {
   antigravity: {
@@ -99,7 +102,9 @@ export function AiStudioPanel({
   selectedLayer,
   onApplyScene,
   onSaveCurrentVariant,
+  onOpenCompareAb,
   capturePreview,
+  captureGuidedPreview,
   externalPrompt,
   onClearExternalPrompt,
 }) {
@@ -112,6 +117,7 @@ export function AiStudioPanel({
   const [useAccountUsage, setUseAccountUsage] = useState(true);
   const [autoApply, setAutoApply] = useState(true);
   const [attachPreview, setAttachPreview] = useState(false);
+  const [autopilotCtr, setAutopilotCtr] = useState(true);
 
   const [messages, setMessages] = useState([]);
   const [input, setInput] = useState('');
@@ -202,81 +208,180 @@ export function AiStudioPanel({
     const controller = new AbortController();
     abortRef.current = controller;
 
+    const runChatTurn = ({ turnMessage, turnScene, turnPreview, turnSessionId, targetMsgId }) =>
+      new Promise((resolve) => {
+        streamAiChat({
+          bridgeOnline,
+          bridgeUrl,
+          signal: controller.signal,
+          payload:
+            mode === 'cli'
+              ? {
+                  mode: 'cli',
+                  provider: cliId,
+                  message: turnMessage,
+                  currentScene: turnScene,
+                  model: cliModels[cliId] || '',
+                  sessionId: turnSessionId || null,
+                  useAccountUsage,
+                  previewDataUrl: turnPreview,
+                  syncWorkspace: true,
+                }
+              : {
+                  mode: 'api',
+                  provider: apiId,
+                  apiKey: activeApi.apiKey,
+                  baseUrl: activeApi.baseUrl,
+                  model: activeApi.model,
+                  message: turnMessage,
+                  currentScene: turnScene,
+                  previewDataUrl: turnPreview,
+                  syncWorkspace: bridgeOnline,
+                },
+          onStatus: (s) => setStatusLine(s),
+          onSession: (sid) => setSessions((prev) => ({ ...prev, [cliId]: sid })),
+          onDelta: (delta) => {
+            setStatusLine('');
+            setMessages((prev) =>
+              prev.map((m) => (m.id === targetMsgId ? { ...m, text: m.text + delta } : m))
+            );
+          },
+          onDone: (res) => resolve({ ok: true, ...res }),
+          onError: (errText) => resolve({ ok: false, error: errText }),
+        }).catch((err) => resolve({ ok: false, error: err.name === 'AbortError' ? '__ABORT__' : err.message }));
+      });
+
     try {
-      await streamAiChat({
-        bridgeOnline,
-        bridgeUrl,
-        signal: controller.signal,
-        payload:
-          mode === 'cli'
-            ? {
-                mode: 'cli',
-                provider: cliId,
-                message: text,
-                currentScene: scene,
-                model: cliModels[cliId] || '',
-                sessionId: sessions[cliId] || null,
-                useAccountUsage,
-                previewDataUrl,
-                syncWorkspace: true,
-              }
-            : {
-                mode: 'api',
-                provider: apiId,
-                apiKey: activeApi.apiKey,
-                baseUrl: activeApi.baseUrl,
-                model: activeApi.model,
-                message: text,
-                currentScene: scene,
-                previewDataUrl,
-                syncWorkspace: bridgeOnline,
-              },
-        onStatus: (s) => setStatusLine(s),
-        onSession: (sid) => setSessions((prev) => ({ ...prev, [cliId]: sid })),
-        onDelta: (delta) => {
-          setStatusLine('');
+      const pass1 = await runChatTurn({
+        turnMessage: text,
+        turnScene: scene,
+        turnPreview: previewDataUrl,
+        turnSessionId: sessions[cliId],
+        targetMsgId: botId,
+      });
+
+      if (!pass1.ok) {
+        if (pass1.error !== '__ABORT__') {
           setMessages((prev) =>
-            prev.map((m) => (m.id === botId ? { ...m, text: m.text + delta } : m))
+            prev.map((m) => (m.id === botId ? { ...m, error: pass1.error, streaming: false } : m))
           );
-        },
-        onDone: ({ fullText, extractedScene, sessionId }) => {
-          if (sessionId && mode === 'cli') {
-            setSessions((prev) => ({ ...prev, [cliId]: sessionId }));
+        } else {
+          setMessages((prev) =>
+            prev.map((m) => (m.id === botId ? { ...m, streaming: false } : m))
+          );
+        }
+        return;
+      }
+
+      const activeSid = pass1.sessionId && mode === 'cli' ? pass1.sessionId : sessions[cliId];
+      if (pass1.sessionId && mode === 'cli') {
+        setSessions((prev) => ({ ...prev, [cliId]: pass1.sessionId }));
+      }
+
+      let finalScene = pass1.extractedScene || null;
+      let applied = false;
+      let auditInfo = finalScene ? analyzeSceneLayout(finalScene) : null;
+      let autoFixedCount = 0;
+
+      if (finalScene && autoApply) {
+        // Mechanical CTR auto-fix pass before rendering
+        if (autopilotCtr && auditInfo && auditInfo.score < 92) {
+          const { scene: fixed, fixes } = autoFixSceneIssues(finalScene);
+          if (fixes.length > 0) {
+            finalScene = fixed;
+            autoFixedCount = fixes.length;
+            auditInfo = analyzeSceneLayout(finalScene);
           }
-          let applied = false;
-          if (extractedScene && autoApply) {
-            onApplyScene?.(extractedScene, `${labelName}`);
-            applied = true;
-          }
+        }
+        onApplyScene?.(finalScene, `${labelName}`);
+        applied = true;
+      }
+
+      setMessages((prev) =>
+        prev.map((m) =>
+          m.id === botId
+            ? {
+                ...m,
+                text: pass1.fullText || m.text,
+                extractedScene: finalScene,
+                applied,
+                auditScore: auditInfo?.score,
+                auditGrade: auditInfo?.grade,
+                autoFixedCount,
+                streaming: false,
+              }
+            : m
+        )
+      );
+
+      // Autopilot CTR Pass 2: if score is STILL below 90 after mechanical fix, capture Guided Vision & auto-polish!
+      if (
+        autopilotCtr &&
+        finalScene &&
+        applied &&
+        auditInfo &&
+        auditInfo.score < 90 &&
+        !controller.signal.aborted
+      ) {
+        setStatusLine(`Autopilot CTR (${auditInfo.score}/100) · Cattura Vision + rifinitura...`);
+        await new Promise((r) => setTimeout(r, 420));
+        const guidedImg = (await captureGuidedPreview?.()) || (await capturePreview?.()) || null;
+        const pass2Id = `a-${Date.now() + 2}`;
+        setMessages((prev) => [
+          ...prev,
+          {
+            id: pass2Id,
+            role: 'assistant',
+            providerLabel: `${labelName} · Autopilot Pass 2`,
+            text: '',
+            extractedScene: null,
+            applied: false,
+            streaming: true,
+          },
+        ]);
+
+        const issueBullets = auditInfo.issues
+          .slice(0, 5)
+          .map((i) => `- [${i.severity}] ${i.message} (${i.suggestion})`)
+          .join('\n');
+        const polishPrompt = `AUTOPILOT CTR PASS 2 (current score ${auditInfo.score}/100, Grade ${auditInfo.grade}):\nInspect the rendered Guided Vision preview and fix ALL remaining issues so the thumbnail hits Grade S (95+):\n${issueBullets}\nKeep the creative concept intact, sharpen focal contrast, and return the complete Scene v2 JSON.`;
+
+        const pass2 = await runChatTurn({
+          turnMessage: polishPrompt,
+          turnScene: finalScene,
+          turnPreview: guidedImg,
+          turnSessionId: activeSid,
+          targetMsgId: pass2Id,
+        });
+
+        if (pass2.ok && pass2.extractedScene) {
+          const polished = pass2.extractedScene;
+          const pAudit = analyzeSceneLayout(polished);
+          onApplyScene?.(polished, `${labelName} · Autopilot`);
           setMessages((prev) =>
             prev.map((m) =>
-              m.id === botId
+              m.id === pass2Id
                 ? {
                     ...m,
-                    text: fullText || m.text,
-                    extractedScene: extractedScene || null,
-                    applied,
+                    text: pass2.fullText || 'Rifinitura CTR completata.',
+                    extractedScene: polished,
+                    applied: true,
+                    auditScore: pAudit.score,
+                    auditGrade: pAudit.grade,
                     streaming: false,
                   }
                 : m
             )
           );
-        },
-        onError: (errText) => {
+        } else {
           setMessages((prev) =>
-            prev.map((m) => (m.id === botId ? { ...m, error: errText, streaming: false } : m))
+            prev.map((m) =>
+              m.id === pass2Id
+                ? { ...m, error: pass2.error === '__ABORT__' ? '' : pass2.error, streaming: false }
+                : m
+            )
           );
-        },
-      });
-    } catch (err) {
-      if (err.name !== 'AbortError') {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === botId ? { ...m, error: err.message, streaming: false } : m))
-        );
-      } else {
-        setMessages((prev) =>
-          prev.map((m) => (m.id === botId ? { ...m, streaming: false } : m))
-        );
+        }
       }
     } finally {
       abortRef.current = null;
@@ -534,11 +639,32 @@ export function AiStudioPanel({
                     </div>
                     {m.extractedScene && (
                       <div className="apply-bar">
-                        <span style={{ color: m.applied ? '#4ade80' : 'var(--text-secondary)' }}>
-                          {m.applied
-                            ? `Applicata (${m.extractedScene.layers?.length || 0} layers)`
-                            : `Scena pronta (${m.extractedScene.layers?.length || 0} layers)`}
-                        </span>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
+                          <span style={{ color: m.applied ? '#4ade80' : 'var(--text-secondary)' }}>
+                            {m.applied
+                              ? `Applicata (${m.extractedScene.layers?.length || 0}L)`
+                              : `Pronta (${m.extractedScene.layers?.length || 0}L)`}
+                          </span>
+                          {typeof m.auditScore === 'number' && (
+                            <span
+                              style={{
+                                fontSize: 10,
+                                fontWeight: 700,
+                                padding: '1px 5px',
+                                borderRadius: 4,
+                                background: m.auditScore >= 85 ? 'rgba(74,222,128,0.16)' : 'rgba(245,158,11,0.18)',
+                                color: m.auditScore >= 85 ? '#4ade80' : '#f59e0b',
+                              }}
+                            >
+                              CTR {m.auditScore}/{m.auditGrade}
+                            </span>
+                          )}
+                          {m.autoFixedCount > 0 && (
+                            <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                              +{m.autoFixedCount} fix
+                            </span>
+                          )}
+                        </div>
                         <div style={{ display: 'flex', gap: 4 }}>
                           {onSaveCurrentVariant && (
                             <button
@@ -588,20 +714,34 @@ export function AiStudioPanel({
                   'Rendi la scena molto più epica e cinematografica: migliora l’angolazione 3D, aggiungi doppio rim-light all’avatar e particelle/luci drammatiche mantenendo il titolo super leggibile.',
               },
               {
-                label: 'Variante B Alternativa',
-                prompt:
-                  'Crea una Variante B alternativa ad alto CTR con composizione diversa (es. layout opposto o VS split) e palette colori più aggressiva per test A/B su Roblox.',
+                label: 'Variante B (Test A/B)',
+                run: async () => {
+                  await onSaveCurrentVariant?.(`${scene.name || 'Scena'} · Var A`);
+                  send(
+                    'Crea una Variante B alternativa ad alto CTR con composizione diversa (es. layout opposto, VS split o nuovo 3D Prop PBR), palette colori più aggressiva e titolo ancora più incisivo per test A/B su Roblox.'
+                  );
+                },
               },
             ].map((qa) => (
               <button
                 key={qa.label}
                 className="mini-chip"
-                onClick={() => setInput(qa.prompt)}
-                title={qa.prompt}
+                onClick={() => (qa.run ? qa.run() : setInput(qa.prompt))}
+                title={qa.prompt || 'Salva Variante A e genera subito Variante B con AI'}
               >
                 {qa.label}
               </button>
             ))}
+            {onOpenCompareAb && (
+              <button
+                className="mini-chip"
+                onClick={onOpenCompareAb}
+                title="Confronta le varianti A/B con slider split-screen"
+              >
+                <Columns2 size={10} style={{ display: 'inline', marginRight: 3 }} />
+                Confronta A/B
+              </button>
+            )}
           </div>
         )}
 
@@ -654,6 +794,18 @@ export function AiStudioPanel({
           </label>
           <label
             className="check-inline"
+            title="Esegue automaticamente Audit CTR + Auto-Fix + Pass 2 Vision se lo score è sotto 90"
+          >
+            <input
+              type="checkbox"
+              checked={autopilotCtr}
+              onChange={(e) => setAutopilotCtr(e.target.checked)}
+            />
+            <Sparkles size={11} />
+            <span>Autopilot CTR</span>
+          </label>
+          <label
+            className="check-inline"
             title="Allega uno screenshot del canvas corrente per feedback visivo"
           >
             <input
@@ -662,7 +814,7 @@ export function AiStudioPanel({
               onChange={(e) => setAttachPreview(e.target.checked)}
             />
             <Camera size={11} />
-            <span>Vision preview</span>
+            <span>Vision</span>
           </label>
         </div>
       </div>

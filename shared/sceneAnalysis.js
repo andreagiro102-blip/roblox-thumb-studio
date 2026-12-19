@@ -32,6 +32,7 @@ function classifyRole(layer, sceneW, sceneH) {
     layer.type === 'frame' ||
     (layer.type === 'vfx' && layer.width >= sceneW * 0.7 && layer.height >= sceneH * 0.7);
   if (layer.type === 'three3d') return 'backdrop-3d';
+  if (layer.type === 'prop3d') return 'hero-prop-3d';
   if (layer.type === 'frame') return 'readability-frame';
   if (layer.type === 'vfx') return fullBleed ? 'atmosphere-vfx' : 'focal-vfx';
   if (layer.type === 'image') return 'subject-hero';
@@ -39,6 +40,56 @@ function classifyRole(layer, sceneW, sceneH) {
   if (layer.type === 'badge') return 'callout-badge';
   if (layer.type === 'shape') return 'graphic-callout';
   return 'custom-code';
+}
+
+function buildVisualAsciiGrid(visibleLayers, W, H, cols = 16, rows = 9) {
+  const grid = Array.from({ length: rows }, () => Array(cols).fill('.'));
+  // Mark Roblox Discover UI bottom danger corners with 'r'
+  for (let r = 0; r < rows; r++) {
+    const cy = ((r + 0.5) / rows) * H;
+    if (cy >= H * 0.84) {
+      for (let c = 0; c < cols; c++) {
+        const cx = ((c + 0.5) / cols) * W;
+        if (cx <= W * 0.2 || cx >= W * 0.78) grid[r][c] = 'r';
+      }
+    }
+  }
+
+  const symbolFor = (type) => {
+    if (type === 'text') return 'T';
+    if (type === 'badge') return 'B';
+    if (type === 'image') return 'H';
+    if (type === 'prop3d') return 'P';
+    if (type === 'shape') return 'S';
+    if (type === 'code') return 'C';
+    return null;
+  };
+
+  for (const l of visibleLayers) {
+    const sym = symbolFor(l.type);
+    if (!sym) continue;
+    for (let r = 0; r < rows; r++) {
+      const cy = ((r + 0.5) / rows) * H;
+      if (cy < l.y || cy > l.y + l.height) continue;
+      for (let c = 0; c < cols; c++) {
+        const cx = ((c + 0.5) / cols) * W;
+        if (cx < l.x || cx > l.x + l.width) continue;
+        const cur = grid[r][c];
+        if (cur === '.' || cur === 'r') {
+          grid[r][c] = cur === 'r' && (sym === 'T' || sym === 'B') ? '!' : sym;
+        } else if ((cur === 'T' || cur === 'B') && (sym === 'T' || sym === 'B')) {
+          grid[r][c] = '!';
+        } else if (sym === 'T' || sym === 'B') {
+          grid[r][c] = cur === 'H' ? '*' : sym;
+        }
+      }
+    }
+  }
+
+  return {
+    legend: '. = backdrop, T = title, B = badge, H = hero/avatar, P = 3D prop, S = shape, r = Roblox UI corner, * = text over hero, ! = collision/danger',
+    rows: grid.map((row) => row.join('')),
+  };
 }
 
 export function analyzeSceneLayout(scene) {
@@ -118,7 +169,8 @@ export function analyzeSceneLayout(scene) {
       coveragePct: Math.round((visibleArea / (W * H)) * 100),
       ...(l.type === 'text' || l.type === 'badge' ? { text: l.text } : {}),
       ...(l.type === 'three3d' ? { scenePreset: l.scenePreset } : {}),
-      ...(l.type === 'image' ? { robloxUser: l.robloxUser, robloxGameId: l.robloxGameId } : {}),
+      ...(l.type === 'prop3d' ? { propType: l.propType } : {}),
+      ...(l.type === 'image' ? { robloxUser: l.robloxUser, robloxGameId: l.robloxGameId, robloxAssetId: l.robloxAssetId } : {}),
     };
   });
 
@@ -161,7 +213,7 @@ export function analyzeSceneLayout(scene) {
   }
 
   const has3dWorld = visibleLayers.some((l) => l.type === 'three3d');
-  const hasHeroSubject = visibleLayers.some((l) => l.type === 'image' || l.type === 'code');
+  const hasHeroSubject = visibleLayers.some((l) => l.type === 'image' || l.type === 'prop3d' || l.type === 'code');
   const hasHeadline = visibleLayers.some((l) => l.type === 'text' && (l.text || '').trim().length > 0);
   const hasVfx = visibleLayers.some((l) => l.type === 'vfx');
   const hasReadabilityFrame = visibleLayers.some(
@@ -323,14 +375,14 @@ export function analyzeSceneLayout(scene) {
     }
 
     // Empty image layer warning
-    if (l.type === 'image' && !l.src && !l.robloxUser && !l.robloxGameId) {
+    if (l.type === 'image' && !l.src && !l.robloxUser && !l.robloxGameId && !l.robloxAssetId) {
       score -= 10;
       issues.push({
         code: 'EMPTY_IMAGE_LAYER',
         severity: 'warning',
-        message: `Image layer "${l.name}" (${l.id}) has no robloxUser, robloxGameId, or src.`,
+        message: `Image layer "${l.name}" (${l.id}) has no robloxUser, robloxAssetId, robloxGameId, or src.`,
         layerIds: [l.id],
-        suggestion: `Set robloxUser (e.g. "TanqR"), robloxGameId, or remove "${l.id}".`,
+        suggestion: `Set robloxUser (e.g. "TanqR"), robloxAssetId (e.g. "21070012"), robloxGameId, or remove "${l.id}".`,
       });
     }
   });
@@ -419,6 +471,7 @@ export function analyzeSceneLayout(scene) {
       hasColorGrade,
     },
     layerMap,
+    visualGrid: buildVisualAsciiGrid(visibleLayers, W, H),
     issues,
   };
 }

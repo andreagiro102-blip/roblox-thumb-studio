@@ -5,12 +5,14 @@ import {
   Box,
   Code2,
   Copy,
+  Cuboid,
   Eye,
   EyeOff,
   FilePlus2,
   FolderOpen,
   Frame,
   Gamepad2,
+  Gem,
   GripVertical,
   Image as ImageIcon,
   Layers,
@@ -28,16 +30,19 @@ import {
   Upload,
 } from 'lucide-react';
 import {
+  ICONIC_ROBLOX_ASSETS,
   POPULAR_AVATARS,
+  PROP_3D_PRESETS,
   SHAPE_TYPES,
   TEXT_STYLE_PRESETS,
 } from '../engine/sceneSchema';
 import { TEMPLATES } from '../engine/templates';
-import { lookupRobloxAvatar, lookupRobloxGameIcon } from '../services/bridgeApi';
+import { lookupRobloxAsset, lookupRobloxAvatar, lookupRobloxGameIcon } from '../services/bridgeApi';
 import { InspectorPanel } from './InspectorPanel';
 
 const LAYER_ICONS = {
   three3d: Box,
+  prop3d: Cuboid,
   image: ImageIcon,
   text: Type,
   badge: Tag,
@@ -52,6 +57,7 @@ export function LayersSidebar({
   onChangeTab,
   scene,
   selectedId,
+  selectedIds = [],
   selectedLayer,
   onSelect,
   onAddLayer,
@@ -66,6 +72,7 @@ export function LayersSidebar({
   onApplyTemplate,
   onUploadImageFile,
   onReplaceImageFile,
+  onUpload3dModelFile,
   projects = [],
   onSaveProject,
   onLoadProject,
@@ -86,7 +93,12 @@ export function LayersSidebar({
   const [gameLoading, setGameLoading] = useState(false);
   const [gameError, setGameError] = useState('');
 
+  const [assetIdQuery, setAssetIdQuery] = useState('');
+  const [assetLoading, setAssetLoading] = useState(false);
+  const [assetError, setAssetError] = useState('');
+
   const fileInputRef = useRef(null);
+  const modelInputRef = useRef(null);
   const layersTopDown = [...scene.layers].reverse();
 
   const handleAvatarLookup = async (e, overrideUser = null) => {
@@ -132,6 +144,36 @@ export function LayersSidebar({
       setGameError(err.message);
     } finally {
       setGameLoading(false);
+    }
+  };
+
+  const handleCatalogAssetAdd = async (e, overrideId = null, overrideLabel = null) => {
+    e?.preventDefault();
+    const id = String(overrideId ?? assetIdQuery).trim();
+    if (!id) return;
+    setAssetLoading(true);
+    setAssetError('');
+    try {
+      const data = await lookupRobloxAsset(bridgeUrl, id);
+      const side = Math.round(Math.min(scene.width, scene.height) * 0.44);
+      onAddLayer('image', {
+        name: overrideLabel || data.name || `Roblox Item #${id}`,
+        robloxAssetId: String(data.id || id),
+        robloxUser: '',
+        robloxGameId: '',
+        src: '',
+        x: Math.round(scene.width * 0.44),
+        y: Math.round(scene.height * 0.36),
+        width: side,
+        height: side,
+        rimLightColor: '#facc15',
+        rimLightSize: 22,
+      });
+      if (!overrideId) setAssetIdQuery('');
+    } catch (err) {
+      setAssetError(err.message);
+    } finally {
+      setAssetLoading(false);
     }
   };
 
@@ -195,6 +237,9 @@ export function LayersSidebar({
             <button className="add-layer-btn" onClick={() => onAddLayer('image')}>
               <ImageIcon size={13} /> Avatar
             </button>
+            <button className="add-layer-btn" onClick={() => onAddLayer('prop3d')}>
+              <Cuboid size={13} /> 3D Prop
+            </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('badge')}>
               <Tag size={13} /> Badge
             </button>
@@ -210,9 +255,6 @@ export function LayersSidebar({
             <button className="add-layer-btn" onClick={() => onAddLayer('three3d')}>
               <Box size={13} /> 3D World
             </button>
-            <button className="add-layer-btn" onClick={() => onAddLayer('code')}>
-              <Code2 size={13} /> Codice
-            </button>
           </div>
 
           <div className="layers-list">
@@ -223,7 +265,7 @@ export function LayersSidebar({
             )}
             {layersTopDown.map((layer) => {
               const Icon = LAYER_ICONS[layer.type] || Layers;
-              const isSelected = layer.id === selectedId;
+              const isSelected = layer.id === selectedId || selectedIds.includes(layer.id);
               const origIndex = scene.layers.findIndex((l) => l.id === layer.id);
               return (
                 <div
@@ -259,7 +301,7 @@ export function LayersSidebar({
                   className={`layer-row ${isSelected ? 'selected' : ''} ${
                     !layer.visible ? 'hidden-layer' : ''
                   } ${dragOverId === layer.id ? 'drag-target' : ''}`}
-                  onClick={() => onSelect(layer.id)}
+                  onClick={(e) => onSelect(layer.id, { toggle: e.shiftKey || e.ctrlKey || e.metaKey })}
                   onDoubleClick={() => {
                     onSelect(layer.id);
                     onChangeTab('inspector');
@@ -386,9 +428,9 @@ export function LayersSidebar({
             )}
           </div>
 
-          {/* Upload PNG */}
+          {/* Upload PNG / 3D Model (.GLB/.OBJ) */}
           <div>
-            <div className="section-label">Importa Render / PNG</div>
+            <div className="section-label">Importa PNG o Modello 3D (.GLB / .OBJ)</div>
             <input
               ref={fileInputRef}
               type="file"
@@ -400,10 +442,87 @@ export function LayersSidebar({
                 e.target.value = '';
               }}
             />
-            <div className="dropzone-box" onClick={() => fileInputRef.current?.click()}>
-              <Upload size={15} />
-              <span>Carica PNG da Blender / Studio</span>
+            <input
+              ref={modelInputRef}
+              type="file"
+              accept=".glb,.gltf,.obj"
+              style={{ display: 'none' }}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                if (file) onUpload3dModelFile?.(null, file);
+                e.target.value = '';
+              }}
+            />
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 5 }}>
+              <div className="dropzone-box" onClick={() => fileInputRef.current?.click()}>
+                <Upload size={14} />
+                <span>Carica PNG</span>
+              </div>
+              <div className="dropzone-box" onClick={() => modelInputRef.current?.click()}>
+                <Cuboid size={14} />
+                <span>.GLB / .OBJ</span>
+              </div>
             </div>
+          </div>
+
+          {/* 3D PBR Roblox Hero Props */}
+          <div>
+            <div className="section-label">Oggetti 3D PBR (Roblox Studio)</div>
+            <div className="quick-chips">
+              {PROP_3D_PRESETS.filter((p) => p.id !== 'custom-model').map((prop) => (
+                <button
+                  key={prop.id}
+                  className="mini-chip"
+                  onClick={() =>
+                    onAddLayer('prop3d', {
+                      name: `3D ${prop.label.split(' ')[0]}`,
+                      propType: prop.id,
+                    })
+                  }
+                  title={`Aggiungi ${prop.label} (${prop.genre})`}
+                >
+                  + {prop.label.replace(/^(Simulator |Blocky |Legendary |Royal |Radiant |Neon |Gold )/, '')}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Official Roblox Catalog / UGC Items */}
+          <div>
+            <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <Gem size={11} /> Catalogo / UGC Roblox (Asset ID)
+            </div>
+            <form onSubmit={handleCatalogAssetAdd} style={{ display: 'flex', gap: 4 }}>
+              <input
+                className="field-input"
+                style={{ flex: 1, minWidth: 0 }}
+                value={assetIdQuery}
+                onChange={(e) => setAssetIdQuery(e.target.value)}
+                placeholder="Asset ID (es. 21070012)"
+              />
+              <button
+                className="btn btn-outline"
+                style={{ padding: '0 8px' }}
+                disabled={assetLoading || !bridgeOnline || !assetIdQuery.trim()}
+                title="Importa item ufficiale Roblox"
+              >
+                <Gem size={12} />
+              </button>
+            </form>
+            <div className="quick-chips" style={{ marginTop: 6 }}>
+              {ICONIC_ROBLOX_ASSETS.map((item) => (
+                <button
+                  key={item.id}
+                  className="mini-chip"
+                  disabled={!bridgeOnline || assetLoading}
+                  onClick={() => handleCatalogAssetAdd(null, item.id, item.label)}
+                  title={`Importa ${item.label} (#${item.id})`}
+                >
+                  + {item.label.replace('Dominus ', 'Dom. ')}
+                </button>
+              ))}
+            </div>
+            {assetError && <div className="notice-box" style={{ marginTop: 6 }}>{assetError}</div>}
           </div>
 
           {/* Roblox 3D Avatar Fetcher */}
@@ -598,11 +717,13 @@ export function LayersSidebar({
         <InspectorPanel
           scene={scene}
           layer={selectedLayer}
+          bridgeUrl={bridgeUrl}
           onUpdateScene={onUpdateScene}
           onResizeScene={onResizeScene}
           onUpdateLayer={onUpdateLayer}
           onDeleteLayer={onDeleteLayer}
           onReplaceImageFile={onReplaceImageFile}
+          onUpload3dModelFile={onUpload3dModelFile}
         />
       )}
     </aside>

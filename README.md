@@ -29,19 +29,24 @@ bloxthumb cli status         # Controlla lo Studio da shell
 
 ---
 
-## Core Features (v4.0)
-- **Blank Canvas by Default + 1-Click Quick Compose**: Parte da un canvas pulito (0 layer) con pulsante **Nuovo**, **Composizione Rapida** per genere, **Ctrl+V** per incollare screenshot PNG direttamente dagli appunti, e 8 template 3D opzionali.
-- **Projects & A/B Variants Library**: Salva, confronta e ricarica varianti A/B della tua thumbnail (su disco `thumbnails/projects/` con anteprima miniatura o `localStorage` in modalità static web).
-- **Real-Time Spatial CTR Audit & Auto-Fix**: Analizza in tempo reale overlap tra testo e avatar, safe zone di Roblox Discover (angoli UI), z-order, dimensioni leggibili su mobile e offre **Auto-Fix Layout** o **Rifinisci con AI** in 1 click.
-- **AI-First Persistent Workflow**: Barra destra sempre attiva (`Chat AI` + `Agenti MCP/CLI`) con azioni rapide CTR e prompt consapevoli dell'audit spaziale corrente.
-- **Direct AI Agent Control & Orientation (21 MCP Tools + 3 Resources + 3 Guided Prompts + Bundled Skills)**:
-  - Server **MCP** ufficiale (`server/mcp.js` + `.mcp.json`) con istruzioni di orientamento integrate, `bloxthumb_get_guide`, `bloxthumb_compose_scene` (crea scene bilanciate in 1 chiamata), `bloxthumb_audit_scene`, `bloxthumb_batch_edit`, slot semantici e skill incluse in `.agents/skills/bloxthumb/` e `.claude/skills/bloxthumb/`.
-  - **Guided Agent Vision (`bloxthumb_render_preview({ withGuides: true })`)**: gli agenti possono scattare screenshot con righelli pixel, safe zones e bounding box `[z:N] layer-id` disegnati sopra il render WebGL reale per orientarsi al pixel!
-- **12 Three.js WebGL 3D Worlds + Post-Processing Color Grading**: Include `cyber-arena`, `floating-island`, `volcano-boss`, `neon-obby`, `treasure-vault`, `haunted-mansion`, `space-station`, `anime-dojo`, `city-heist`, `tropical-beach`, `ice-fortress`, `stadium-arena` + 6 look di Color Grading, doppio rim-light e sfumatura base sugli avatar, doppio bordo e prospettiva 3D sui testi.
-- **Pro Canvas Ergonomics**: Selezione, drag, resize 8-punti, rotazione, smart snap tra layer, pan (`Spazio + Trascina` o tasto centrale), drag-and-drop riordino layer, menu tasto destro, e preview **Roblox Discover Desktop + Mobile**.
-- **Account Subscription CLI + Direct API Keys**:
-  - Rileva automaticamente **Antigravity (`agy`)**, **Claude Code (`claude`)** e **Codex (`codex`)** usando l'abbonamento del tuo account.
-  - Supporta **Gemini API**, **Anthropic Claude API**, **OpenAI API** e **Custom / OpenRouter / Ollama** (salvate solo in `localStorage`).
+## Core Features (v5.0)
+- **PBR 3D Worlds + Standalone 3D Roblox Hero Props (`prop3d`) + `.GLB`/`.OBJ` Import**:
+  - **12 Three.js WebGL PBR 3D Worlds** potenziati con riflessioni studio `RoomEnvironment`, particelle atmosferiche 3D e fasci volumetrici (`cyber-arena`, `floating-island`, `volcano-boss`, `neon-obby`, `treasure-vault`, `haunted-mansion`, `space-station`, `anime-dojo`, `city-heist`, `tropical-beach`, `ice-fortress`, `stadium-arena`).
+  - **10 Oggetti 3D PBR Trasparenti (`prop3d`)** trascinabili e orientabili ovunque sul canvas: `mythic-sword`, `pet-egg`, `pet-dragon`, `pet-cat`, `treasure-chest`, `dominus-crown`, `gem-cluster`, `mystery-crate`, `trophy-cup`, più import diretto di modelli **`.GLB` / `.GLTF` / `.OBJ`** esportati da **Roblox Studio (`Export Selection`)** o **Blender**!
+  - **Modalità Orbita 3D Interattiva**: trascina direttamente sul canvas per orientare in tempo reale la camera 3D del mondo o la posa del prop 3D.
+- **Roblox Creator Asset Superpowers + Magic Background Cutout**:
+  - Importa **Avatar 3D Roblox** (username/UserId), **Game Icons** (Universe/Place ID), e **Catalog / UGC Items ufficiali Roblox** (Dominus Empyreus, Valkyrie Helm, Darkheart, Illumina, Domino Crown, Ban Hammer, Bloxy Cola o qualsiasi Asset ID).
+  - **Magic Cutout 1-Click (Rimuovi Sfondo)**: scontorna istantaneamente screenshot incollati da Roblox Studio (`Ctrl+V`) con flood-fill dai bordi e feather morbido.
+  - **Elementi HUD Roblox nativi & Tipografia Glossy**: `boss-hp-bar`, `rarity-pill` (`MYTHIC · 0.001%`), `robux-tag`, doppio bordo esterno, prospettiva 3D e riflesso glossy studio.
+- **Pro Creative Studio Ergonomics**:
+  - **Multi-Selezione & Gruppo**: `Shift+Click` o selezione rettangolare (marquee) su canvas vuoto, spostamento in gruppo e barra allineamento (Sinistra/Centro/Destra/Alto/Medio/Basso).
+  - **Command Palette (`Ctrl+K`)**: accesso istantaneo da tastiera a tutti i comandi, 3D Props, item Roblox, formati, Color Grade e Quick Compose.
+  - **Roblox Discover Lab & Confronto A/B Split-Curtain**: simula il feed Roblox Discover (Desktop Dark/Light + Mobile 145px + **Squint Test Blur 6px**) e confronta due varianti con cursore split-screen A/B.
+  - **Kit Export Roblox (1-Click) & Bundle `.bloxthumb.json`**: esporta in un solo click `1920×1080` + `512×512 Icon` + `1280×720 HD`, oppure salva/importa progetti `.bloxthumb.json`.
+- **AI-First Autopilot CTR + Direct External Agents (23 MCP Tools + ASCII Spatial Grid + Guided Vision)**:
+  - **Autopilot CTR (2-Pass)** nella Chat AI integrata: valuta automaticamente lo score CTR della scena generata, applica fix meccanici e, se serve, scatta uno screenshot con guide spaziali per un secondo passaggio automatico di rifinitura visiva.
+  - Server **MCP v5.0** (`server/mcp.js` + `.mcp.json`) con **23 tool**, **3 Resource**, **3 Prompt**, **griglia spaziale ASCII 16×9 (`visualGrid`)** nell'audit, **Guided Agent Vision (`withGuides: true`)**, e skill incluse in `.agents/skills/bloxthumb/` e `.claude/skills/bloxthumb/`.
+  - Connessione automatica a **Antigravity (`agy`)**, **Claude Code (`claude`)** e **Codex (`codex`)** con usage account + supporto **API Key** dirette (Gemini, Claude, OpenAI, Custom/OpenRouter).
 
 ---
 

@@ -7,15 +7,22 @@ import { fileURLToPath } from 'node:url';
 import { detectProviders, runProviderStream } from './providers.js';
 import { runDirectApiStream } from './apiProviders.js';
 import { SCENE_SYSTEM_PROMPT, buildScenePrompt, extractSceneJson } from './prompts.js';
-import { getRobloxAvatarUrl, getRobloxGameIconUrl, proxyImageResponse } from './roblox.js';
+import {
+  getRobloxAssetThumbnailUrl,
+  getRobloxAvatarUrl,
+  getRobloxGameIconUrl,
+  proxyImageResponse,
+} from './roblox.js';
 import {
   COLOR_GRADE_PRESETS,
   FONTS,
   FRAME_TYPES,
+  ICONIC_ROBLOX_ASSETS,
   LAYOUT_ARCHETYPES,
   LAYER_FIELD_GUIDE,
   POPULAR_AVATARS,
   PRESETS,
+  PROP_3D_PRESETS,
   SEMANTIC_SLOTS,
   SHAPE_TYPES,
   TEXT_STYLE_PRESETS,
@@ -81,6 +88,7 @@ function compactAudit(scene) {
     grade: full.grade,
     readyForExport: full.readyForExport,
     issueCount: full.issues.length,
+    visualGrid: full.visualGrid,
     issues: full.issues.slice(0, 6).map((i) => ({
       severity: i.severity,
       code: i.code,
@@ -212,7 +220,8 @@ function summarizeScene(scene) {
       locked: l.locked,
       ...(l.type === 'text' || l.type === 'badge' ? { text: l.text } : {}),
       ...(l.type === 'three3d' ? { scenePreset: l.scenePreset } : {}),
-      ...(l.type === 'image' ? { robloxUser: l.robloxUser, robloxGameId: l.robloxGameId } : {}),
+      ...(l.type === 'prop3d' ? { propType: l.propType } : {}),
+      ...(l.type === 'image' ? { robloxUser: l.robloxUser, robloxGameId: l.robloxGameId, robloxAssetId: l.robloxAssetId } : {}),
       ...(l.type === 'vfx' ? { fxType: l.fxType } : {}),
       ...(l.type === 'shape' ? { shapeType: l.shapeType } : {}),
       ...(l.type === 'frame' ? { frameType: l.frameType } : {}),
@@ -307,7 +316,7 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
     service: 'bloxthumb-bridge',
-    version: '4.0.0',
+    version: '5.0.0',
     port: PORT,
     workspaceFile: 'thumbnails/active.scene.json',
     readyCount,
@@ -489,9 +498,9 @@ app.get('/api/agent/guide', (_req, res) => {
   const audit = analyzeSceneLayout(scene);
   res.json({
     ok: true,
-    version: '4.0.0',
+    version: '5.0.0',
     mission:
-      'BloxThumb Studio is an AI-First Roblox Thumbnail & Game Icon studio. You do 90%+ of composition, 3D world staging, avatar framing, typography, VFX, and CTR checks.',
+      'BloxThumb Studio v5 is an AI-First Roblox Thumbnail & Game Icon studio with PBR Three.js 3D worlds, 10 standalone PBR 3D Roblox Hero Props (+ custom .GLB/.OBJ), official Roblox Avatars + Catalog UGC Items, Magic Cutout, ASCII Spatial Grids, and Guided Vision.',
     liveState: {
       bridgeUrl: `http://127.0.0.1:${PORT}`,
       rendererConnected: watcherClients.size > 0,
@@ -528,6 +537,8 @@ app.get('/api/agent/guide', (_req, res) => {
     validEnums: {
       presets: PRESETS.map((p) => `${p.id} (${p.width}x${p.height})`),
       threeScenePresets: THREE_SCENE_PRESETS.map((w) => w.id),
+      prop3dPresets: PROP_3D_PRESETS.map((p) => p.id),
+      iconicRobloxAssets: ICONIC_ROBLOX_ASSETS.map((a) => `${a.slug}:${a.id} (${a.label})`),
       vfxTypes: VFX_TYPES.map((v) => v.id),
       shapeTypes: SHAPE_TYPES.map((s) => s.id),
       frameTypes: FRAME_TYPES.map((f) => f.id),
@@ -730,7 +741,7 @@ app.get('/api/agent/status', (_req, res) => {
   const scene = readCurrentScene();
   res.json({
     ok: true,
-    version: '4.0.0',
+    version: '5.0.0',
     bridgeUrl: `http://127.0.0.1:${PORT}`,
     rendererConnected: watcherClients.size > 0,
     rendererClients: watcherClients.size,
@@ -757,6 +768,8 @@ app.get('/api/agent/catalog', (_req, res) => {
     colorGradePresets: COLOR_GRADE_PRESETS,
     fonts: FONTS,
     threeScenePresets: THREE_SCENE_PRESETS,
+    prop3dPresets: PROP_3D_PRESETS,
+    iconicRobloxAssets: ICONIC_ROBLOX_ASSETS,
     vfxTypes: VFX_TYPES,
     shapeTypes: SHAPE_TYPES,
     frameTypes: FRAME_TYPES,
@@ -1148,6 +1161,104 @@ app.post('/api/agent/game', async (req, res) => {
   }
 });
 
+app.post('/api/agent/asset', async (req, res) => {
+  try {
+    const {
+      idOrSlug,
+      slot = 'prop-corner',
+      addToScene = true,
+      layerProps = {},
+      agentName = 'External AI Agent',
+    } = req.body || {};
+    if (!idOrSlug) {
+      return res.status(400).json({
+        ok: false,
+        error: `idOrSlug required (numeric Asset ID or curated slug: ${ICONIC_ROBLOX_ASSETS.map((a) => a.slug).join(', ')})`,
+      });
+    }
+    const preset = ICONIC_ROBLOX_ASSETS.find(
+      (a) => a.slug === String(idOrSlug).toLowerCase() || a.id === String(idOrSlug)
+    );
+    const assetId = preset ? preset.id : String(idOrSlug).replace(/\D/g, '');
+    const info = await getRobloxAssetThumbnailUrl(assetId, 420);
+
+    let addedLayer = null;
+    let summary = null;
+    let audit = null;
+
+    if (addToScene) {
+      const scene = readCurrentScene();
+      const box = resolveSlotBox(slot, scene.width, scene.height) || resolveSlotBox('prop-corner', scene.width, scene.height);
+      const created = createDefaultLayer('image', {
+        name: preset?.label || info.name || `Roblox Item #${assetId}`,
+        robloxAssetId: assetId,
+        robloxUser: '',
+        robloxGameId: '',
+        src: '',
+        ...box,
+        rimLightColor: '#facc15',
+        rimLightSize: 22,
+        ...layerProps,
+      });
+      const saved = writeCurrentScene(
+        { ...scene, layers: [...scene.layers, created] },
+        { broadcast: true, source: 'agent', agentName, recordUndo: true }
+      );
+      addedLayer = created;
+      summary = summarizeScene(saved);
+      audit = compactAudit(saved);
+      recordActivity(agentName, 'add_roblox_asset', `${created.name} (#${assetId})`);
+    }
+    res.json({ ok: true, asset: info, addedLayer, summary, audit });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.post('/api/agent/prop3d', (req, res) => {
+  try {
+    const {
+      propType = 'pet-dragon',
+      slot = 'prop-corner',
+      primaryColor,
+      accentColor,
+      secondaryColor,
+      yaw,
+      pitch,
+      zoom,
+      modelUrl,
+      modelFormat,
+      layerProps = {},
+      agentName = 'External AI Agent',
+    } = req.body || {};
+    const scene = readCurrentScene();
+    const box = resolveSlotBox(slot, scene.width, scene.height) || resolveSlotBox('prop-corner', scene.width, scene.height);
+    const label = PROP_3D_PRESETS.find((p) => p.id === propType)?.label || propType;
+    const created = createDefaultLayer('prop3d', {
+      name: `3D ${label}`,
+      propType,
+      ...box,
+      ...(primaryColor ? { primaryColor } : {}),
+      ...(accentColor ? { accentColor } : {}),
+      ...(secondaryColor ? { secondaryColor } : {}),
+      ...(typeof yaw === 'number' ? { yaw } : {}),
+      ...(typeof pitch === 'number' ? { pitch } : {}),
+      ...(typeof zoom === 'number' ? { zoom } : {}),
+      ...(modelUrl ? { modelUrl } : {}),
+      ...(modelFormat ? { modelFormat } : {}),
+      ...layerProps,
+    });
+    const saved = writeCurrentScene(
+      { ...scene, layers: [...scene.layers, created] },
+      { broadcast: true, source: 'agent', agentName, recordUndo: true }
+    );
+    recordActivity(agentName, 'add_3d_prop', `${label} (${slot})`);
+    res.json({ ok: true, layer: created, summary: summarizeScene(saved), audit: compactAudit(saved) });
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
 app.post('/api/agent/render', async (req, res) => {
   try {
     const {
@@ -1284,6 +1395,29 @@ app.get('/api/roblox/game-img/:id/:size.png', async (req, res) => {
   try {
     const { id, size = '512' } = req.params;
     const info = await getRobloxGameIconUrl(id, Number(size));
+    await proxyImageResponse(info.imageUrl, res);
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/roblox/asset', async (req, res) => {
+  try {
+    const { id, size = '420', raw = '1' } = req.query;
+    const info = await getRobloxAssetThumbnailUrl(id, Number(size));
+    if (raw === '0' || req.query.meta === '1') {
+      return res.json({ ok: true, ...info });
+    }
+    await proxyImageResponse(info.imageUrl, res);
+  } catch (err) {
+    res.status(400).json({ ok: false, error: err.message });
+  }
+});
+
+app.get('/api/roblox/asset-img/:assetId/:size.png', async (req, res) => {
+  try {
+    const { assetId, size = '420' } = req.params;
+    const info = await getRobloxAssetThumbnailUrl(assetId, Number(size));
     await proxyImageResponse(info.imageUrl, res);
   } catch (err) {
     res.status(400).json({ ok: false, error: err.message });
@@ -1437,7 +1571,7 @@ if (SERVE_DIST && fs.existsSync(distDir)) {
 
 app.listen(PORT, '127.0.0.1', async () => {
   const providers = await detectProviders();
-  console.log(`\n  BloxThumb Studio v4.0 (AI-First + MCP Agent Studio) on http://127.0.0.1:${PORT}`);
+  console.log(`\n  BloxThumb Studio v5.0 (AI-First 3D Props + MCP Agent Studio) on http://127.0.0.1:${PORT}`);
   console.log(`  Live Scene Sync: thumbnails/active.scene.json`);
   console.log(`  MCP Server:      node server/mcp.js`);
   console.log(`  Agent CLI:       node cli.js status`);

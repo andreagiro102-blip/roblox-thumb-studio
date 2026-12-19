@@ -11,24 +11,27 @@ import { toJpeg, toPng } from 'html-to-image';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
+  AlignEndHorizontal,
+  AlignEndVertical,
+  AlignStartHorizontal,
+  AlignStartVertical,
   ArrowDown,
   ArrowUp,
   Box,
   Copy,
+  Cuboid,
   FlipHorizontal,
   LayoutGrid,
   Lock,
+  Orbit,
   RotateCw,
   Sliders,
   Sparkles,
-  ThumbsUp,
   Trash2,
   Type,
   Unlock,
   Upload,
-  Users,
   Wand2,
-  X,
 } from 'lucide-react';
 import { LayerRenderer } from '../engine/LayerRenderer';
 
@@ -54,6 +57,7 @@ const QUICK_COMPOSE_CARDS = [
       title: 'INFERNO BOSS',
       badge: 'UPDATE 15',
       heroUser: 'Shedletsky',
+      prop3d: { propType: 'mythic-sword', slot: 'prop-corner', primaryColor: '#ff4d00', accentColor: '#facc15' },
       textStyle: 'lava-boss',
     },
   },
@@ -72,16 +76,31 @@ const QUICK_COMPOSE_CARDS = [
     },
   },
   {
-    label: 'Sky Simulator',
+    label: 'Pet Simulator 3D',
     spec: {
-      name: 'Sky Pet Simulator',
+      name: 'Mythic Pet Hatch',
       format: 'thumb-16-9',
       layout: 'hero-right',
       world: 'floating-island',
-      title: 'SKY PETS',
+      title: 'MYTHIC PETS',
       badge: '10X LUCK',
       heroUser: 'Builderman',
+      prop3d: { propType: 'pet-dragon', slot: 'prop-corner', primaryColor: '#38bdf8', accentColor: '#facc15' },
       textStyle: 'gold-mythic',
+    },
+  },
+  {
+    label: 'Gold Vault 3D',
+    spec: {
+      name: 'Billionaire Vault',
+      format: 'thumb-16-9',
+      layout: 'hero-right',
+      world: 'treasure-vault',
+      title: 'MEGA VAULT',
+      badge: '$999M FREE',
+      heroUser: 'Builderman',
+      prop3d: { propType: 'treasure-chest', slot: 'prop-corner', primaryColor: '#7c3f1d', accentColor: '#fbbf24' },
+      textStyle: 'emerald-cash',
     },
   },
   {
@@ -121,11 +140,16 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   {
     scene,
     selectedId,
+    selectedIds = [],
     onSelect,
+    onSelectMany,
     onUpdateLayer,
+    onUpdateLayersBatch,
     onCommitHistory,
     onDuplicateLayer,
     onDeleteLayer,
+    onDeleteLayersMany,
+    onDuplicateLayersMany,
     onMoveLayer,
     onReorderLayerExtreme,
     onOpenInspector,
@@ -134,15 +158,13 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onQuickCompose,
     onAskAiForLayer,
     onDropImageFile,
+    onDrop3dModelFile,
     bridgeUrl,
     zoomMode,
     customZoom,
     onZoomChange,
     showSafeZones,
     snapEnabled,
-    showDiscoverPreview,
-    onCloseDiscoverPreview,
-    auditScore,
   },
   ref
 ) {
@@ -154,11 +176,12 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   const [snapLines, setSnapLines] = useState({ x: null, y: null });
   const [dragHud, setDragHud] = useState(null);
   const [isDragOverFile, setIsDragOverFile] = useState(false);
-  const [discoverThumbUrl, setDiscoverThumbUrl] = useState(null);
   const [showAgentGuides, setShowAgentGuides] = useState(false);
   const [panOffset, setPanOffset] = useState({ x: 0, y: 0 });
   const [spaceDown, setSpaceDown] = useState(false);
   const [contextMenu, setContextMenu] = useState(null);
+  const [marquee, setMarquee] = useState(null);
+  const [orbit3dMode, setOrbit3dMode] = useState(false);
 
   const scale = zoomMode === 'fit' ? fitScale : customZoom;
 
@@ -205,29 +228,15 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     }
   }, [selectedId, editingTextId]);
 
-  const refreshDiscoverPreview = useCallback(async () => {
-    if (!stageRef.current) return;
-    try {
-      const url = await toJpeg(stageRef.current, {
-        width: scene.width,
-        height: scene.height,
-        pixelRatio: 0.28,
-        quality: 0.8,
-        cacheBust: false,
-        includeQueryParams: true,
-        style: { transform: 'scale(1)', transformOrigin: 'top left' },
-      });
-      setDiscoverThumbUrl(url);
-    } catch {
-      // ignore transient errors
-    }
-  }, [scene.width, scene.height]);
+  const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
+  const activeMultiIds = selectedIds.length > 0 ? selectedIds : selectedId ? [selectedId] : [];
+  const multiSelectedLayers = scene.layers.filter((l) => activeMultiIds.includes(l.id));
+  const isMultiSelect = multiSelectedLayers.length > 1;
+  const isSelected3d = selectedLayer && (selectedLayer.type === 'three3d' || selectedLayer.type === 'prop3d');
 
   useEffect(() => {
-    if (!showDiscoverPreview) return;
-    const t = setTimeout(refreshDiscoverPreview, 280);
-    return () => clearTimeout(t);
-  }, [showDiscoverPreview, scene, refreshDiscoverPreview]);
+    if (!isSelected3d && orbit3dMode) setOrbit3dMode(false);
+  }, [isSelected3d, orbit3dMode]);
 
   useImperativeHandle(ref, () => ({
     async exportImage(format = 'png', pixelRatio = 1) {
@@ -252,8 +261,8 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         return await toJpeg(stageRef.current, {
           width: scene.width,
           height: scene.height,
-          pixelRatio: Math.min(0.24, 320 / Math.max(1, scene.width)),
-          quality: 0.72,
+          pixelRatio: Math.min(0.45, 760 / Math.max(1, scene.width)),
+          quality: 0.84,
           cacheBust: false,
           includeQueryParams: true,
           backgroundColor: scene.background?.color || '#090b12',
@@ -313,10 +322,119 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     },
   }));
 
-  const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
   const selectedIndex = selectedLayer ? scene.layers.findIndex((l) => l.id === selectedLayer.id) : -1;
   const gradeFilter = useMemo(() => buildColorGradeFilter(scene.colorGrade), [scene.colorGrade]);
   const gradeVignette = Math.max(0, Math.min(0.85, Number(scene.colorGrade?.vignette || 0)));
+
+  // ---- Interactive 3D Orbit Drag for three3d / prop3d ----
+  const startOrbit3d = (e) => {
+    if (!selectedLayer || !isSelected3d) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const origAngle = Number(selectedLayer.cameraAngle ?? 0.35);
+    const origHeight = Number(selectedLayer.cameraHeight ?? 4.2);
+    const origYaw = Number(selectedLayer.yaw ?? 0.48);
+    const origPitch = Number(selectedLayer.pitch ?? 0.22);
+
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (selectedLayer.type === 'three3d') {
+        const nextAngle = Math.max(-1.4, Math.min(1.4, Number((origAngle - dx * 0.005).toFixed(2))));
+        const nextHeight = Math.max(1.2, Math.min(9.0, Number((origHeight + dy * 0.02).toFixed(2))));
+        setDragHud(`3D Angle ${nextAngle} · H ${nextHeight}`);
+        onUpdateLayer(selectedLayer.id, { cameraAngle: nextAngle, cameraHeight: nextHeight }, false);
+      } else {
+        const nextYaw = Math.max(-3.14, Math.min(3.14, Number((origYaw + dx * 0.01).toFixed(2))));
+        const nextPitch = Math.max(-1.2, Math.min(1.2, Number((origPitch + dy * 0.008).toFixed(2))));
+        setDragHud(`Yaw ${nextYaw} · Pitch ${nextPitch}`);
+        onUpdateLayer(selectedLayer.id, { yaw: nextYaw, pitch: nextPitch }, false);
+      }
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      setDragHud(null);
+      onCommitHistory?.();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // ---- Marquee Rubber-Band Selection on Empty Viewport ----
+  const startMarquee = (e) => {
+    if (!stageRef.current) return;
+    const rect = stageRef.current.getBoundingClientRect();
+    const startX = (e.clientX - rect.left) / scale;
+    const startY = (e.clientY - rect.top) / scale;
+    let dragged = false;
+
+    const onMove = (ev) => {
+      const curX = (ev.clientX - rect.left) / scale;
+      const curY = (ev.clientY - rect.top) / scale;
+      if (Math.hypot(curX - startX, curY - startY) > 6) dragged = true;
+      if (!dragged) return;
+      setMarquee({
+        x: Math.min(startX, curX),
+        y: Math.min(startY, curY),
+        w: Math.abs(curX - startX),
+        h: Math.abs(curY - startY),
+      });
+    };
+
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      if (dragged) {
+        const curX = (ev.clientX - rect.left) / scale;
+        const curY = (ev.clientY - rect.top) / scale;
+        const mx1 = Math.min(startX, curX);
+        const my1 = Math.min(startY, curY);
+        const mx2 = Math.max(startX, curX);
+        const my2 = Math.max(startY, curY);
+        const hits = scene.layers
+          .filter((l) => {
+            if (!l.visible || l.locked) return false;
+            if (l.type === 'three3d' || l.type === 'frame') return false;
+            if (l.type === 'vfx' && l.width >= scene.width * 0.72 && l.height >= scene.height * 0.72) return false;
+            return l.x < mx2 && l.x + l.width > mx1 && l.y < my2 && l.y + l.height > my1;
+          })
+          .map((l) => l.id);
+        onSelectMany?.(hits);
+      } else {
+        onSelect(null);
+      }
+      setMarquee(null);
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  };
+
+  // ---- Multi-Selection Alignment Helpers ----
+  const alignSelectedLayers = (mode) => {
+    const movable = multiSelectedLayers.filter((l) => !l.locked);
+    if (movable.length < 2) return;
+    const minX = Math.min(...movable.map((l) => l.x));
+    const maxRight = Math.max(...movable.map((l) => l.x + l.width));
+    const minY = Math.min(...movable.map((l) => l.y));
+    const maxBottom = Math.max(...movable.map((l) => l.y + l.height));
+    const midX = (minX + maxRight) / 2;
+    const midY = (minY + maxBottom) / 2;
+
+    const patches = {};
+    for (const l of movable) {
+      if (mode === 'left') patches[l.id] = { x: Math.round(minX) };
+      else if (mode === 'center-x') patches[l.id] = { x: Math.round(midX - l.width / 2) };
+      else if (mode === 'right') patches[l.id] = { x: Math.round(maxRight - l.width) };
+      else if (mode === 'top') patches[l.id] = { y: Math.round(minY) };
+      else if (mode === 'center-y') patches[l.id] = { y: Math.round(midY - l.height / 2) };
+      else if (mode === 'bottom') patches[l.id] = { y: Math.round(maxBottom - l.height) };
+    }
+    onUpdateLayersBatch?.(patches, true);
+  };
 
   // ---- Canvas Pan (Space+Drag or Middle Mouse) ----
   const startPan = (e) => {
@@ -335,7 +453,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     window.addEventListener('pointerup', onUp);
   };
 
-  // ---- Drag to Move (with Canvas + Layer-to-Layer Smart Snap) ----
+  // ---- Drag to Move (Single OR Multi-Select Group Move with Canvas + Layer-to-Layer Smart Snap) ----
   const startMove = (e, layer) => {
     if (e.button === 1 || spaceDown) {
       startPan(e);
@@ -344,13 +462,25 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     if (e.button !== 0) return;
     e.stopPropagation();
     setContextMenu(null);
-    onSelect(layer.id);
+
+    if (e.shiftKey) {
+      onSelect(layer.id, { toggle: true });
+      return;
+    }
+
+    const alreadyInGroup = activeMultiIds.includes(layer.id) && activeMultiIds.length > 1;
+    if (!alreadyInGroup) {
+      onSelect(layer.id);
+    }
     if (layer.locked || editingTextId === layer.id) return;
 
     const startClientX = e.clientX;
     const startClientY = e.clientY;
     const origX = layer.x;
     const origY = layer.y;
+    const groupOrig = alreadyInGroup
+      ? multiSelectedLayers.filter((l) => !l.locked).map((l) => ({ id: l.id, x: l.x, y: l.y }))
+      : null;
     let moved = false;
 
     const snapTargetsX = [
@@ -433,8 +563,19 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       }
 
       setSnapLines({ x: guideX, y: guideY });
-      setDragHud(`X ${nextX}  Y ${nextY}`);
-      onUpdateLayer(layer.id, { x: nextX, y: nextY }, false);
+      if (groupOrig) {
+        const appliedDx = nextX - origX;
+        const appliedDy = nextY - origY;
+        setDragHud(`Gruppo (${groupOrig.length}) · ΔX ${appliedDx} ΔY ${appliedDy}`);
+        const patches = {};
+        for (const item of groupOrig) {
+          patches[item.id] = { x: item.x + appliedDx, y: item.y + appliedDy };
+        }
+        onUpdateLayersBatch?.(patches, false);
+      } else {
+        setDragHud(`X ${nextX}  Y ${nextY}`);
+        onUpdateLayer(layer.id, { x: nextX, y: nextY }, false);
+      }
     };
 
     const onUp = () => {
@@ -570,7 +711,10 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     e.preventDefault();
     setIsDragOverFile(false);
     const file = e.dataTransfer?.files?.[0];
-    if (file && file.type.startsWith('image/')) {
+    if (!file) return;
+    if (/\.(glb|gltf|obj)$/i.test(file.name)) {
+      onDrop3dModelFile?.(null, file);
+    } else if (file.type.startsWith('image/')) {
       onDropImageFile?.(file);
     }
   };
@@ -602,13 +746,32 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       style={{ cursor: spaceDown ? 'grab' : undefined }}
       onPointerDown={(e) => {
         setContextMenu(null);
+        if (orbit3dMode && isSelected3d) {
+          startOrbit3d(e);
+          return;
+        }
         if (e.button === 1 || spaceDown) {
           startPan(e);
           return;
         }
-        onSelect(null);
+        if (e.button === 0) {
+          startMarquee(e);
+        }
       }}
-      onWheel={handleWheel}
+      onWheel={(e) => {
+        if (orbit3dMode && isSelected3d) {
+          e.preventDefault();
+          if (selectedLayer.type === 'three3d') {
+            const nextDist = Math.max(7, Math.min(22, Number(((selectedLayer.cameraDistance ?? 13) + (e.deltaY > 0 ? 0.6 : -0.6)).toFixed(1))));
+            onUpdateLayer(selectedLayer.id, { cameraDistance: nextDist }, true);
+          } else {
+            const nextZoom = Math.max(0.5, Math.min(2.2, Number(((selectedLayer.zoom ?? 1.05) + (e.deltaY < 0 ? 0.08 : -0.08)).toFixed(2))));
+            onUpdateLayer(selectedLayer.id, { zoom: nextZoom }, true);
+          }
+          return;
+        }
+        handleWheel(e);
+      }}
       onDragOver={(e) => {
         e.preventDefault();
         setIsDragOverFile(true);
@@ -616,14 +779,58 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       onDragLeave={() => setIsDragOverFile(false)}
       onDrop={handleDrop}
     >
-      {/* Floating Contextual Quick-Action Toolbar */}
-      {selectedLayer && (
+      {/* Floating Contextual Quick-Action Toolbar (Multi-Select OR Single Layer) */}
+      {isMultiSelect ? (
+        <div className="floating-action-bar" onPointerDown={(e) => e.stopPropagation()}>
+          <span className="floating-layer-tag">{multiSelectedLayers.length} layer selezionati</span>
+          <div className="divider-v" />
+          <button className="icon-btn" title="Allinea a sinistra" onClick={() => alignSelectedLayers('left')}>
+            <AlignStartVertical size={13} />
+          </button>
+          <button className="icon-btn" title="Allinea centro X" onClick={() => alignSelectedLayers('center-x')}>
+            <AlignCenterHorizontal size={13} />
+          </button>
+          <button className="icon-btn" title="Allinea a destra" onClick={() => alignSelectedLayers('right')}>
+            <AlignEndVertical size={13} />
+          </button>
+          <div className="divider-v" />
+          <button className="icon-btn" title="Allinea in alto" onClick={() => alignSelectedLayers('top')}>
+            <AlignStartHorizontal size={13} />
+          </button>
+          <button className="icon-btn" title="Allinea centro Y" onClick={() => alignSelectedLayers('center-y')}>
+            <AlignCenterVertical size={13} />
+          </button>
+          <button className="icon-btn" title="Allinea in basso" onClick={() => alignSelectedLayers('bottom')}>
+            <AlignEndHorizontal size={13} />
+          </button>
+          <div className="divider-v" />
+          <button className="icon-btn" title="Duplica tutti" onClick={() => onDuplicateLayersMany?.(activeMultiIds)}>
+            <Copy size={13} />
+          </button>
+          <button className="icon-btn" title="Elimina tutti" onClick={() => onDeleteLayersMany?.(activeMultiIds)}>
+            <Trash2 size={13} />
+          </button>
+        </div>
+      ) : selectedLayer ? (
         <div
           className="floating-action-bar"
           onPointerDown={(e) => e.stopPropagation()}
         >
           <span className="floating-layer-tag">{selectedLayer.name}</span>
           <div className="divider-v" />
+          {isSelected3d && (
+            <>
+              <button
+                className={`btn ${orbit3dMode ? 'btn-blue' : 'btn-outline'}`}
+                style={{ height: 24, padding: '0 8px', fontSize: 11 }}
+                onClick={() => setOrbit3dMode((v) => !v)}
+                title="Trascina sul canvas per ruotare in tempo reale la telecamera o il modello 3D"
+              >
+                <Orbit size={12} /> {orbit3dMode ? 'Esci Orbita 3D' : 'Orbita 3D'}
+              </button>
+              <div className="divider-v" />
+            </>
+          )}
           <button
             className="icon-btn"
             disabled={selectedLayer.locked}
@@ -710,7 +917,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
             <Trash2 size={13} />
           </button>
         </div>
-      )}
+      ) : null}
 
       <div
         className="stage-shell"
@@ -1009,6 +1216,9 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                   <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('three3d')}>
                     <Box size={13} /> Mondo 3D
                   </button>
+                  <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('prop3d')}>
+                    <Cuboid size={13} /> Prop 3D
+                  </button>
                   <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('text')}>
                     <Type size={13} /> Titolo 3D
                   </button>
@@ -1039,7 +1249,48 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
             <div className="snap-guide-h" style={{ top: Math.round(snapLines.y * scale) }} />
           )}
 
-          {selectedLayer && selectedLayer.visible && (
+          {marquee && (
+            <div
+              className="marquee-box"
+              style={{
+                left: marquee.x * scale,
+                top: marquee.y * scale,
+                width: marquee.w * scale,
+                height: marquee.h * scale,
+              }}
+            />
+          )}
+
+          {orbit3dMode && isSelected3d && (
+            <div
+              className="orbit3d-capture-overlay"
+              onPointerDown={startOrbit3d}
+            >
+              <div className="orbit3d-banner">
+                <Orbit size={13} /> Modalità Orbita 3D ({selectedLayer.name}) · Trascina per ruotare · Rotella per zoom
+              </div>
+            </div>
+          )}
+
+          {isMultiSelect &&
+            multiSelectedLayers.map((ml) =>
+              ml.visible ? (
+                <div
+                  key={`ms-${ml.id}`}
+                  className="selection-box multi-sel-box"
+                  style={{
+                    left: ml.x * scale,
+                    top: ml.y * scale,
+                    width: ml.width * scale,
+                    height: ml.height * scale,
+                    transform: `rotate(${ml.rotation || 0}deg)`,
+                  }}
+                  onPointerDown={(e) => startMove(e, ml)}
+                />
+              ) : null
+            )}
+
+          {!isMultiSelect && selectedLayer && selectedLayer.visible && !orbit3dMode && (
             <div
               className={`selection-box ${selectedLayer.locked ? 'locked' : ''}`}
               style={{
@@ -1176,69 +1427,8 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         <span className="sep">·</span>
         <span>{scene.layers.length} layers</span>
         <span className="sep">·</span>
-        <span>Ctrl+V incolla PNG · Spazio+Trascina pan · Tasto destro menu</span>
+        <span>Ctrl+K Comandi · Shift+Click multi-selezione · Ctrl+V incolla PNG · Spazio pan</span>
       </div>
-
-      {/* Upgraded Roblox Discover Feed Comparison Preview (Desktop + Mobile scale!) */}
-      {showDiscoverPreview && (
-        <div className="discover-card-float discover-wide" onPointerDown={(e) => e.stopPropagation()}>
-          <div className="discover-card-head">
-            <span>Roblox Discover Feed (Desktop + Mobile)</span>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
-              {typeof auditScore === 'number' && (
-                <span className="discover-score-pill">CTR {auditScore}/100</span>
-              )}
-              <button className="icon-btn" onClick={onCloseDiscoverPreview} title="Chiudi">
-                <X size={13} />
-              </button>
-            </div>
-          </div>
-
-          <div className="discover-grid-sim">
-            {/* Your Thumbnail (Desktop Size) */}
-            <div className="discover-tile main-tile">
-              <div
-                className="discover-card-img"
-                style={{ aspectRatio: `${scene.width} / ${scene.height}` }}
-              >
-                {discoverThumbUrl ? (
-                  <img src={discoverThumbUrl} alt="Feed preview" />
-                ) : (
-                  <div className="discover-loading">Rendering...</div>
-                )}
-              </div>
-              <div className="discover-card-name">{scene.name}</div>
-              <div className="discover-card-meta">
-                <span><ThumbsUp size={10} /> 96%</span>
-                <span><Users size={10} /> 24.8K</span>
-              </div>
-            </div>
-
-            {/* Simulated Competitor Card + Mobile Mini Test */}
-            <div className="discover-side-col">
-              <div className="discover-tile mock-tile">
-                <div className="discover-mock-art" />
-                <div className="discover-card-name" style={{ opacity: 0.55 }}>Competitor Game</div>
-                <div className="discover-card-meta">
-                  <span><ThumbsUp size={10} /> 89%</span>
-                  <span><Users size={10} /> 11.2K</span>
-                </div>
-              </div>
-
-              <div className="discover-mobile-box">
-                <span style={{ fontSize: 9.5, color: 'var(--text-muted)' }}>Mobile Card (leggibilità)</span>
-                <div className="discover-mobile-thumb">
-                  {discoverThumbUrl ? (
-                    <img src={discoverThumbUrl} alt="Mobile preview" />
-                  ) : (
-                    <div className="discover-loading" style={{ fontSize: 9 }}>...</div>
-                  )}
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 });

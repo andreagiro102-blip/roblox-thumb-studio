@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BloxThumb Studio — Official MCP Server v4.0 (stdio)
+ * BloxThumb Studio — Official MCP Server v5.0 (stdio)
  *
  * Designed specifically for effortless AI-Agent orientation & creative control:
  * - Built-in MCP `instructions`, MCP Resources (`bloxthumb://guide`, `bloxthumb://scene`, `bloxthumb://catalog`),
@@ -27,10 +27,12 @@ import {
   COLOR_GRADE_PRESETS,
   FONTS,
   FRAME_TYPES,
+  ICONIC_ROBLOX_ASSETS,
   LAYOUT_ARCHETYPES,
   LAYER_FIELD_GUIDE,
   POPULAR_AVATARS,
   PRESETS,
+  PROP_3D_PRESETS,
   SEMANTIC_SLOTS,
   SHAPE_TYPES,
   TEXT_STYLE_PRESETS,
@@ -44,7 +46,7 @@ import {
 import { analyzeSceneLayout, autoFixSceneIssues } from '../shared/sceneAnalysis.js';
 import { composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
 import { TEMPLATES } from '../shared/templates.js';
-import { getRobloxAvatarUrl, getRobloxGameIconUrl } from './roblox.js';
+import { getRobloxAssetThumbnailUrl, getRobloxAvatarUrl, getRobloxGameIconUrl } from './roblox.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -52,17 +54,17 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const ACTIVE_SCENE_FILE = path.join(ROOT_DIR, 'thumbnails', 'active.scene.json');
 const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
 
-const SERVER_INSTRUCTIONS = `BloxThumb Studio is an AI-First Roblox Thumbnail & Game Icon Studio.
+const SERVER_INSTRUCTIONS = `BloxThumb Studio v5 is an AI-First Roblox Thumbnail & Game Icon Studio with PBR Three.js 3D worlds, 10 standalone 3D PBR Roblox Props (+ custom .GLB/.OBJ), official Roblox Avatars & Catalog UGC Items, ASCII Spatial Occupancy Grids, and Guided Vision.
 
 QUICK ORIENTATION (READ BEFORE ACTING):
 1. Coordinate system: Origin (0,0) is top-left in native canvas pixels (default 1920x1080 or 512x512).
 2. Z-order: layers[0] is BOTTOM (3D world backdrop), layers[last] is TOP (3D headline text & badges). Always place readability fade frames BEHIND text layers.
 3. Fastest way to create a high-CTR thumbnail:
-   - Call bloxthumb_get_guide if you want the full enum & slot reference.
-   - Call bloxthumb_compose_scene with layout ('hero-right'|'hero-left'|'versus-split'|'center-icon'|'top-headline'|'vertical-poster'), world (12 Three.js worlds), title, badge, heroUser, etc. -> builds a balanced, safe-zone-compliant scene in ONE call!
-   - Refine surgically using bloxthumb_batch_edit, bloxthumb_add_layer (accepts semantic slot!), bloxthumb_update_layer, or bloxthumb_align_layer.
+   - Call bloxthumb_get_guide for full enum & slot reference.
+   - Call bloxthumb_compose_scene with layout ('hero-right'|'hero-left'|'versus-split'|'center-icon'|'top-headline'|'vertical-poster'), world (12 PBR Three.js worlds), title, badge, heroUser, and optional prop3d ('mythic-sword'|'pet-egg'|'pet-dragon'|'pet-cat'|'treasure-chest'|'dominus-crown'|'gem-cluster'|'mystery-crate'|'trophy-cup') or robloxAssetId -> builds a balanced, safe-zone-compliant scene in ONE call!
+   - Refine surgically using bloxthumb_batch_edit, bloxthumb_add_3d_prop, bloxthumb_fetch_roblox_asset, bloxthumb_add_layer (accepts semantic slot!), bloxthumb_update_layer, or bloxthumb_align_layer.
 4. Spatial & Visual verification loop (CRITICAL):
-   - Call bloxthumb_audit_scene to get deterministic bounding-box zones, CTR score (0-100), and overlap/clipping warnings.
+   - Call bloxthumb_audit_scene to get deterministic bounding-box zones, a 16x9 ASCII visualGrid occupancy map, CTR score (0-100), and overlap/clipping warnings.
    - Call bloxthumb_render_preview({ withGuides: true }) to visually inspect the real WebGL+DOM render WITH pixel rulers, safe zones, and layer ID bounding boxes drawn on top so you can nudge exact layer IDs!
    - Fix issues (or call bloxthumb_autofix_scene), verify clean preview ({ withGuides: false }), then export with bloxthumb_export_thumbnail.`;
 
@@ -123,8 +125,14 @@ ${LAYOUT_ARCHETYPES.map((a) => `- \`${a.id}\`: ${a.label} — ${a.bestFor}`).joi
 ## Semantic Slots (for add_layer & align_layer)
 \`${SEMANTIC_SLOTS.join('`, `')}\`
 
-## 12 Three.js 3D Worlds
+## 12 Three.js 3D Worlds (PBR RoomEnvironment + Volumetric Atmosphere)
 ${THREE_SCENE_PRESETS.map((w) => `- \`${w.id}\` (${w.genre}): ${w.label}`).join('\n')}
+
+## 10 Standalone PBR 3D Roblox Hero Props (\`prop3d\`)
+${PROP_3D_PRESETS.map((p) => `- \`${p.id}\` (${p.genre}): ${p.label}`).join('\n')}
+
+## Verified Iconic Roblox Catalog / UGC Assets (\`robloxAssetId\`)
+${ICONIC_ROBLOX_ASSETS.map((a) => `- \`${a.slug}\` (ID \`${a.id}\`): ${a.label}`).join('\n')}
 
 ## Color Grades
 \`${COLOR_GRADE_PRESETS.map((c) => c.id).join('`, `')}\`
@@ -182,6 +190,13 @@ const TOOLS = [
         },
         heroType: { type: 'string', enum: ['full', 'bust', 'headshot'], default: 'full' },
         rivalUser: { type: 'string', description: 'Second Roblox username/UserId (used in versus-split layout).' },
+        prop3d: {
+          description: 'Optional PBR 3D Roblox Prop string (e.g. "pet-dragon", "mythic-sword", "treasure-chest", "pet-egg", "dominus-crown") or object { propType, slot?, primaryColor?, accentColor? }.',
+        },
+        robloxAssetId: {
+          type: 'string',
+          description: 'Optional Roblox Catalog/UGC Asset ID (e.g. "21070012" Dominus Empyreus, "1365767" Valkyrie Helm).',
+        },
         textStyle: {
           type: 'string',
           enum: TEXT_STYLE_PRESETS.map((t) => t.id),
@@ -293,7 +308,7 @@ const TOOLS = [
       type: 'object',
       required: ['type'],
       properties: {
-        type: { type: 'string', enum: ['three3d', 'image', 'text', 'badge', 'shape', 'frame', 'vfx', 'code'] },
+        type: { type: 'string', enum: ['three3d', 'prop3d', 'image', 'text', 'badge', 'shape', 'frame', 'vfx', 'code'] },
         slot: {
           type: 'string',
           enum: SEMANTIC_SLOTS,
@@ -401,6 +416,41 @@ const TOOLS = [
     },
   },
   {
+    name: 'bloxthumb_add_3d_prop',
+    description:
+      'Add a transparent-background Three.js PBR 3D Roblox Hero Prop (mythic-sword, pet-egg, pet-dragon, pet-cat, treasure-chest, dominus-crown, gem-cluster, mystery-crate, trophy-cup, or custom .GLB/.OBJ) directly into a semantic slot.',
+    inputSchema: {
+      type: 'object',
+      required: ['propType'],
+      properties: {
+        propType: { type: 'string', enum: PROP_3D_PRESETS.map((p) => p.id) },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'prop-corner' },
+        primaryColor: { type: 'string' },
+        accentColor: { type: 'string' },
+        secondaryColor: { type: 'string' },
+        yaw: { type: 'number' },
+        pitch: { type: 'number' },
+        zoom: { type: 'number' },
+        layerProps: { type: 'object' },
+      },
+    },
+  },
+  {
+    name: 'bloxthumb_fetch_roblox_asset',
+    description:
+      'Fetch any official Roblox Catalog / UGC item thumbnail by numeric Asset ID or iconic slug (dominus, dominus-gold, valkyrie, darkheart, illumina, domino-crown, ban-hammer, bloxy-cola) and drop it cleanly onto the canvas.',
+    inputSchema: {
+      type: 'object',
+      required: ['idOrSlug'],
+      properties: {
+        idOrSlug: { type: 'string', description: 'Numeric Roblox Asset ID or slug (e.g. "dominus", "valkyrie", "21070012").' },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'prop-corner' },
+        addToScene: { type: 'boolean', default: true },
+        layerProps: { type: 'object' },
+      },
+    },
+  },
+  {
     name: 'bloxthumb_snapshot',
     description:
       'Save/list/load/delete named A/B thumbnail variants & projects, or undo/redo recent agent changes.',
@@ -492,7 +542,7 @@ const PROMPTS = [
 ];
 
 const server = new Server(
-  { name: 'bloxthumb-studio', version: '4.0.0' },
+  { name: 'bloxthumb-studio', version: '5.0.0' },
   {
     capabilities: { tools: {}, resources: {}, prompts: {} },
     instructions: SERVER_INSTRUCTIONS,
@@ -955,6 +1005,48 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       } catch {
         const info = await getRobloxGameIconUrl(args.id, 512);
         return { content: [{ type: 'text', text: JSON.stringify({ game: info }, null, 2) }] };
+      }
+    }
+
+    if (name === 'bloxthumb_add_3d_prop') {
+      try {
+        const data = await bridgeRequest('/api/agent/prop3d', {
+          method: 'POST',
+          body: { ...args, agentName },
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      } catch {
+        const scene = readSceneDisk();
+        const box = resolveSlotBox(args.slot || 'prop-corner', scene.width, scene.height);
+        const created = createDefaultLayer('prop3d', {
+          name: `3D ${args.propType || 'prop'}`,
+          propType: args.propType || 'pet-dragon',
+          ...(box || {}),
+          ...(args.layerProps || {}),
+        });
+        scene.layers.push(created);
+        writeSceneDisk(scene);
+        return { content: [{ type: 'text', text: JSON.stringify({ savedToDisk: true, layer: created }, null, 2) }] };
+      }
+    }
+
+    if (name === 'bloxthumb_fetch_roblox_asset') {
+      try {
+        const data = await bridgeRequest('/api/agent/asset', {
+          method: 'POST',
+          body: {
+            idOrSlug: args.idOrSlug,
+            slot: args.slot || 'prop-corner',
+            addToScene: args.addToScene ?? true,
+            layerProps: args.layerProps || {},
+            agentName,
+          },
+        });
+        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+      } catch {
+        const preset = ICONIC_ROBLOX_ASSETS.find((a) => a.slug === String(args.idOrSlug).toLowerCase());
+        const info = await getRobloxAssetThumbnailUrl(preset ? preset.id : args.idOrSlug, 420);
+        return { content: [{ type: 'text', text: JSON.stringify({ asset: info }, null, 2) }] };
       }
     }
 

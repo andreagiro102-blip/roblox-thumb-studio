@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { ThreeSceneLayer } from './ThreeSceneLayer';
+import { ThreePropLayer } from './ThreePropLayer';
 import { VfxLayer } from './VfxLayer';
 import { resolveApiUrl } from '../services/bridgeApi';
 
@@ -58,6 +59,146 @@ function renderShapeSvg(layer) {
         }}
       >
         {layer.label || 'SECRET 0.01%'}
+      </div>
+    );
+  }
+
+  if (type === 'boss-hp-bar') {
+    const bw = Math.max(4, Math.round(sw * 0.65));
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: 999,
+          background: '#0d0f18',
+          border: `${bw}px solid ${stroke}`,
+          padding: 6,
+          boxShadow: '0 14px 32px rgba(0,0,0,0.72), inset 0 4px 10px rgba(0,0,0,0.85)',
+          position: 'relative',
+          overflow: 'hidden',
+          display: 'flex',
+          alignItems: 'center',
+          pointerEvents: 'none',
+        }}
+      >
+        <div
+          style={{
+            width: '78%',
+            height: '100%',
+            borderRadius: 999,
+            background: `linear-gradient(180deg, ${fill1} 0%, ${fill2} 100%)`,
+            boxShadow: `inset 0 6px 0 rgba(255,255,255,0.3), 0 0 24px ${fill1}`,
+          }}
+        />
+        <div
+          style={{
+            position: 'absolute',
+            inset: 0,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontFamily: "'Lilita One', Impact, sans-serif",
+            fontSize: `${Math.max(22, Math.round((layer.height || 90) * 0.44))}px`,
+            letterSpacing: '0.04em',
+            color: layer.textColor || '#ffffff',
+            WebkitTextStroke: '4px #090b14',
+            paintOrder: 'stroke fill',
+            textShadow: '0 4px 0 rgba(0,0,0,0.75)',
+            textTransform: 'uppercase',
+            whiteSpace: 'nowrap',
+          }}
+        >
+          {layer.label || 'BOSS HP · 999M'}
+        </div>
+      </div>
+    );
+  }
+
+  if (type === 'rarity-pill') {
+    const bw = Math.max(4, Math.round(sw * 0.6));
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: 20,
+          background: `linear-gradient(135deg, ${fill1} 0%, ${fill2} 100%)`,
+          border: `${bw}px solid ${stroke}`,
+          boxShadow: `inset 0 6px 0 rgba(255,255,255,0.36), 0 12px 30px rgba(0,0,0,0.65)${
+            layer.glowColor && layer.glowBlur > 0 ? `, 0 0 ${layer.glowBlur}px ${layer.glowColor}` : ''
+          }`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          padding: '0 22px',
+          fontFamily: "'Lilita One', Impact, sans-serif",
+          fontSize: `${Math.max(24, Math.round((layer.height || 100) * 0.46))}px`,
+          letterSpacing: '0.05em',
+          color: layer.textColor || '#ffffff',
+          WebkitTextStroke: '4px rgba(0,0,0,0.85)',
+          paintOrder: 'stroke fill',
+          textShadow: '0 5px 0 rgba(0,0,0,0.65)',
+          textTransform: 'uppercase',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+        }}
+      >
+        {layer.label || 'MYTHIC · 0.001%'}
+      </div>
+    );
+  }
+
+  if (type === 'robux-tag') {
+    const bw = Math.max(4, Math.round(sw * 0.6));
+    const h = layer.height || 96;
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: 22,
+          background: `linear-gradient(180deg, ${fill1 || '#22c55e'} 0%, ${fill2 || '#15803d'} 100%)`,
+          border: `${bw}px solid ${stroke}`,
+          boxShadow: 'inset 0 6px 0 rgba(255,255,255,0.34), 0 14px 28px rgba(0,0,0,0.65)',
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 14,
+          padding: '0 24px',
+          fontFamily: "'Lilita One', Impact, sans-serif",
+          fontSize: `${Math.max(24, Math.round(h * 0.48))}px`,
+          color: layer.textColor || '#ffffff',
+          WebkitTextStroke: '4px #07120a',
+          paintOrder: 'stroke fill',
+          textShadow: '0 4px 0 rgba(0,0,0,0.6)',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+        }}
+      >
+        <span
+          style={{
+            width: Math.round(h * 0.42),
+            height: Math.round(h * 0.42),
+            border: '4px solid #ffffff',
+            borderRadius: 6,
+            display: 'inline-flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
+            boxShadow: '0 3px 0 rgba(0,0,0,0.45)',
+          }}
+        >
+          <span
+            style={{
+              width: Math.round(h * 0.16),
+              height: Math.round(h * 0.16),
+              background: '#ffffff',
+              borderRadius: 2,
+            }}
+          />
+        </span>
+        <span>{layer.label || 'FREE REWARD'}</span>
       </div>
     );
   }
@@ -250,6 +391,12 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
   const resolvedImageSrc = useMemo(() => {
     if (layer.type !== 'image') return '';
     if (layer.src) return layer.src;
+    if (layer.robloxAssetId) {
+      return resolveApiUrl(
+        bridgeUrl,
+        `/api/roblox/asset-img/${encodeURIComponent(layer.robloxAssetId)}/420.png`
+      );
+    }
     if (layer.robloxGameId) {
       return resolveApiUrl(
         bridgeUrl,
@@ -265,7 +412,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
       );
     }
     return '';
-  }, [layer.type, layer.src, layer.robloxUser, layer.robloxType, layer.robloxGameId, bridgeUrl]);
+  }, [layer.type, layer.src, layer.robloxUser, layer.robloxType, layer.robloxGameId, layer.robloxAssetId, bridgeUrl]);
 
   useEffect(() => {
     setImgError(false);
@@ -273,6 +420,10 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
 
   if (layer.type === 'three3d') {
     return <ThreeSceneLayer layer={layer} />;
+  }
+
+  if (layer.type === 'prop3d') {
+    return <ThreePropLayer layer={layer} />;
   }
 
   if (layer.type === 'vfx') {
@@ -507,6 +658,25 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
         >
           <span>{content}</span>
         </div>
+
+        {layer.glossy && (
+          <div
+            aria-hidden="true"
+            style={{
+              ...baseTypo,
+              position: 'absolute',
+              inset: 0,
+              background:
+                'linear-gradient(180deg, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.18) 38%, rgba(255,255,255,0) 44%)',
+              WebkitBackgroundClip: 'text',
+              backgroundClip: 'text',
+              WebkitTextFillColor: 'transparent',
+              pointerEvents: 'none',
+            }}
+          >
+            <span>{content}</span>
+          </div>
+        )}
       </div>
     );
   }

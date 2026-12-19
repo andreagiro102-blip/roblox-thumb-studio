@@ -43,38 +43,46 @@ This tool is AI-FIRST: you do 90% of the creative composition, lighting, 3D worl
    - cameraAngle (-1.4..1.4), cameraHeight (1.2..9), cameraDistance (7..22), cameraTargetX (-4..4), cameraTargetY (0..6), fov (30..75), exposure (0.8..1.8), seed (int)
    - Set x:0, y:0, width:canvasWidth, height:canvasHeight, locked:true
 
-2. "image" — Real 3D Roblox Avatar Render, Official Roblox Game Icon, OR Custom PNG
+2. "prop3d" — Transparent-Background Three.js PBR 3D Hero Prop (studio reflections + 3-point rim lighting! Draggable anywhere on canvas!)
+   - propType (10 presets):
+     "mythic-sword" (glowing katana/energy blade) | "pet-egg" (simulator glossy egg) | "pet-dragon" (blocky dragon pet) |
+     "pet-cat" (blocky cat pet) | "treasure-chest" (open gold chest with gems) | "dominus-crown" (royal spiked crown) |
+     "gem-cluster" (radiant faceted crystals) | "mystery-crate" (neon sci-fi loot box) | "trophy-cup" (gold trophy) | "custom-model"
+   - primaryColor, accentColor, secondaryColor (hex), yaw (-3.14..3.14), pitch (-1.2..1.2), roll (-1.2..1.2), zoom (0.6..1.8), metalness (0..1), exposure (0.8..1.9), rimLightColor, rimLightSize (0..48)
+
+3. "image" — Real 3D Roblox Avatar Render, Official Roblox Catalog/UGC Item, Game Icon, OR Custom PNG
    - robloxUser: any real Roblox username or UserId (e.g. "TanqR", "KreekCraft", "Builderman", "Shedletsky", "mrflimflam", "Roblox")
    - robloxType: "full" | "bust" | "headshot"
+   - OR robloxAssetId: numeric Roblox Catalog/UGC Asset ID (iconic verified IDs: "21070012" Dominus Empyreus, "138932314" Dominus Aureus, "1365767" Valkyrie Helm, "16895215" Darkheart, "16641274" Illumina, "1031429" Domino Crown, "10468797" Ban Hammer, "10472779" Bloxy Cola)
    - OR robloxGameId: numeric Roblox Universe/Place ID for official game icon
    - OR src: existing data URL / image URL (preserve "__KEEP_UPLOADED_IMAGE_<id>__" unchanged!)
    - brightness (1.06), contrast (1.14), saturate (1.2), hueRotate (-180..180), rimLightColor ("#00e5ff"), rimLightSize (24..38), rimLight2Color ("#ff2a85"), rimLight2Size (0..32), bottomFade (0..0.4 smooth bottom blend!), strokeWidth (0..8), strokeColor ("#ffffff"), borderRadius (0)
    - shadow: { enabled: true, color: "rgba(0,0,0,0.8)", blur: 36, offsetX: 0, offsetY: 22 }
 
-3. "text" — Pro 3D-Extruded Roblox GFX Typography
+4. "text" — Pro 3D-Extruded Roblox GFX Typography
    - text (keep short & punchy: 2-4 words!), fontFamily ("Lilita One"|"Titan One"|"Fredoka"|"Bangers"|"Luckiest Guy"|"Bungee"|"Montserrat"|"Rubik"|"Oswald")
-   - fontSize (170..240 on 1920x1080; 78..116 on 512x512; 120..170 on 1080x1920), fontWeight (900), letterSpacing (2), lineHeight (0.9), align ("left"|"center"|"right"), uppercase (true)
+   - fontSize (170..240 on 1920x1080; 78..116 on 512x512; 120..170 on 1080x1920), fontWeight (900), letterSpacing (2), lineHeight (0.9), align ("left"|"center"|"right"), uppercase (true), glossy (true for studio top sheen!)
    - fillStart, fillMid, fillEnd (vibrant 3-stop gradient hex colors)
    - strokeColor ("#070912"), strokeWidth (18..26 on 1080p, 10..14 on 512px), outerStrokeWidth (0..6), outerStrokeColor ("rgba(255,255,255,0.28)")
    - extrudeDepth (12..20 on 1080p), extrudeColor ("#04122b"), skewX (-7..0), perspectiveTilt (-14..14), glowColor, glowBlur (24..36)
 
-4. "badge" — Impact Tag ("UPDATE 15", "99% FAIL", "10X LUCK", "NEW BOSS")
+5. "badge" — Impact Tag ("UPDATE 15", "99% FAIL", "10X LUCK", "NEW BOSS")
    - text, badgeStyle ("slanted"|"pill"|"ribbon"|"burst"), bgStart, bgEnd, textColor, borderColor, borderWidth (6), fontSize (36..52), fontFamily ("Lilita One")
 
-5. "shape" — Vector GFX Callouts & Graphic Accents
-   - shapeType: "arrow-curve" | "arrow-straight" | "starburst" | "vs-divider" | "stat-card" | "circle-ring" | "speech-bubble"
-   - fillColor, fillEnd, strokeColor, strokeWidth (8..12), label (optional short text inside), textColor, glowColor, glowBlur
+6. "shape" — Vector GFX Callouts & Roblox HUD Elements
+   - shapeType: "arrow-curve" | "arrow-straight" | "starburst" | "vs-divider" | "stat-card" | "circle-ring" | "speech-bubble" | "boss-hp-bar" | "rarity-pill" | "robux-tag"
+   - fillColor, fillEnd, strokeColor, strokeWidth (8..12), label (short text inside, e.g. "BOSS HP · 999M", "MYTHIC · 0.001%", "FREE REWARD"), textColor, glowColor, glowBlur
 
-6. "frame" — Readability Gradients & Framing Overlays (x:0, y:0, width:canvasWidth, height:canvasHeight)
+7. "frame" — Readability Gradients & Framing Overlays (x:0, y:0, width:canvasWidth, height:canvasHeight)
    - frameType: "bottom-fade" | "side-fade-left" | "cinema-bars" | "neon-border" | "spotlight"
    - color ("#050814"), accentColor ("#00d8ff"), intensity (0.5..0.85), thickness (10..20)
    - IMPORTANT: Place darkening readability frames BEHIND text/badge layers in layers[]!
 
-7. "vfx" — Cinematic Lighting & Particles
+8. "vfx" — Cinematic Lighting & Particles
    - fxType: "glow-orb" | "sunburst" | "speedlines" | "embers" | "lightning" | "bokeh" | "lens-flare" | "vignette" | "anime-impact" | "confetti" | "snow-mist" | "halftone"
    - color, secondaryColor, intensity (0.4..0.95), count (20..90), seed (int), blendMode ("screen" or "normal" for vignette/confetti)
 
-8. "code" — Bespoke custom HTML/SVG layer when you need custom UI bars, counters, or graphics not covered above
+9. "code" — Bespoke custom HTML/SVG layer when you need custom UI bars, counters, or graphics not covered above
    - html, css (self-contained, sized to 100% x 100% of its layer box)
 
 ## COMPOSITION & ROBLOX CTR BEST PRACTICES
@@ -106,6 +114,9 @@ export function buildScenePrompt({
   if (currentScene) {
     const audit = analyzeSceneLayout(currentScene);
     parts.push(`- Spatial CTR Audit: ${audit.score}/100 (Grade ${audit.grade}), ${audit.issues.length} issue(s).`);
+    if (audit.visualGrid?.rows?.length) {
+      parts.push(`- Spatial Canvas Grid (${audit.visualGrid.legend}):\n\`\`\`\n${audit.visualGrid.rows.join('\n')}\n\`\`\``);
+    }
     if (audit.issues.length > 0) {
       parts.push(
         audit.issues

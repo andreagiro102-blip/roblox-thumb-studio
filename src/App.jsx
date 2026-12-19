@@ -1,19 +1,24 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  ChevronDown,
   ClipboardCopy,
   Code2,
+  Command,
   Cpu,
   Download,
   Eye,
+  FileJson,
   FilePlus2,
   Gauge,
   Grid,
   Magnet,
+  Package,
   Redo2,
   Save,
   Settings,
   Sparkles,
   Undo2,
+  Upload,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
@@ -33,6 +38,8 @@ import { LayersSidebar } from './components/LayersSidebar';
 import { AiStudioPanel } from './components/AiStudioPanel';
 import { AgentControlPanel } from './components/AgentControlPanel';
 import { CtrAuditPopover } from './components/CtrAuditPopover';
+import { CommandPalette } from './components/CommandPalette';
+import { CompareDiscoverModal } from './components/CompareDiscoverModal';
 import { CodeDrawer } from './components/CodeDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import {
@@ -54,6 +61,7 @@ import {
 export default function App() {
   const [scene, setScene] = useState(() => createEmptyScene());
   const [selectedId, setSelectedId] = useState(null);
+  const [selectedIds, setSelectedIds] = useState([]);
   const [history, setHistory] = useState(() => [createEmptyScene()]);
   const [historyIndex, setHistoryIndex] = useState(0);
 
@@ -67,6 +75,8 @@ export default function App() {
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showDiscoverPreview, setShowDiscoverPreview] = useState(false);
   const [showAuditPopover, setShowAuditPopover] = useState(false);
+  const [showCmdPalette, setShowCmdPalette] = useState(false);
+  const [showExportMenu, setShowExportMenu] = useState(false);
   const [zoomMode, setZoomMode] = useState('fit');
   const [customZoom, setCustomZoom] = useState(0.5);
   const [exporting, setExporting] = useState(false);
@@ -83,6 +93,7 @@ export default function App() {
   const [toast, setToast] = useState('');
 
   const canvasRef = useRef(null);
+  const bundleImportRef = useRef(null);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   const historyIndexRef = useRef(historyIndex);
@@ -362,9 +373,91 @@ export default function App() {
   );
 
   // Layer operations (selecting a layer NEVER steals focus from Right AI Chat!)
-  const handleSelectLayer = useCallback((id) => {
-    setSelectedId(id);
+  const handleSelectLayer = useCallback((id, { toggle = false } = {}) => {
+    if (!id) {
+      setSelectedId(null);
+      setSelectedIds([]);
+      return;
+    }
+    if (toggle) {
+      setSelectedIds((prev) => {
+        const exists = prev.includes(id);
+        const next = exists ? prev.filter((x) => x !== id) : [...prev, id];
+        setSelectedId(next[next.length - 1] || null);
+        return next;
+      });
+    } else {
+      setSelectedId(id);
+      setSelectedIds([id]);
+    }
   }, []);
+
+  const handleSelectMany = useCallback((ids) => {
+    const clean = Array.isArray(ids) ? ids.filter(Boolean) : [];
+    setSelectedIds(clean);
+    setSelectedId(clean[clean.length - 1] || null);
+  }, []);
+
+  const handleUpdateLayersBatch = useCallback(
+    (patchesById, commit = true) => {
+      if (!patchesById || Object.keys(patchesById).length === 0) return;
+      setScene((prev) => {
+        const next = {
+          ...prev,
+          layers: prev.layers.map((l) => (patchesById[l.id] ? { ...l, ...patchesById[l.id] } : l)),
+        };
+        if (commit) {
+          const cloned = structuredClone(next);
+          setHistory((h) => {
+            const updated = [...h.slice(0, historyIndexRef.current + 1), cloned].slice(-40);
+            setHistoryIndex(updated.length - 1);
+            return updated;
+          });
+          persistWorkspace(cloned);
+        }
+        return next;
+      });
+    },
+    [persistWorkspace]
+  );
+
+  const handleDeleteLayersMany = useCallback(
+    (ids) => {
+      const idSet = new Set(ids || []);
+      if (idSet.size === 0) return;
+      commitScene({
+        ...sceneRef.current,
+        layers: sceneRef.current.layers.filter((l) => !idSet.has(l.id)),
+      });
+      setSelectedId(null);
+      setSelectedIds([]);
+    },
+    [commitScene]
+  );
+
+  const handleDuplicateLayersMany = useCallback(
+    (ids) => {
+      const idSet = new Set(ids || []);
+      const targets = sceneRef.current.layers.filter((l) => idSet.has(l.id));
+      if (targets.length === 0) return;
+      const copies = targets.map((t) => ({
+        ...structuredClone(t),
+        id: uid(t.type),
+        name: `${t.name} copy`,
+        x: t.x + 28,
+        y: t.y + 28,
+        locked: false,
+      }));
+      commitScene({
+        ...sceneRef.current,
+        layers: [...sceneRef.current.layers, ...copies],
+      });
+      const newIds = copies.map((c) => c.id);
+      setSelectedIds(newIds);
+      setSelectedId(newIds[newIds.length - 1] || null);
+    },
+    [commitScene]
+  );
 
   const handleUpdateLayer = useCallback(
     (id, patch, commit = true) => {
@@ -433,6 +526,13 @@ export default function App() {
             width: Math.round(cur.width * 0.44),
             height: Math.round(cur.height * 0.85),
           }
+        : type === 'prop3d'
+        ? {
+            x: Math.round(cur.width * 0.44),
+            y: Math.round(cur.height * 0.24),
+            width: Math.round(Math.min(cur.width, cur.height) * 0.5),
+            height: Math.round(Math.min(cur.width, cur.height) * 0.5),
+          }
         : type === 'shape'
         ? {
             x: Math.round(cur.width * 0.36),
@@ -447,6 +547,7 @@ export default function App() {
       type === 'three3d' ? [layer, ...cur.layers] : [...cur.layers, layer];
     commitScene({ ...cur, layers: nextLayers });
     setSelectedId(layer.id);
+    setSelectedIds([layer.id]);
     setLeftTab('inspector');
   };
 
@@ -527,9 +628,93 @@ export default function App() {
   const handleReplaceImageFile = async (layerId, file) => {
     try {
       const dataUrl = await readFileAsDataUrl(file);
-      handleUpdateLayer(layerId, { src: dataUrl, robloxUser: '', robloxGameId: '' }, true);
+      handleUpdateLayer(layerId, { src: dataUrl, robloxUser: '', robloxGameId: '', robloxAssetId: '' }, true);
       showToast(`Immagine aggiornata: ${file.name}`);
     } catch {}
+  };
+
+  const handleUpload3dModelFile = async (layerId, file) => {
+    try {
+      const objectUrl = URL.createObjectURL(file);
+      const ext = file.name.toLowerCase().endsWith('.obj') ? 'obj' : 'glb';
+      if (layerId) {
+        handleUpdateLayer(
+          layerId,
+          { propType: 'custom-model', modelUrl: objectUrl, modelFormat: ext, name: file.name.replace(/\.[^.]+$/, '') },
+          true
+        );
+      } else {
+        handleAddLayer('prop3d', {
+          name: `3D ${file.name.replace(/\.[^.]+$/, '')}`,
+          propType: 'custom-model',
+          modelUrl: objectUrl,
+          modelFormat: ext,
+        });
+      }
+      showToast(`Modello 3D caricato: ${file.name}`);
+    } catch {
+      showToast('Errore caricamento modello 3D');
+    }
+  };
+
+  const handleExportBundle = () => {
+    const blob = new Blob([JSON.stringify(sceneRef.current, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.download = `${(sceneRef.current.name || 'bloxthumb-scene')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')}.bloxthumb.json`;
+    link.href = url;
+    link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    showToast('Progetto .bloxthumb.json esportato');
+  };
+
+  const handleImportBundleFile = async (file) => {
+    try {
+      const text = await file.text();
+      const parsed = normalizeScene(JSON.parse(text));
+      if (!parsed) throw new Error('JSON non valido');
+      commitScene(parsed);
+      setSelectedId(null);
+      setSelectedIds([]);
+      setZoomMode('fit');
+      showToast(`Importato progetto: ${parsed.name}`);
+    } catch (err) {
+      showToast(`Errore import JSON: ${err.message}`);
+    }
+  };
+
+  const handleExportRobloxKit = async () => {
+    if (!canvasRef.current || exporting) return;
+    setExporting(true);
+    const original = structuredClone(sceneRef.current);
+    const baseName = (original.name || 'roblox-thumb').toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    const targets = [
+      { suffix: '1920x1080-thumb', w: 1920, h: 1080 },
+      { suffix: '512x512-icon', w: 512, h: 512 },
+      { suffix: '1280x720-hd', w: 1280, h: 720 },
+    ];
+    try {
+      for (const t of targets) {
+        const adapted = reflowSceneToSize(original, t.w, t.h);
+        setScene(adapted);
+        await new Promise((r) => setTimeout(r, 380));
+        const dataUrl = await canvasRef.current.exportImage('png', 1);
+        const link = document.createElement('a');
+        link.download = `${baseName}-${t.suffix}.png`;
+        link.href = dataUrl;
+        link.click();
+        await new Promise((r) => setTimeout(r, 180));
+      }
+      setScene(original);
+      showToast('Kit Roblox esportato (16:9 + Icon 1:1 + 720p)');
+    } catch (err) {
+      setScene(original);
+      showToast(`Errore export kit: ${err.message}`);
+    } finally {
+      setExporting(false);
+    }
   };
 
   const handleUndo = useCallback(() => {
@@ -550,9 +735,14 @@ export default function App() {
     persistWorkspace(next);
   }, [history, historyIndex, persistWorkspace]);
 
-  // Global Keyboard Shortcuts (Figma-style)
+  // Global Keyboard Shortcuts (Figma-style + Ctrl+K Command Palette)
   useEffect(() => {
     const onKeyDown = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
+        e.preventDefault();
+        setShowCmdPalette((v) => !v);
+        return;
+      }
       const tag = document.activeElement?.tagName;
       if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
 
@@ -567,18 +757,25 @@ export default function App() {
         handleRedo();
         return;
       }
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && selectedId) {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'd' && (selectedIds.length > 0 || selectedId)) {
         e.preventDefault();
-        handleDuplicateLayer(selectedId);
+        if (selectedIds.length > 1) handleDuplicateLayersMany(selectedIds);
+        else handleDuplicateLayer(selectedId);
         return;
       }
-      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedId) {
+      if ((e.key === 'Delete' || e.key === 'Backspace') && (selectedIds.length > 0 || selectedId)) {
         e.preventDefault();
-        handleDeleteLayer(selectedId);
+        if (selectedIds.length > 1) handleDeleteLayersMany(selectedIds);
+        else handleDeleteLayer(selectedId);
         return;
       }
-      if (e.key === 'Escape' && selectedId) {
-        setSelectedId(null);
+      if (e.key === 'Escape') {
+        setShowExportMenu(false);
+        setShowAuditPopover(false);
+        if (selectedId || selectedIds.length > 0) {
+          setSelectedId(null);
+          setSelectedIds([]);
+        }
         return;
       }
       if (selectedId && ['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) {
@@ -593,7 +790,17 @@ export default function App() {
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [selectedId, handleUndo, handleRedo, handleDuplicateLayer, handleDeleteLayer, handleUpdateLayer]);
+  }, [
+    selectedId,
+    selectedIds,
+    handleUndo,
+    handleRedo,
+    handleDuplicateLayer,
+    handleDuplicateLayersMany,
+    handleDeleteLayer,
+    handleDeleteLayersMany,
+    handleUpdateLayer,
+  ]);
 
   // Global Ctrl+V Clipboard Image Paste (paste Roblox Studio / Blender screenshots right onto canvas!)
   useEffect(() => {
@@ -716,6 +923,7 @@ export default function App() {
 
           <select
             className="field-select"
+            style={{ width: 156, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
             value={activePresetId}
             onChange={(e) => {
               const p = PRESETS.find((x) => x.id === e.target.value);
@@ -725,7 +933,7 @@ export default function App() {
           >
             {PRESETS.map((p) => (
               <option key={p.id} value={p.id}>
-                {p.shortLabel} · {p.label}
+                {p.shortLabel} ({p.id === 'icon-1-1' ? '1:1' : p.id === 'vertical-9-16' ? '9:16' : '16:9'})
               </option>
             ))}
             {activePresetId === 'custom' && (
@@ -811,10 +1019,20 @@ export default function App() {
             </span>
           </button>
           <button
-            className={`btn ${showDiscoverPreview ? 'btn-active' : ''}`}
-            onClick={() => setShowDiscoverPreview((v) => !v)}
+            className="btn btn-outline"
+            onClick={() => setShowCmdPalette(true)}
+            title="Apri Command Palette (Ctrl+K)"
+            style={{ gap: 4, padding: '0 8px' }}
           >
-            <Eye size={13} /> Feed
+            <Command size={12} /> <span style={{ fontSize: 10.5, opacity: 0.75 }}>Ctrl+K</span>
+          </button>
+
+          <button
+            className={`btn ${showDiscoverPreview ? 'btn-active' : ''}`}
+            onClick={() => setShowDiscoverPreview(true)}
+            title="Simulatore Roblox Discover Feed + Confronto A/B"
+          >
+            <Eye size={13} /> Discover / A-B
           </button>
           <button
             className={`btn ${showCodeDrawer ? 'btn-active' : ''}`}
@@ -848,29 +1066,91 @@ export default function App() {
             {readyCliCount} CLI · {configuredKeysCount} Key
           </button>
 
-          <button
-            className="icon-btn"
-            disabled={exporting}
-            onClick={handleCopyPng}
-            title="Copia PNG negli appunti"
-          >
-            <ClipboardCopy size={14} />
-          </button>
-          <button
-            className="btn btn-outline"
-            disabled={exporting}
-            onClick={() => handleExport('jpg')}
-            title="Esporta JPG leggero (94%)"
-          >
-            JPG
-          </button>
-          <button
-            className="btn btn-primary"
-            disabled={exporting}
-            onClick={() => handleExport('png')}
-          >
-            <Download size={13} /> {exporting ? '...' : 'PNG'}
-          </button>
+          <input
+            ref={bundleImportRef}
+            type="file"
+            accept=".json,.bloxthumb.json"
+            style={{ display: 'none' }}
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleImportBundleFile(f);
+              e.target.value = '';
+            }}
+          />
+
+          <div className="export-dropdown-wrap">
+            <button
+              className="btn btn-primary"
+              disabled={exporting}
+              onClick={() => handleExport('png')}
+              title="Esporta subito PNG a risoluzione nativa"
+            >
+              <Download size={13} /> {exporting ? '...' : 'Esporta PNG'}
+            </button>
+            <button
+              className="btn btn-primary export-caret-btn"
+              disabled={exporting}
+              onClick={() => setShowExportMenu((v) => !v)}
+              title="Altre opzioni export (JPG, Kit Roblox 3 formati, .bloxthumb.json)"
+            >
+              <ChevronDown size={13} />
+            </button>
+
+            {showExportMenu && (
+              <div className="export-menu-popover" onMouseLeave={() => setShowExportMenu(false)}>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    handleExport('png');
+                  }}
+                >
+                  <Download size={12} /> PNG Alta Qualità ({scene.width}×{scene.height})
+                </button>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    handleExport('jpg');
+                  }}
+                >
+                  <Download size={12} /> JPG Leggero (94%)
+                </button>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    handleCopyPng();
+                  }}
+                >
+                  <ClipboardCopy size={12} /> Copia PNG negli Appunti
+                </button>
+                <div className="context-sep" />
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    handleExportRobloxKit();
+                  }}
+                >
+                  <Package size={12} /> Esporta Kit Roblox (16:9 + Icon 1:1 + 720p)
+                </button>
+                <div className="context-sep" />
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    handleExportBundle();
+                  }}
+                >
+                  <FileJson size={12} /> Salva Progetto (.bloxthumb.json)
+                </button>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    bundleImportRef.current?.click();
+                  }}
+                >
+                  <Upload size={12} /> Importa Progetto (.bloxthumb.json)
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
@@ -882,6 +1162,7 @@ export default function App() {
           onChangeTab={setLeftTab}
           scene={scene}
           selectedId={selectedId}
+          selectedIds={selectedIds}
           selectedLayer={selectedLayer}
           onSelect={handleSelectLayer}
           onAddLayer={handleAddLayer}
@@ -896,11 +1177,13 @@ export default function App() {
           onApplyTemplate={(tpl) => {
             commitScene(structuredClone(tpl.scene));
             setSelectedId(null);
+            setSelectedIds([]);
             setZoomMode('fit');
             showToast(`Caricato template: ${tpl.name}`);
           }}
           onUploadImageFile={handleUploadImageFile}
           onReplaceImageFile={handleReplaceImageFile}
+          onUpload3dModelFile={handleUpload3dModelFile}
           projects={projects}
           onSaveProject={handleSaveProject}
           onLoadProject={handleLoadProject}
@@ -915,11 +1198,16 @@ export default function App() {
             ref={canvasRef}
             scene={scene}
             selectedId={selectedId}
+            selectedIds={selectedIds}
             onSelect={handleSelectLayer}
+            onSelectMany={handleSelectMany}
             onUpdateLayer={handleUpdateLayer}
+            onUpdateLayersBatch={handleUpdateLayersBatch}
             onCommitHistory={handleCommitCurrentHistory}
             onDuplicateLayer={handleDuplicateLayer}
             onDeleteLayer={handleDeleteLayer}
+            onDeleteLayersMany={handleDeleteLayersMany}
+            onDuplicateLayersMany={handleDuplicateLayersMany}
             onMoveLayer={handleMoveLayer}
             onReorderLayerExtreme={handleReorderLayerExtreme}
             onOpenInspector={() => setLeftTab('inspector')}
@@ -928,6 +1216,7 @@ export default function App() {
             onQuickCompose={handleQuickCompose}
             onAskAiForLayer={handleAskAiForLayer}
             onDropImageFile={handleUploadImageFile}
+            onDrop3dModelFile={handleUpload3dModelFile}
             bridgeUrl={bridgeUrl}
             zoomMode={zoomMode}
             customZoom={customZoom}
@@ -937,9 +1226,6 @@ export default function App() {
             }}
             showSafeZones={showSafeZones}
             snapEnabled={snapEnabled}
-            showDiscoverPreview={showDiscoverPreview}
-            onCloseDiscoverPreview={() => setShowDiscoverPreview(false)}
-            auditScore={scene.layers.length > 0 ? audit.score : undefined}
           />
 
           {showAuditPopover && (
@@ -1025,7 +1311,12 @@ export default function App() {
               selectedLayer={selectedLayer}
               onApplyScene={handleApplyAiScene}
               onSaveCurrentVariant={(label) => handleSaveProject(label)}
+              onOpenCompareAb={() => setShowDiscoverPreview(true)}
               capturePreview={() => canvasRef.current?.capturePreviewDataUrl()}
+              captureGuidedPreview={async () => {
+                const r = await canvasRef.current?.renderForAgent('png', 0.55, true);
+                return r?.dataUrl || null;
+              }}
               externalPrompt={externalAiPrompt}
               onClearExternalPrompt={() => setExternalAiPrompt(null)}
             />
@@ -1050,6 +1341,38 @@ export default function App() {
           </div>
         </aside>
       </div>
+
+      {/* Command Palette (Ctrl+K) */}
+      <CommandPalette
+        open={showCmdPalette}
+        onClose={() => setShowCmdPalette(false)}
+        onQuickCompose={handleQuickCompose}
+        onAddLayer={handleAddLayer}
+        onResizeScene={handleResizeScene}
+        onUpdateScene={handleUpdateSceneProps}
+        onAutoFix={handleAutoFixLayout}
+        onNewBlank={() => handleNewBlankCanvas()}
+        onSaveProject={() => handleSaveProject()}
+        onOpenDiscoverCompare={() => setShowDiscoverPreview(true)}
+        onToggleSafeZones={() => setShowSafeZones((v) => !v)}
+        onToggleCode={() => setShowCodeDrawer((v) => !v)}
+        onExportPng={() => handleExport('png')}
+        onExportKit={handleExportRobloxKit}
+        onExportBundle={handleExportBundle}
+        onImportBundle={() => bundleImportRef.current?.click()}
+      />
+
+      {/* Roblox Discover Lab & A/B Split-Curtain Compare Modal */}
+      <CompareDiscoverModal
+        open={showDiscoverPreview}
+        onClose={() => setShowDiscoverPreview(false)}
+        scene={scene}
+        audit={audit}
+        projects={projects}
+        captureCurrentPreview={() => canvasRef.current?.capturePreviewDataUrl()}
+        onSaveVariant={() => handleSaveProject()}
+        onLoadVariant={handleLoadProject}
+      />
 
       {/* Settings Modal */}
       <SettingsModal

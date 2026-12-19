@@ -93,14 +93,14 @@ BLOXTHUMB_BRIDGE_URL = "${effectiveBridge}"`;
   }
 }`;
 
-  const cliExamples = `# Orientamento + composizione completa in 1 comando
+  const cliExamples = `# Orientamento + composizione 3D con Prop PBR in 1 comando
 node "${cliPath}" guide
-node "${cliPath}" compose --title "INFERNO BOSS" --world volcano-boss --hero TanqR --badge "UPDATE 15"
+node "${cliPath}" compose --title "MYTHIC PETS" --world floating-island --hero Builderman --prop pet-dragon --badge "10X LUCK"
 
-# Audit spaziale + screenshot con guide coordinate & ID layer
+# Aggiungi Item UGC ufficiale Roblox + Audit ASCII + Guided Vision
+node "${cliPath}" asset dominus --slot prop-corner
 node "${cliPath}" audit
 node "${cliPath}" render --guides --out .bloxthumb/guided.png
-node "${cliPath}" project save "Variante A"
 node "${cliPath}" export --name final-thumb`;
 
   const runSelfTest = async (withGuides = false) => {
@@ -229,12 +229,14 @@ node "${cliPath}" export --name final-thumb`;
         )}
       </div>
 
-      {/* Capabilities summary (v4.0 — 21 MCP tools + Resources + Prompts) */}
+      {/* Capabilities summary (v5.0 — 23 MCP tools + Resources + Prompts) */}
       <div className="agent-tools-grid">
         {[
           'get_guide',
           'compose_scene',
-          'audit_scene',
+          'add_3d_prop',
+          'fetch_roblox_asset',
+          'audit_scene (ASCII)',
           'autofix_scene',
           'batch_edit',
           'align_layer',
@@ -242,7 +244,6 @@ node "${cliPath}" export --name final-thumb`;
           'fetch_roblox_game',
           'snapshot',
           'render_preview (+guides)',
-          'set_format',
           'export_thumbnail',
         ].map((t) => (
           <span key={t} className="tool-chip">

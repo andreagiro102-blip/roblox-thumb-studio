@@ -50,6 +50,30 @@ export const LAYOUT_ARCHETYPES = [
   { id: 'vertical-poster', label: 'Vertical Poster (9:16 Shorts/TikTok)', bestFor: '1080x1920 vertical promos' },
 ];
 
+export const PROP_3D_PRESETS = [
+  { id: 'mythic-sword', label: 'Mythic Energy Katana', genre: 'Action / Anime' },
+  { id: 'pet-egg', label: 'Simulator Mythic Egg', genre: 'Pet Simulator' },
+  { id: 'pet-dragon', label: 'Blocky Dragon Pet', genre: 'Pet Simulator' },
+  { id: 'pet-cat', label: 'Blocky Cat Pet', genre: 'Pet Simulator' },
+  { id: 'treasure-chest', label: 'Legendary Gold Chest', genre: 'Tycoon / Loot' },
+  { id: 'dominus-crown', label: 'Royal Dominus Crown', genre: 'Boss / VIP' },
+  { id: 'gem-cluster', label: 'Radiant Gem Cluster', genre: 'Gems / Robux' },
+  { id: 'mystery-crate', label: 'Neon Mystery Crate', genre: 'Unboxing / Sci-Fi' },
+  { id: 'trophy-cup', label: 'Gold Championship Trophy', genre: 'Leaderboard / PvP' },
+  { id: 'custom-model', label: 'Custom 3D Model (.GLB/.OBJ)', genre: 'Roblox Studio / Blender' },
+];
+
+export const ICONIC_ROBLOX_ASSETS = [
+  { id: '21070012', slug: 'dominus', label: 'Dominus Empyreus' },
+  { id: '138932314', slug: 'dominus-gold', label: 'Dominus Aureus' },
+  { id: '1365767', slug: 'valkyrie', label: 'Valkyrie Helm' },
+  { id: '16895215', slug: 'darkheart', label: 'Darkheart Sword' },
+  { id: '16641274', slug: 'illumina', label: 'Illumina Sword' },
+  { id: '1031429', slug: 'domino-crown', label: 'Domino Crown' },
+  { id: '10468797', slug: 'ban-hammer', label: 'Ban Hammer' },
+  { id: '10472779', slug: 'bloxy-cola', label: 'Bloxy Cola' },
+];
+
 export const SEMANTIC_SLOTS = [
   'full-bleed',
   'title-left',
@@ -69,28 +93,36 @@ export const SEMANTIC_SLOTS = [
   'badge-top-center',
   'callout-center',
   'callout-arrow',
+  'prop-left',
+  'prop-right',
+  'prop-center',
+  'prop-corner',
 ];
 
 export const LAYER_FIELD_GUIDE = {
   three3d: {
-    purpose: 'Real Three.js WebGL 3D Roblox Studio backdrop. Place at z-index 0 (bottom), full canvas size.',
+    purpose: 'Real Three.js WebGL PBR 3D Roblox Studio backdrop with RoomEnvironment reflections & volumetric atmosphere. Place at z-index 0 (bottom), full canvas size.',
     keyProps: ['scenePreset (12 worlds)', 'accentColor', 'secondaryColor', 'skyColor', 'cameraAngle (-1.4..1.4)', 'cameraHeight (1.2..9)', 'cameraDistance (7..22)', 'cameraTargetX (-4..4)', 'cameraTargetY (0..6)', 'fov (30..75)', 'exposure (0.6..2.0)', 'seed'],
   },
+  prop3d: {
+    purpose: 'Transparent-background Three.js PBR 3D Hero Prop (Mythic Sword, Simulator Pet Egg, Blocky Dragon/Cat Pet, Gold Chest, Crown, Gem Cluster, Mystery Crate, Trophy, or custom .GLB/.OBJ exported from Roblox Studio/Blender). Draggable, resizable, and orbitable anywhere on canvas!',
+    keyProps: ['propType (10 presets)', 'primaryColor', 'accentColor', 'secondaryColor', 'yaw (-3.14..3.14)', 'pitch (-1.2..1.2)', 'roll (-1.2..1.2)', 'zoom (0.5..2.2)', 'metalness (0..1)', 'exposure (0.6..2.2)', 'rimLightColor', 'rimLightSize', 'modelUrl (for custom-model .glb/.obj)', 'modelFormat (glb|obj)'],
+  },
   image: {
-    purpose: 'Real 720x720 Roblox 3D Avatar, official Roblox Game Icon, or uploaded PNG render.',
-    keyProps: ['robloxUser (username or UserId)', 'robloxType (full|bust|headshot)', 'robloxGameId (Universe/Place ID)', 'src (data URL or image URL)', 'rimLightColor', 'rimLightSize (0..60)', 'rimLight2Color', 'rimLight2Size (0..60)', 'bottomFade (0..0.6)', 'strokeWidth (0..14)', 'strokeColor', 'brightness', 'contrast', 'saturate', 'hueRotate', 'flipX', 'borderRadius'],
+    purpose: 'Real 720x720 Roblox 3D Avatar, official Roblox Catalog/UGC Item (Asset ID), official Roblox Game Icon, or uploaded PNG render (supports 1-click Magic Background Cutout).',
+    keyProps: ['robloxUser (username or UserId)', 'robloxType (full|bust|headshot)', 'robloxAssetId (Catalog/UGC Asset ID)', 'robloxGameId (Universe/Place ID)', 'src (data URL or image URL)', 'rimLightColor', 'rimLightSize (0..60)', 'rimLight2Color', 'rimLight2Size (0..60)', 'bottomFade (0..0.6)', 'strokeWidth (0..14)', 'strokeColor', 'brightness', 'contrast', 'saturate', 'hueRotate', 'flipX', 'borderRadius'],
   },
   text: {
-    purpose: 'Pro 3D-extruded Roblox GFX headline with 3-stop gradient, thick stroke, optional outer highlight stroke, and 3D depth.',
-    keyProps: ['text', 'fontFamily (9 bold fonts)', 'fontSize', 'align (left|center|right)', 'uppercase', 'fillStart', 'fillMid', 'fillEnd', 'strokeColor', 'strokeWidth', 'outerStrokeWidth (0..10)', 'outerStrokeColor', 'extrudeDepth (0..28)', 'extrudeColor', 'skewX (-20..20)', 'perspectiveTilt (-18..18)', 'glowColor', 'glowBlur'],
+    purpose: 'Pro 3D-extruded Roblox GFX headline with 3-stop gradient, thick stroke, optional outer highlight stroke, glossy sheen, and 3D depth.',
+    keyProps: ['text', 'fontFamily (9 bold fonts)', 'fontSize', 'align (left|center|right)', 'uppercase', 'glossy (boolean)', 'fillStart', 'fillMid', 'fillEnd', 'strokeColor', 'strokeWidth', 'outerStrokeWidth (0..10)', 'outerStrokeColor', 'extrudeDepth (0..28)', 'extrudeColor', 'skewX (-20..20)', 'perspectiveTilt (-18..18)', 'glowColor', 'glowBlur'],
   },
   badge: {
     purpose: 'High-CTR pill/slanted/ribbon/burst callout tag ("UPDATE 15", "10X LUCK", "NEW BOSS").',
     keyProps: ['text', 'badgeStyle (slanted|pill|ribbon|burst)', 'bgStart', 'bgEnd', 'textColor', 'borderColor', 'borderWidth', 'fontSize', 'fontFamily'],
   },
   shape: {
-    purpose: 'Vector GFX callouts: curved/straight clickbait arrows, starbursts, VS lightning split, stat cards, target rings, speech bubbles.',
-    keyProps: ['shapeType (7 shapes)', 'fillColor', 'fillEnd', 'strokeColor', 'strokeWidth', 'label', 'textColor', 'glowColor', 'glowBlur', 'flipX'],
+    purpose: 'Vector GFX callouts & Roblox HUD elements: curved/straight clickbait arrows, starbursts, VS lightning split, stat cards, target rings, speech bubbles, boss-hp-bar, rarity-pill, robux-tag.',
+    keyProps: ['shapeType (10 shapes)', 'fillColor', 'fillEnd', 'strokeColor', 'strokeWidth', 'label', 'textColor', 'glowColor', 'glowBlur', 'flipX'],
   },
   frame: {
     purpose: 'Readability gradient fades (place BEHIND text, ABOVE 3D world) & cinematic borders.',
@@ -129,6 +161,9 @@ export const SHAPE_TYPES = [
   { id: 'stat-card', label: 'Glass Stat Panel' },
   { id: 'circle-ring', label: 'Glowing Target Ring' },
   { id: 'speech-bubble', label: 'Comic Speech Bubble' },
+  { id: 'boss-hp-bar', label: 'Boss Health Bar HUD' },
+  { id: 'rarity-pill', label: 'Mythic Rarity Pill (0.01%)' },
+  { id: 'robux-tag', label: 'Reward / Robux Tag' },
 ];
 
 export const FRAME_TYPES = [
@@ -300,6 +335,39 @@ export function createDefaultLayer(type, overrides = {}) {
     };
   }
 
+  if (type === 'prop3d') {
+    return {
+      ...base,
+      name: '3D Roblox Prop',
+      x: 1080,
+      y: 220,
+      width: 560,
+      height: 560,
+      propType: 'pet-dragon',
+      primaryColor: '#38bdf8',
+      accentColor: '#facc15',
+      secondaryColor: '#a855f7',
+      yaw: 0.48,
+      pitch: 0.22,
+      roll: 0,
+      zoom: 1.05,
+      metalness: 0.35,
+      exposure: 1.32,
+      rimLightColor: '#38e8ff',
+      rimLightSize: 22,
+      modelUrl: '',
+      modelFormat: 'glb',
+      shadow: {
+        enabled: true,
+        color: 'rgba(0,0,0,0.68)',
+        blur: 30,
+        offsetX: 0,
+        offsetY: 20,
+      },
+      ...overrides,
+    };
+  }
+
   if (type === 'image') {
     return {
       ...base,
@@ -312,6 +380,7 @@ export function createDefaultLayer(type, overrides = {}) {
       robloxUser: 'KreekCraft',
       robloxType: 'full',
       robloxGameId: '',
+      robloxAssetId: '',
       objectFit: 'contain',
       borderRadius: 0,
       brightness: 1.06,
@@ -364,6 +433,7 @@ export function createDefaultLayer(type, overrides = {}) {
       extrudeColor: '#0a0c14',
       skewX: -6,
       perspectiveTilt: 0,
+      glossy: true,
       glowColor: 'rgba(255, 165, 0, 0.45)',
       glowBlur: 26,
       ...overrides,

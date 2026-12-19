@@ -1696,3 +1696,442 @@ textarea {
   object-fit: cover;
   display: block;
 }
+
+/* ---- v5.0 Studio Upgrades: Command Palette, A/B Compare Lab, Orbit 3D, Multi-Select, Export Menu ---- */
+.cutout-box {
+  margin-top: 4px;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+}
+
+.export-dropdown-wrap {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+.export-dropdown-wrap > .btn:first-child {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+.export-caret-btn {
+  border-top-left-radius: 0 !important;
+  border-bottom-left-radius: 0 !important;
+  border-left: 1px solid rgba(0, 0, 0, 0.25) !important;
+  padding: 0 6px !important;
+}
+.export-menu-popover {
+  position: absolute;
+  top: calc(100% + 5px);
+  right: 0;
+  z-index: 80;
+  min-width: 248px;
+  padding: 5px;
+  border-radius: 7px;
+  background: rgba(20, 20, 24, 0.98);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 18px 46px rgba(0, 0, 0, 0.75);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.export-menu-popover button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 6px 8px;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--text);
+  font-size: 11.5px;
+  text-align: left;
+  cursor: pointer;
+}
+.export-menu-popover button:hover {
+  background: var(--bg-hover);
+}
+
+/* Marquee Rubber-Band & Multi-Select */
+.marquee-box {
+  position: absolute;
+  border: 1.5px solid #3b82f6;
+  background: rgba(59, 130, 246, 0.14);
+  pointer-events: none;
+  z-index: 35;
+}
+.selection-box.multi-sel-box {
+  border: 1.5px dashed #3b82f6;
+  background: rgba(59, 130, 246, 0.06);
+}
+
+/* Interactive 3D Orbit Capture Overlay */
+.orbit3d-capture-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 38;
+  cursor: grab;
+  border: 2px solid #2563eb;
+  background: rgba(37, 99, 235, 0.04);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  padding-bottom: 14px;
+}
+.orbit3d-capture-overlay:active {
+  cursor: grabbing;
+}
+.orbit3d-banner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.94);
+  border: 1px solid #3b82f6;
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 500;
+  pointer-events: none;
+}
+
+/* Command Palette (Ctrl+K) */
+.cmd-palette {
+  width: 560px;
+  max-width: calc(100vw - 32px);
+  max-height: 76vh;
+  background: #141418;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.8);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.cmd-input-row {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 11px 14px;
+  border-bottom: 1px solid var(--border);
+  background: #18181d;
+}
+.cmd-input-row input {
+  flex: 1;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--text);
+  font-size: 13px;
+}
+.cmd-kbd {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 10px;
+  padding: 2px 5px;
+  border-radius: 4px;
+  border: 1px solid var(--border-strong);
+  color: var(--text-muted);
+  background: var(--bg-input);
+}
+.cmd-list {
+  flex: 1;
+  overflow-y: auto;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.cmd-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 6px;
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.cmd-row.active,
+.cmd-row:hover {
+  background: var(--bg-hover);
+}
+.cmd-row-body {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.cmd-row-title {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--text);
+}
+.cmd-row-sub {
+  font-size: 10.5px;
+  color: var(--text-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.cmd-row-group {
+  font-size: 10px;
+  color: var(--text-muted);
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  border: 1px solid var(--border);
+  flex-shrink: 0;
+}
+
+/* Roblox Discover Lab & A/B Split-Curtain Modal */
+.compare-modal {
+  width: 860px;
+  max-width: calc(100vw - 32px);
+  max-height: 88vh;
+  background: #141418;
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  box-shadow: 0 24px 68px rgba(0, 0, 0, 0.85);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.compare-body {
+  padding: 14px 16px;
+  overflow-y: auto;
+}
+.roblox-shelf {
+  border-radius: 8px;
+  padding: 14px;
+  border: 1px solid var(--border);
+}
+.roblox-shelf.dark {
+  background: #191b1f;
+  color: #f4f4f5;
+}
+.roblox-shelf.light {
+  background: #f2f4f5;
+  color: #18181b;
+}
+.roblox-shelf-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 10px;
+}
+.roblox-shelf-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px;
+}
+.roblox-card {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.roblox-card-thumb {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #0c0e14;
+  border: 1px solid rgba(128, 128, 128, 0.25);
+}
+.roblox-card.yours .roblox-card-thumb {
+  border: 2px solid #2563eb;
+  box-shadow: 0 8px 24px rgba(37, 99, 235, 0.25);
+}
+.roblox-card-thumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.roblox-card-thumb.mock-a {
+  background: linear-gradient(135deg, #27273c 0%, #151726 60%, #2a1830 100%);
+}
+.roblox-card-thumb.mock-b {
+  background: linear-gradient(135deg, #1b2e26 0%, #121c22 60%, #232b1c 100%);
+}
+.yours-pill {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  font-size: 9px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(37, 99, 235, 0.92);
+  color: #ffffff;
+}
+.roblox-card-title {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roblox-card-meta {
+  display: flex;
+  gap: 10px;
+  font-size: 11px;
+  opacity: 0.72;
+}
+.roblox-card-meta span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+.roblox-mobile-strip {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid rgba(128, 128, 128, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.roblox-mobile-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.roblox-mobile-card {
+  width: 148px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.roblox-mobile-img {
+  width: 148px;
+  aspect-ratio: 16 / 9;
+  border-radius: 6px;
+  overflow: hidden;
+  background: #0c0e14;
+}
+.roblox-mobile-img img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.roblox-mobile-name {
+  font-size: 10.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.roblox-mobile-tip {
+  font-size: 11.5px;
+  line-height: 1.5;
+  opacity: 0.82;
+}
+
+/* A/B Split-Curtain */
+.ab-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.ab-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.ab-stage-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  align-items: center;
+}
+.ab-stage {
+  position: relative;
+  width: 100%;
+  max-height: 440px;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #090b10;
+  border: 1px solid var(--border-strong);
+}
+.ab-img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.ab-clip-a {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+}
+.ab-divider {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  background: #ffffff;
+  box-shadow: 0 0 12px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+.ab-handle {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  background: #ffffff;
+  color: #090b10;
+  font-weight: 800;
+  font-size: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.65);
+}
+.ab-tag {
+  position: absolute;
+  bottom: 8px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  background: rgba(9, 11, 18, 0.86);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  color: #f4f4f5;
+  font-size: 11px;
+  font-weight: 600;
+  pointer-events: none;
+}
+.ab-tag.left {
+  left: 8px;
+}
+.ab-tag.right {
+  right: 8px;
+}
+.ab-slider-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+.ab-slider-row input {
+  flex: 1;
+}
+.ab-empty {
+  padding: 36px 24px;
+  text-align: center;
+  border-radius: 8px;
+  border: 1px dashed var(--border-strong);
+  color: var(--text-secondary);
+  font-size: 12px;
+  line-height: 1.6;
+}

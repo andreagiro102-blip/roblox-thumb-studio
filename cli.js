@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BloxThumb Studio — Direct AI Agent CLI v4.0
+ * BloxThumb Studio — Direct AI Agent CLI v5.0
  *
  * Allows any terminal-capable AI agent (Codex, Claude Code, Antigravity, scripts)
  * to orient, compose, audit, visually inspect (with guides!), snapshot, and export
@@ -48,25 +48,27 @@ async function api(endpoint, { method = 'GET', body } = {}) {
 }
 
 function printHelp() {
-  console.log(`BloxThumb Studio Agent CLI v4.0 (Bridge: ${BRIDGE_URL})
+  console.log(`BloxThumb Studio Agent CLI v5.0 (Bridge: ${BRIDGE_URL})
 
 Orientation & Audit:
   guide                                   Full agent orientation manual, slots, schemas & live state
   status                                  Bridge status, renderer connection, active scene & CTR score
-  catalog                                 List 12 3D worlds, 12 VFX, shapes, frames, fonts, grades, templates
-  audit                                   Run spatial & Roblox CTR audit (overlaps, clipping, z-order)
+  catalog                                 List 12 3D worlds, 10 3D props, UGC items, VFX, shapes, grades
+  audit                                   Run spatial & Roblox CTR audit + 16x9 ASCII visual occupancy map
   autofix                                 Auto-fix z-order, clipping, and text collisions live
 
 Fast Composition & Formats:
-  compose --json '{...}'                  Build a full balanced thumbnail in 1 call (layout, world, title, heroUser...)
-  compose --title "BOSS" --world volcano-boss --hero TanqR --badge "UPDATE 15" [--layout hero-right] [--format thumb-16-9]
+  compose --json '{...}'                  Build a full balanced thumbnail in 1 call (layout, world, title, heroUser, prop3d...)
+  compose --title "BOSS" --world volcano-boss --hero TanqR --prop mythic-sword --badge "UPDATE 15" [--layout hero-right]
   clear [--format preset|WxH]             Reset canvas to a clean blank state (0 layers)
   template <id>                           Load a starter 3D template (or "blank")
   format <preset|WxH> [--no-reflow]       Switch resolution with smart reflow (e.g. icon-1-1, 1080x1920)
 
-Scene & Surgical Layer Control:
+Scene, 3D Props, Roblox Assets & Surgical Layer Control:
   scene get [--summary]                   Print current active scene JSON (or compact summary)
   scene set <file.json>                   Apply complete Scene v2 JSON file live
+  prop <propType> [--slot prop-corner] [--primary #hex] [--accent #hex]   Add PBR 3D Roblox Hero Prop
+  asset <idOrSlug> [--slot prop-corner]   Add official Roblox Catalog/UGC item (e.g. dominus, valkyrie, 21070012)
   avatar <user> [--type full|bust|headshot] [--slot hero-right] [--add] [--json '{...}']
   game <universeOrPlaceId> [--slot hero-right] [--add]
   layer add --json '{...}' [--slot ...] [--index N]
@@ -133,6 +135,8 @@ async function main() {
           format: flags.format,
           heroUser: flags.hero,
           rivalUser: flags.rival,
+          prop3d: flags.prop,
+          robloxAssetId: flags.asset,
           textStyle: flags.style,
           colorGrade: flags.grade,
         };
@@ -278,6 +282,44 @@ async function main() {
         slot: flags.slot || 'hero-right',
         addToScene: Boolean(flags.add),
         layerProps,
+        agentName: AGENT_NAME,
+      },
+    });
+    console.log(JSON.stringify(data, null, 2));
+    return;
+  }
+
+  if (cmd === 'prop') {
+    if (!sub) {
+      console.error('Usage: node cli.js prop <mythic-sword|pet-egg|pet-dragon|pet-cat|treasure-chest|dominus-crown|gem-cluster|mystery-crate|trophy-cup> [--slot prop-corner]');
+      process.exit(1);
+    }
+    const data = await api('/api/agent/prop3d', {
+      method: 'POST',
+      body: {
+        propType: sub,
+        slot: flags.slot || 'prop-corner',
+        primaryColor: flags.primary,
+        accentColor: flags.accent,
+        secondaryColor: flags.secondary,
+        agentName: AGENT_NAME,
+      },
+    });
+    console.log(JSON.stringify(data, null, 2));
+    return;
+  }
+
+  if (cmd === 'asset') {
+    if (!sub) {
+      console.error('Usage: node cli.js asset <assetId|dominus|valkyrie|darkheart|illumina|ban-hammer> [--slot prop-corner]');
+      process.exit(1);
+    }
+    const data = await api('/api/agent/asset', {
+      method: 'POST',
+      body: {
+        idOrSlug: sub,
+        slot: flags.slot || 'prop-corner',
+        addToScene: true,
         agentName: AGENT_NAME,
       },
     });

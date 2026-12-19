@@ -309,7 +309,26 @@ export async function lookupRobloxGameIcon(bridgeUrl, id) {
     ...data,
     proxiedUrl: resolveApiUrl(
       bridgeUrl,
-      `/api/roblox/game-icon?id=${encodeURIComponent(id)}&size=512`
+      `/api/roblox/game-img/${encodeURIComponent(data.universeId || id)}/512.png`
+    ),
+  };
+}
+
+export async function lookupRobloxAsset(bridgeUrl, id) {
+  const url = resolveApiUrl(
+    bridgeUrl,
+    `/api/roblox/asset?id=${encodeURIComponent(id)}&meta=1`
+  );
+  const res = await fetch(url);
+  const data = await res.json();
+  if (!res.ok || !data.ok) {
+    throw new Error(data.error || 'Roblox Asset ID non trovato');
+  }
+  return {
+    ...data,
+    proxiedUrl: resolveApiUrl(
+      bridgeUrl,
+      `/api/roblox/asset-img/${encodeURIComponent(data.id || id)}/420.png`
     ),
   };
 }
@@ -407,7 +426,7 @@ async function streamBrowserDirectApi({
     : null;
 
   const sysPrompt =
-    'You are BloxThumb Studio AI, an elite Roblox GFX Thumbnail Designer. Reply briefly and always return the COMPLETE updated Scene v2 JSON inside a single ```json code block. Supported layer types: three3d (cyber-arena|floating-island|volcano-boss|neon-obby|treasure-vault|haunted-mansion|space-station|anime-dojo|city-heist), image (robloxUser|robloxGameId|src), text (3D extruded), badge, shape (arrow-curve|arrow-straight|starburst|vs-divider|stat-card|circle-ring|speech-bubble), frame (bottom-fade|side-fade-left|cinema-bars|neon-border|spotlight), vfx (glow-orb|sunburst|speedlines|embers|lightning|bokeh|lens-flare|vignette|anime-impact|confetti|snow-mist|halftone), code.';
+    'You are BloxThumb Studio v5 AI, an elite Roblox GFX Thumbnail Designer. Reply briefly and always return the COMPLETE updated Scene v2 JSON inside a single ```json code block. Supported layer types: three3d (12 worlds: cyber-arena|floating-island|volcano-boss|neon-obby|treasure-vault|haunted-mansion|space-station|anime-dojo|city-heist|tropical-beach|ice-fortress|stadium-arena), prop3d (mythic-sword|pet-egg|pet-dragon|pet-cat|treasure-chest|dominus-crown|gem-cluster|mystery-crate|trophy-cup|custom-model), image (robloxUser|robloxAssetId|robloxGameId|src), text (3D extruded + glossy), badge, shape (arrow-curve|arrow-straight|starburst|vs-divider|stat-card|circle-ring|speech-bubble|boss-hp-bar|rarity-pill|robux-tag), frame (bottom-fade|side-fade-left|cinema-bars|neon-border|spotlight), vfx (glow-orb|sunburst|speedlines|embers|lightning|bokeh|lens-flare|vignette|anime-impact|confetti|snow-mist|halftone), code.';
   const userPrompt = `Current Scene JSON:\n\`\`\`json\n${JSON.stringify(
     sanitized,
     null,

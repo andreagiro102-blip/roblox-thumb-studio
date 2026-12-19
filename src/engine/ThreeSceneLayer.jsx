@@ -1,5 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 
 function createSeededRandom(seed = 42) {
   let s = Math.abs(Math.floor(seed)) || 1;
@@ -1089,6 +1090,45 @@ function buildStadiumArena(scene, { accent, secondary, sky }) {
   scene.add(accentLight);
 }
 
+function addVolumetricAtmosphere(scene, { accent, secondary, rand, preset }) {
+  // Subtle floating 3D dust / ember / starlight particle field for cinematic depth
+  const count = 110;
+  const positions = new Float32Array(count * 3);
+  for (let i = 0; i < count; i++) {
+    positions[i * 3] = (rand() - 0.5) * 32;
+    positions[i * 3 + 1] = 0.6 + rand() * 11;
+    positions[i * 3 + 2] = -14 + rand() * 20;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+
+  const isWarm = preset === 'volcano-boss' || preset === 'treasure-vault' || preset === 'tropical-beach';
+  const mat = new THREE.PointsMaterial({
+    color: isWarm ? secondary || '#fde047' : accent || '#7dd3fc',
+    size: 0.16,
+    transparent: true,
+    opacity: 0.65,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  scene.add(new THREE.Points(geo, mat));
+
+  // Soft Volumetric God-Ray Cone behind hero focal zone
+  const beamGeo = new THREE.ConeGeometry(7.2, 22, 32, 1, true);
+  const beamMat = new THREE.MeshBasicMaterial({
+    color: accent || '#38bdf8',
+    transparent: true,
+    opacity: preset === 'haunted-mansion' ? 0.08 : 0.06,
+    side: THREE.DoubleSide,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const beam = new THREE.Mesh(beamGeo, beamMat);
+  beam.position.set(2.4, 8.5, -6.5);
+  beam.rotation.z = 0.24;
+  scene.add(beam);
+}
+
 export function ThreeSceneLayer({ layer }) {
   const canvasRef = useRef(null);
 
@@ -1120,6 +1160,16 @@ export function ThreeSceneLayer({ layer }) {
     renderer.toneMappingExposure = Number(layer.exposure ?? 1.25);
 
     const scene = new THREE.Scene();
+
+    // Studio PBR environment reflection map (makes metals, studs, gems & clearcoat pop!)
+    const pmrem = new THREE.PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    const envRT = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = envRT.texture;
+    scene.environmentIntensity = 0.45;
+    roomEnv.dispose();
+    pmrem.dispose();
+
     const camera = new THREE.PerspectiveCamera(Number(layer.fov || 46), w / h, 0.1, 160);
 
     const angle = Number(layer.cameraAngle ?? 0.35);
@@ -1152,6 +1202,8 @@ export function ThreeSceneLayer({ layer }) {
     else if (preset === 'stadium-arena') buildStadiumArena(scene, cfg);
     else buildCyberArena(scene, cfg);
 
+    addVolumetricAtmosphere(scene, { ...cfg, preset });
+
     renderer.render(scene, camera);
 
     return () => {
@@ -1167,6 +1219,7 @@ export function ThreeSceneLayer({ layer }) {
         }
       });
       if (scene.background?.dispose) scene.background.dispose();
+      envRT.dispose();
       renderer.dispose();
     };
   }, [

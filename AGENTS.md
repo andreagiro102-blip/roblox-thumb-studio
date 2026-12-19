@@ -1,4 +1,4 @@
-# BloxThumb Studio — AI Agent Orientation & Playbook (v4.0)
+# BloxThumb Studio — AI Agent Orientation & Playbook (v5.0)
 
 BloxThumb Studio is an **AI-First** Roblox Thumbnail & Game Icon studio.
 As an AI agent, you do **90%+ of the creative staging, composition, 3D world lighting, avatar framing, typography, VFX, and CTR auditing** — leaving the human only quick final polish.
@@ -11,12 +11,12 @@ As an AI agent, you do **90%+ of the creative staging, composition, 3D world lig
 - **Z-Order**: `layers[0]` = bottom backdrop. `layers[last]` = frontmost foreground.
 - **Correct Layer Stack**:
   ```
-  z:0  three3d   (Full-bleed Three.js 3D Studio World, locked: true)
+  z:0  three3d   (Full-bleed PBR Three.js 3D Studio World with RoomEnvironment, locked: true)
   z:1  vfx       (Background glow-orb / speedlines / sunburst)
-  z:2  image     (Roblox 3D Avatar, official Game Icon, or uploaded PNG)
+  z:2  image/prop3d (Roblox 3D Avatar, Catalog UGC Item, Game Icon, PNG, or PBR 3D Hero Prop / .GLB/.OBJ)
   z:3  frame     (side-fade-left or bottom-fade readability backing — ALWAYS BEHIND TEXT!)
-  z:4  shape/vfx (Clickbait arrows, starbursts, foreground embers/lightning)
-  z:5+ badge/text(Impact badge + Giant 3D extruded title — TOPMOST)
+  z:4  shape/vfx (Clickbait arrows, Boss HP bar, Rarity pill, Robux tag, foreground embers/lightning)
+  z:5+ badge/text(Impact badge + Giant 3D glossy extruded title — TOPMOST)
   ```
 - **Roblox Discover Safe Zones**: Keep readable text/badges inside 4% X / 5% Y margins and out of the bottom-left (`0..20% W, 84..100% H`) and bottom-right (`78..100% W, 84..100% H`) corners where Roblox overlays UI badges/ratings.
 
@@ -32,14 +32,14 @@ As an AI agent, you do **90%+ of the creative staging, composition, 3D world lig
 
 ---
 
-## 3. MCP Tools (21 Tools + 3 Resources + 3 Guided Prompts)
+## 3. MCP Tools (23 Tools + 3 Resources + 3 Guided Prompts)
 
 MCP server: `node server/mcp.js` (configured automatically via `.mcp.json` or `node bin/bloxthumb.js setup --all`).
 
-- **Orientation & Audit**: `bloxthumb_get_guide`, `bloxthumb_list_catalog`, `bloxthumb_get_scene`, `bloxthumb_audit_scene`, `bloxthumb_autofix_scene`
-- **Fast Creation**: `bloxthumb_compose_scene`, `bloxthumb_apply_template`, `bloxthumb_clear_scene`, `bloxthumb_set_scene`, `bloxthumb_set_format`
-- **Surgical & Batch Edits**: `bloxthumb_batch_edit`, `bloxthumb_add_layer` (supports `slot`), `bloxthumb_update_layer`, `bloxthumb_align_layer`, `bloxthumb_remove_layer`, `bloxthumb_reorder_layer`
-- **Roblox Assets**: `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_game`
+- **Orientation & Audit**: `bloxthumb_get_guide`, `bloxthumb_list_catalog`, `bloxthumb_get_scene`, `bloxthumb_audit_scene` (includes 16×9 ASCII `visualGrid`), `bloxthumb_autofix_scene`
+- **Fast Creation**: `bloxthumb_compose_scene` (supports `prop3d` & `robloxAssetId`), `bloxthumb_apply_template`, `bloxthumb_clear_scene`, `bloxthumb_set_scene`, `bloxthumb_set_format`
+- **Surgical & Batch Edits**: `bloxthumb_batch_edit`, `bloxthumb_add_3d_prop`, `bloxthumb_add_layer` (supports `slot`), `bloxthumb_update_layer`, `bloxthumb_align_layer`, `bloxthumb_remove_layer`, `bloxthumb_reorder_layer`
+- **Roblox Assets**: `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_asset` (Catalog UGC items), `bloxthumb_fetch_roblox_game`
 - **A/B Variants & Vision**: `bloxthumb_snapshot` (`list|save|load|delete|undo|redo`), `bloxthumb_render_preview` (`withGuides: true|false`), `bloxthumb_export_thumbnail`
 - **MCP Resources**: `bloxthumb://guide`, `bloxthumb://scene`, `bloxthumb://catalog`
 - **MCP Prompts**: `design-roblox-thumbnail`, `critique-and-polish`, `create-ab-variants`
@@ -65,7 +65,9 @@ node cli.js export --name final-thumb --format png          # Full-res export to
 ## 5. Quick Enum Cheat Sheet
 
 - **Layout Archetypes**: `hero-right`, `hero-left`, `versus-split`, `center-icon`, `top-headline`, `vertical-poster`
-- **Semantic Slots**: `full-bleed`, `title-left`, `title-right`, `title-top`, `title-bottom`, `title-center`, `subtitle-left`, `subtitle-right`, `hero-right`, `hero-left`, `hero-center`, `rival-left`, `rival-right`, `badge-top-left`, `badge-top-right`, `badge-top-center`, `callout-center`, `callout-arrow`
-- **12 Three.js 3D Worlds**: `cyber-arena`, `floating-island`, `volcano-boss`, `neon-obby`, `treasure-vault`, `haunted-mansion`, `space-station`, `anime-dojo`, `city-heist`, `tropical-beach`, `ice-fortress`, `stadium-arena`
+- **Semantic Slots**: `full-bleed`, `title-left`, `title-right`, `title-top`, `title-bottom`, `title-center`, `subtitle-left`, `subtitle-right`, `hero-right`, `hero-left`, `hero-center`, `rival-left`, `rival-right`, `badge-top-left`, `badge-top-right`, `badge-top-center`, `callout-center`, `callout-arrow`, `prop-left`, `prop-right`, `prop-center`, `prop-corner`
+- **12 Three.js PBR 3D Worlds**: `cyber-arena`, `floating-island`, `volcano-boss`, `neon-obby`, `treasure-vault`, `haunted-mansion`, `space-station`, `anime-dojo`, `city-heist`, `tropical-beach`, `ice-fortress`, `stadium-arena`
+- **10 PBR 3D Hero Props (`prop3d`)**: `mythic-sword`, `pet-egg`, `pet-dragon`, `pet-cat`, `treasure-chest`, `dominus-crown`, `gem-cluster`, `mystery-crate`, `trophy-cup`, `custom-model` (`.glb`/`.gltf`/`.obj`)
+- **Verified Roblox UGC Asset Slugs**: `dominus` (`21070012`), `dominus-gold` (`138932314`), `valkyrie` (`1365767`), `darkheart` (`16895215`), `illumina` (`16641274`), `domino-crown` (`1031429`), `ban-hammer` (`10468797`), `bloxy-cola` (`10472779`)
 - **Color Grades**: `none`, `vibrant-roblox`, `anime-pop`, `cinematic-teal`, `golden-hour`, `horror-cold`
 - **Text Style Presets**: `gold-mythic`, `cyber-ice`, `lava-boss`, `emerald-cash`, `royal-anime`, `horror-blood`, `clean-white`
