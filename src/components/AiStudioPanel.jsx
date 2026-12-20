@@ -64,24 +64,24 @@ const API_PROVIDER_IDS = ['gemini-api', 'anthropic-api', 'openai-api', 'custom-a
 
 const STARTER_BRIEFS = [
   {
-    title: 'Boss Raid Vulcano',
+    title: 'Titolo 3D Boss Raid',
     prompt:
-      'Crea una thumbnail ad alto CTR per un Boss Raid nel vulcano: sfondo 3D volcano-boss con lava intensa, avatar Shedletsky a destra con rim-light fuoco, titolo gigante INFERNO BOSS e badge UPDATE 15.',
+      'Aggiungi un titolo gigante INFERNO [BOSS] stile lava-boss, badge UPDATE 15 in alto a sinistra, fade scuro dietro il testo e scintille embers mantenendo intatto lo sfondo attuale.',
   },
   {
-    title: 'Anime Katana Dojo',
+    title: 'Data Center Tycoon',
     prompt:
-      'Trasforma la scena in stile Anime Fighting: mondo 3D anime-dojo al chiaro di luna, effetto anime-impact rosa/oro, avatar TanqR a destra, titolo SHADOW BLADE e badge MYTHIC FRUIT.',
+      'Crea uno sfondo SVG custom con rack server neon blu/viola (layer code), aggiungi titolo 3D DATA CENTER + TYCOON ben separati senza sovrapposizioni, badge BUILD YOUR EMPIRE e color grade cyber-neon.',
   },
   {
-    title: 'Horror Doors Escape',
+    title: 'Anime Duel VS',
     prompt:
-      'Crea una thumbnail Horror stile Doors: corridoio 3D haunted-mansion con nebbia viola/rossa, freccia rossa curva che indica il pericolo, titolo DOOR 100 in rosso sangue e overlay scuro a sinistra.',
+      'Componi un layout VS Split con avatar TanqR a sinistra e KreekCraft a destra con rim-light contrastanti, fulmine VS al centro e titolo 3D SHADOW CLASH in stile royal-anime.',
   },
   {
-    title: 'Tycoon Miliardario',
+    title: 'Polish & Color Grade',
     prompt:
-      'Crea una thumbnail Billionaire Vault Tycoon: mondo 3D treasure-vault con lingotti d’oro e smeraldi, avatar Builderman a destra, titolo MEGA VAULT oro/verde e pillola $999M.',
+      'Rifinisci la scena attuale: allinea i testi con i visualBounds reali senza sovrapposizioni, aggiungi fade di leggibilità dietro le scritte, rim-light sul soggetto e color grade vibrant-roblox.',
   },
 ];
 

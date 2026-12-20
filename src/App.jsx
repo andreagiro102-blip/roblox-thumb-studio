@@ -11,6 +11,7 @@ import {
   FilePlus2,
   Gauge,
   Grid,
+  LayoutGrid,
   Magnet,
   Package,
   Redo2,
@@ -19,12 +20,14 @@ import {
   Sparkles,
   Undo2,
   Upload,
+  Wand2,
   ZoomIn,
   ZoomOut,
 } from 'lucide-react';
 import {
   analyzeSceneLayout,
   autoFixSceneIssues,
+  autoPolishScene,
   composeRobloxScene,
   createDefaultLayer,
   createEmptyScene,
@@ -40,6 +43,7 @@ import { AgentControlPanel } from './components/AgentControlPanel';
 import { CtrAuditPopover } from './components/CtrAuditPopover';
 import { CommandPalette } from './components/CommandPalette';
 import { CompareDiscoverModal } from './components/CompareDiscoverModal';
+import { VariationArenaModal } from './components/VariationArenaModal';
 import { CodeDrawer } from './components/CodeDrawer';
 import { SettingsModal } from './components/SettingsModal';
 import {
@@ -51,6 +55,7 @@ import {
   loadApiConfig,
   loadProjectVariant,
   postAgentRenderResult,
+  postVisualBounds,
   saveActiveWorkspace,
   saveApiConfig,
   saveBridgeUrl,
@@ -66,14 +71,20 @@ export default function App() {
   const [historyIndex, setHistoryIndex] = useState(0);
 
   // Left Rail: Layers | Assets | Proprietà (human polish)
-  // Right Rail: ALWAYS AI-First (Chat AI | Agenti MCP) — Chat NEVER unmounts!
+  // Right Rail: Agent-First (External MCP/CLI primary + optional Quick AI Chat)
   const [leftTab, setLeftTab] = useState('layers'); // 'layers' | 'assets' | 'inspector'
-  const [rightTab, setRightTab] = useState('ai'); // 'ai' | 'agents'
+  const [rightTab, setRightTab] = useState('agents'); // 'agents' | 'ai'
+  const [liveVisualBounds, setLiveVisualBounds] = useState({});
+  const liveVisualBoundsRef = useRef({});
+  liveVisualBoundsRef.current = liveVisualBounds;
+  const vbSyncTimerRef = useRef(null);
 
   const [showCodeDrawer, setShowCodeDrawer] = useState(false);
   const [showSafeZones, setShowSafeZones] = useState(false);
+  const [showCompGrid, setShowCompGrid] = useState(false);
   const [snapEnabled, setSnapEnabled] = useState(true);
   const [showDiscoverPreview, setShowDiscoverPreview] = useState(false);
+  const [showVariationArena, setShowVariationArena] = useState(false);
   const [showAuditPopover, setShowAuditPopover] = useState(false);
   const [showCmdPalette, setShowCmdPalette] = useState(false);
   const [showExportMenu, setShowExportMenu] = useState(false);
@@ -218,6 +229,7 @@ export default function App() {
             dataUrl: result.dataUrl,
             width: result.width,
             height: result.height,
+            visualBounds: result.visualBounds || liveVisualBoundsRef.current,
           });
         } catch (err) {
           await postAgentRenderResult(bridgeUrl, {
@@ -330,14 +342,36 @@ export default function App() {
     [commitScene]
   );
 
+  const handleVisualBoundsChange = useCallback(
+    (bounds) => {
+      setLiveVisualBounds(bounds || {});
+      if (!bridgeOnline) return;
+      clearTimeout(vbSyncTimerRef.current);
+      vbSyncTimerRef.current = setTimeout(() => {
+        postVisualBounds(bridgeUrl, bounds || {});
+      }, 220);
+    },
+    [bridgeOnline, bridgeUrl]
+  );
+
   const handleAutoFixLayout = useCallback(() => {
-    const { scene: fixed, fixes } = autoFixSceneIssues(sceneRef.current);
+    const { scene: fixed, fixes } = autoFixSceneIssues(sceneRef.current, liveVisualBoundsRef.current);
     if (fixes.length === 0) {
       showToast('Nessun problema meccanico rilevato');
       return;
     }
     commitScene(fixed);
     showToast(`Auto-Fix applicato (${fixes.length} correzioni)`);
+  }, [commitScene, showToast]);
+
+  const handleAutoPolish = useCallback(() => {
+    const { scene: polished, changes } = autoPolishScene(sceneRef.current);
+    if (changes.length === 0) {
+      showToast('Scena già lucidata al massimo!');
+      return;
+    }
+    commitScene(polished);
+    showToast(`Auto-Polish ✨ (${changes.length} miglioramenti applicati)`);
   }, [commitScene, showToast]);
 
   const handleAskAiForLayer = useCallback((layer) => {
@@ -499,7 +533,7 @@ export default function App() {
     const cur = sceneRef.current;
     const scaleFactor = Math.min(cur.width / 1920, cur.height / 1080);
     const fullCanvasDefaults =
-      type === 'three3d' || type === 'vfx' || type === 'frame'
+      type === 'vfx' || type === 'frame'
         ? { x: 0, y: 0, width: cur.width, height: cur.height }
         : type === 'text'
         ? {
@@ -526,12 +560,12 @@ export default function App() {
             width: Math.round(cur.width * 0.44),
             height: Math.round(cur.height * 0.85),
           }
-        : type === 'prop3d'
+        : type === 'model3d' || type === 'prop3d'
         ? {
             x: Math.round(cur.width * 0.44),
-            y: Math.round(cur.height * 0.24),
-            width: Math.round(Math.min(cur.width, cur.height) * 0.5),
-            height: Math.round(Math.min(cur.width, cur.height) * 0.5),
+            y: Math.round(cur.height * 0.2),
+            width: Math.round(Math.min(cur.width, cur.height) * 0.54),
+            height: Math.round(Math.min(cur.width, cur.height) * 0.54),
           }
         : type === 'shape'
         ? {
@@ -543,8 +577,7 @@ export default function App() {
         : {};
 
     const layer = createDefaultLayer(type, { ...fullCanvasDefaults, ...overrides });
-    const nextLayers =
-      type === 'three3d' ? [layer, ...cur.layers] : [...cur.layers, layer];
+    const nextLayers = [...cur.layers, layer];
     commitScene({ ...cur, layers: nextLayers });
     setSelectedId(layer.id);
     setSelectedIds([layer.id]);
@@ -640,13 +673,12 @@ export default function App() {
       if (layerId) {
         handleUpdateLayer(
           layerId,
-          { propType: 'custom-model', modelUrl: objectUrl, modelFormat: ext, name: file.name.replace(/\.[^.]+$/, '') },
+          { modelUrl: objectUrl, modelFormat: ext, name: file.name.replace(/\.[^.]+$/, '') },
           true
         );
       } else {
-        handleAddLayer('prop3d', {
+        handleAddLayer('model3d', {
           name: `3D ${file.name.replace(/\.[^.]+$/, '')}`,
-          propType: 'custom-model',
           modelUrl: objectUrl,
           modelFormat: ext,
         });
@@ -824,18 +856,20 @@ export default function App() {
     return () => window.removeEventListener('paste', onPaste);
   });
 
-  const handleExport = async (format = 'png') => {
+  const handleExport = async (format = 'png', pixelRatio = 1) => {
     if (!canvasRef.current || exporting) return;
     setExporting(true);
     try {
-      const dataUrl = await canvasRef.current.exportImage(format, 1);
+      const dataUrl = await canvasRef.current.exportImage(format, pixelRatio);
+      const outW = Math.round(scene.width * pixelRatio);
+      const outH = Math.round(scene.height * pixelRatio);
       const link = document.createElement('a');
       link.download = `${(scene.name || 'roblox-thumb')
         .toLowerCase()
-        .replace(/[^a-z0-9]+/g, '-')}-${scene.width}x${scene.height}.${format}`;
+        .replace(/[^a-z0-9]+/g, '-')}-${outW}x${outH}.${format}`;
       link.href = dataUrl;
       link.click();
-      showToast(`Esportato ${scene.width}×${scene.height} ${format.toUpperCase()}`);
+      showToast(`Esportato ${outW}×${outH} ${format.toUpperCase()}`);
     } catch (err) {
       showToast(`Errore export: ${err.message}`);
     } finally {
@@ -879,7 +913,7 @@ export default function App() {
   };
 
   const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
-  const audit = useMemo(() => analyzeSceneLayout(scene), [scene]);
+  const audit = useMemo(() => analyzeSceneLayout(scene, liveVisualBounds), [scene, liveVisualBounds]);
   const auditColor =
     scene.layers.length === 0
       ? 'var(--text-muted)'
@@ -1004,9 +1038,34 @@ export default function App() {
           <button
             className={`icon-btn ${showSafeZones ? 'active' : ''}`}
             onClick={() => setShowSafeZones((v) => !v)}
-            title="Safe Zones & Griglia"
+            title="Roblox Discover Safe Zones"
           >
             <Grid size={14} />
+          </button>
+          <button
+            className={`icon-btn ${showCompGrid ? 'active' : ''}`}
+            onClick={() => setShowCompGrid((v) => !v)}
+            title="Griglia Composizione (Regola dei Terzi)"
+          >
+            <LayoutGrid size={14} />
+          </button>
+          <button
+            className="btn btn-outline"
+            disabled={scene.layers.length === 0}
+            onClick={handleAutoPolish}
+            title="Auto-Polish 1-Click: sincronizza luci 3D, rim-light, bloom, bordi pop e LUT!"
+            style={{ gap: 4, padding: '0 8px' }}
+          >
+            <Wand2 size={12} style={{ color: '#60a5fa' }} /> Polish
+          </button>
+          <button
+            className={`btn btn-outline ${showVariationArena ? 'btn-active' : ''}`}
+            disabled={scene.layers.length === 0}
+            onClick={() => setShowVariationArena(true)}
+            title="Genera 4 varianti A/B istantanee con stili, luci e inquadrature diverse"
+            style={{ gap: 4, padding: '0 8px' }}
+          >
+            <Sparkles size={12} style={{ color: '#c084fc' }} /> 4x A/B
           </button>
           <button
             className={`btn ${showAuditPopover ? 'btn-active' : ''}`}
@@ -1101,15 +1160,31 @@ export default function App() {
                 <button
                   onClick={() => {
                     setShowExportMenu(false);
-                    handleExport('png');
+                    handleExport('png', 1);
                   }}
                 >
-                  <Download size={12} /> PNG Alta Qualità ({scene.width}×{scene.height})
+                  <Download size={12} /> PNG Nativo ({scene.width}×{scene.height})
                 </button>
                 <button
                   onClick={() => {
                     setShowExportMenu(false);
-                    handleExport('jpg');
+                    handleExport('png', 2);
+                  }}
+                >
+                  <Sparkles size={12} style={{ color: '#60a5fa' }} /> PNG 4K Ultra-HD ({scene.width * 2}×{scene.height * 2})
+                </button>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    handleExport('webp', 1);
+                  }}
+                >
+                  <Download size={12} /> WebP Nitido (Leggero)
+                </button>
+                <button
+                  onClick={() => {
+                    setShowExportMenu(false);
+                    handleExport('jpg', 1);
                   }}
                 >
                   <Download size={12} /> JPG Leggero (94%)
@@ -1174,13 +1249,6 @@ export default function App() {
           onMoveLayer={handleMoveLayer}
           onReorderLayerIndex={handleReorderLayerIndex}
           onNewBlank={() => handleNewBlankCanvas()}
-          onApplyTemplate={(tpl) => {
-            commitScene(structuredClone(tpl.scene));
-            setSelectedId(null);
-            setSelectedIds([]);
-            setZoomMode('fit');
-            showToast(`Caricato template: ${tpl.name}`);
-          }}
           onUploadImageFile={handleUploadImageFile}
           onReplaceImageFile={handleReplaceImageFile}
           onUpload3dModelFile={handleUpload3dModelFile}
@@ -1188,6 +1256,7 @@ export default function App() {
           onSaveProject={handleSaveProject}
           onLoadProject={handleLoadProject}
           onDeleteProject={handleDeleteProject}
+          onAutoPolish={handleAutoPolish}
           bridgeOnline={bridgeOnline}
           bridgeUrl={bridgeUrl}
         />
@@ -1211,13 +1280,13 @@ export default function App() {
             onMoveLayer={handleMoveLayer}
             onReorderLayerExtreme={handleReorderLayerExtreme}
             onOpenInspector={() => setLeftTab('inspector')}
-            onOpenTemplates={() => setLeftTab('assets')}
             onAddQuickLayer={(type) => handleAddLayer(type)}
-            onQuickCompose={handleQuickCompose}
             onAskAiForLayer={handleAskAiForLayer}
             onDropImageFile={handleUploadImageFile}
             onDrop3dModelFile={handleUpload3dModelFile}
+            onVisualBoundsChange={handleVisualBoundsChange}
             bridgeUrl={bridgeUrl}
+            bridgeOnline={bridgeOnline}
             zoomMode={zoomMode}
             customZoom={customZoom}
             onZoomChange={(z) => {
@@ -1225,6 +1294,7 @@ export default function App() {
               setCustomZoom(z);
             }}
             showSafeZones={showSafeZones}
+            showCompGrid={showCompGrid}
             snapEnabled={snapEnabled}
           />
 
@@ -1273,20 +1343,20 @@ export default function App() {
           )}
         </div>
 
-        {/* Right: ALWAYS-ON AI-First Studio (Chat AI + Direct External Agents MCP/CLI) */}
+        {/* Right: External Agent-First Hub (MCP / CLI primary + optional Quick Chat) */}
         <aside className="right-sidebar">
           <div className="panel-tabs">
-            <button
-              className={`panel-tab ${rightTab === 'ai' ? 'active' : ''}`}
-              onClick={() => setRightTab('ai')}
-            >
-              <Sparkles size={13} /> Chat AI
-            </button>
             <button
               className={`panel-tab ${rightTab === 'agents' ? 'active' : ''}`}
               onClick={() => setRightTab('agents')}
             >
               <Cpu size={13} /> Agenti (MCP / CLI)
+            </button>
+            <button
+              className={`panel-tab ${rightTab === 'ai' ? 'active' : ''}`}
+              onClick={() => setRightTab('ai')}
+            >
+              <Sparkles size={13} /> Chat Rapida
             </button>
           </div>
 
@@ -1360,6 +1430,31 @@ export default function App() {
         onExportKit={handleExportRobloxKit}
         onExportBundle={handleExportBundle}
         onImportBundle={() => bundleImportRef.current?.click()}
+      />
+
+      {/* 4x A/B Variation Arena Modal */}
+      <VariationArenaModal
+        open={showVariationArena}
+        onClose={() => setShowVariationArena(false)}
+        scene={scene}
+        bridgeUrl={bridgeUrl}
+        onApplyVariation={(nextScene) => {
+          commitScene(nextScene);
+          setSelectedId(null);
+          setSelectedIds([]);
+          showToast(`Variante applicata: ${nextScene.name}`);
+        }}
+        onSaveVariation={async (varScene, label) => {
+          try {
+            const res = await saveProjectVariant(bridgeOnline, bridgeUrl, {
+              name: label,
+              scene: varScene,
+              previewDataUrl: '',
+            });
+            setProjects(res.projects || []);
+            showToast(`Salvata variante: ${label}`);
+          } catch {}
+        }}
       />
 
       {/* Roblox Discover Lab & A/B Split-Curtain Compare Modal */}

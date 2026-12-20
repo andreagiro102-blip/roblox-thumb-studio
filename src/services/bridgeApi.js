@@ -260,6 +260,18 @@ export async function postAgentRenderResult(bridgeUrl, payload) {
   });
 }
 
+export async function postVisualBounds(bridgeUrl, visualBounds) {
+  try {
+    await fetch(resolveApiUrl(bridgeUrl, '/api/agent/visual-bounds'), {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ visualBounds }),
+    });
+  } catch {
+    // non-fatal background sync
+  }
+}
+
 export async function fetchActiveWorkspace(bridgeUrl) {
   const res = await fetch(resolveApiUrl(bridgeUrl, '/api/workspace/active'));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

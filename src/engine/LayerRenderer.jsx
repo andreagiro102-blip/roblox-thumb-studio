@@ -1,21 +1,10 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { ThreeSceneLayer } from './ThreeSceneLayer';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ThreePropLayer } from './ThreePropLayer';
+import { CharacterRigLayer } from './CharacterRigLayer';
+import { ProTextLayer } from './ProTextLayer';
 import { VfxLayer } from './VfxLayer';
+import { renderLitSubjectToCanvas } from './ProCutoutEngine';
 import { resolveApiUrl } from '../services/bridgeApi';
-
-function buildExtrusionTextShadow(depth, color, glowColor, glowBlur) {
-  const parts = [];
-  const d = Math.max(0, Math.min(28, Math.round(depth || 0)));
-  for (let i = 1; i <= d; i++) {
-    parts.push(`${Math.round(i * 0.25)}px ${i}px 0 ${color || '#070912'}`);
-  }
-  parts.push(`0 ${d + 14}px 28px rgba(0, 0, 0, 0.72)`);
-  if (glowColor && glowBlur > 0) {
-    parts.push(`0 0 ${glowBlur}px ${glowColor}`);
-  }
-  return parts.join(', ');
-}
 
 function renderShapeSvg(layer) {
   const type = layer.shapeType || 'arrow-curve';
@@ -36,6 +25,7 @@ function renderShapeSvg(layer) {
     );
   }
   const transformFlip = `${layer.flipX ? 'scaleX(-1)' : ''} ${layer.flipY ? 'scaleY(-1)' : ''}`.trim();
+  const h = layer.height || 96;
 
   if (type === 'stat-card') {
     return (
@@ -44,18 +34,19 @@ function renderShapeSvg(layer) {
           width: '100%',
           height: '100%',
           borderRadius: 24,
-          background: `linear-gradient(160deg, ${fill1}dd, ${fill2}ee)`,
-          border: `${Math.max(2, Math.round(sw * 0.6))}px solid ${stroke}`,
-          boxShadow: 'inset 0 2px 0 rgba(255,255,255,0.28), 0 18px 40px rgba(0,0,0,0.6)',
+          background: `linear-gradient(160deg, ${fill1}ee, ${fill2}f4)`,
+          border: `${Math.max(3, Math.round(sw * 0.6))}px solid ${stroke}`,
+          boxShadow: 'inset 0 4px 0 rgba(255,255,255,0.34), 0 18px 40px rgba(0,0,0,0.62)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: 18,
-          fontFamily: "'Lilita One', sans-serif",
-          fontSize: 48,
+          padding: '0 20px',
+          fontFamily: "'Lilita One', Impact, sans-serif",
+          fontSize: `${Math.max(22, Math.round(h * 0.42))}px`,
           color: layer.textColor || '#ffffff',
-          textShadow: '0 4px 0 rgba(0,0,0,0.6)',
+          textShadow: '0 4px 0 rgba(0,0,0,0.65)',
           pointerEvents: 'none',
+          whiteSpace: 'nowrap',
         }}
       >
         {layer.label || 'SECRET 0.01%'}
@@ -63,18 +54,19 @@ function renderShapeSvg(layer) {
     );
   }
 
-  if (type === 'boss-hp-bar') {
+  if (type === 'boss-hp-bar' || type === 'level-bar') {
     const bw = Math.max(4, Math.round(sw * 0.65));
+    const fillPct = type === 'level-bar' ? '86%' : '78%';
     return (
       <div
         style={{
           width: '100%',
           height: '100%',
           borderRadius: 999,
-          background: '#0d0f18',
+          background: '#0a0d16',
           border: `${bw}px solid ${stroke}`,
           padding: 6,
-          boxShadow: '0 14px 32px rgba(0,0,0,0.72), inset 0 4px 10px rgba(0,0,0,0.85)',
+          boxShadow: '0 14px 32px rgba(0,0,0,0.74), inset 0 4px 12px rgba(0,0,0,0.88)',
           position: 'relative',
           overflow: 'hidden',
           display: 'flex',
@@ -84,11 +76,11 @@ function renderShapeSvg(layer) {
       >
         <div
           style={{
-            width: '78%',
+            width: fillPct,
             height: '100%',
             borderRadius: 999,
             background: `linear-gradient(180deg, ${fill1} 0%, ${fill2} 100%)`,
-            boxShadow: `inset 0 6px 0 rgba(255,255,255,0.3), 0 0 24px ${fill1}`,
+            boxShadow: `inset 0 6px 0 rgba(255,255,255,0.36), 0 0 24px ${fill1}`,
           }}
         />
         <div
@@ -99,33 +91,33 @@ function renderShapeSvg(layer) {
             alignItems: 'center',
             justifyContent: 'center',
             fontFamily: "'Lilita One', Impact, sans-serif",
-            fontSize: `${Math.max(22, Math.round((layer.height || 90) * 0.44))}px`,
+            fontSize: `${Math.max(20, Math.round(h * 0.44))}px`,
             letterSpacing: '0.04em',
             color: layer.textColor || '#ffffff',
-            WebkitTextStroke: '4px #090b14',
+            WebkitTextStroke: '3px #090b14',
             paintOrder: 'stroke fill',
-            textShadow: '0 4px 0 rgba(0,0,0,0.75)',
+            textShadow: '0 4px 0 rgba(0,0,0,0.8)',
             textTransform: 'uppercase',
             whiteSpace: 'nowrap',
           }}
         >
-          {layer.label || 'BOSS HP · 999M'}
+          {layer.label || (type === 'level-bar' ? 'LVL 999 · MAX' : 'BOSS HP · 999M')}
         </div>
       </div>
     );
   }
 
-  if (type === 'rarity-pill') {
+  if (type === 'rarity-pill' || type === 'tier-badge') {
     const bw = Math.max(4, Math.round(sw * 0.6));
     return (
       <div
         style={{
           width: '100%',
           height: '100%',
-          borderRadius: 20,
+          borderRadius: type === 'tier-badge' ? 16 : 22,
           background: `linear-gradient(135deg, ${fill1} 0%, ${fill2} 100%)`,
           border: `${bw}px solid ${stroke}`,
-          boxShadow: `inset 0 6px 0 rgba(255,255,255,0.36), 0 12px 30px rgba(0,0,0,0.65)${
+          boxShadow: `inset 0 6px 0 rgba(255,255,255,0.4), 0 12px 30px rgba(0,0,0,0.68)${
             layer.glowColor && layer.glowBlur > 0 ? `, 0 0 ${layer.glowBlur}px ${layer.glowColor}` : ''
           }`,
           display: 'flex',
@@ -133,10 +125,10 @@ function renderShapeSvg(layer) {
           justifyContent: 'center',
           padding: '0 22px',
           fontFamily: "'Lilita One', Impact, sans-serif",
-          fontSize: `${Math.max(24, Math.round((layer.height || 100) * 0.46))}px`,
+          fontSize: `${Math.max(22, Math.round(h * 0.46))}px`,
           letterSpacing: '0.05em',
           color: layer.textColor || '#ffffff',
-          WebkitTextStroke: '4px rgba(0,0,0,0.85)',
+          WebkitTextStroke: '3px rgba(0,0,0,0.88)',
           paintOrder: 'stroke fill',
           textShadow: '0 5px 0 rgba(0,0,0,0.65)',
           textTransform: 'uppercase',
@@ -144,14 +136,73 @@ function renderShapeSvg(layer) {
           pointerEvents: 'none',
         }}
       >
-        {layer.label || 'MYTHIC · 0.001%'}
+        {layer.label || (type === 'tier-badge' ? 'S+ TIER' : 'MYTHIC · 0.001%')}
+      </div>
+    );
+  }
+
+  if (type === 'countdown-timer') {
+    const bw = Math.max(4, Math.round(sw * 0.6));
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: 18,
+          background: `linear-gradient(180deg, ${fill1 || '#dc2626'} 0%, ${fill2 || '#7f1d1d'} 100%)`,
+          border: `${bw}px solid ${stroke}`,
+          boxShadow: `inset 0 5px 0 rgba(255,255,255,0.34), 0 14px 32px rgba(0,0,0,0.72), 0 0 24px ${fill1 || '#ef4444'}66`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: 12,
+          padding: '0 22px',
+          fontFamily: "'Bungee', 'Lilita One', Impact, sans-serif",
+          fontSize: `${Math.max(20, Math.round(h * 0.44))}px`,
+          color: layer.textColor || '#ffffff',
+          textShadow: '0 4px 0 rgba(0,0,0,0.75)',
+          whiteSpace: 'nowrap',
+          pointerEvents: 'none',
+        }}
+      >
+        <span>⏱</span>
+        <span>{layer.label || 'LIVE EVENT · 24H'}</span>
+      </div>
+    );
+  }
+
+  if (type === 'vs-badge') {
+    const bw = Math.max(5, Math.round(sw * 0.7));
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          borderRadius: '50%',
+          background: `radial-gradient(circle at 35% 30%, ${fill1 || '#fde047'}, ${fill2 || '#dc2626'})`,
+          border: `${bw}px solid ${stroke}`,
+          boxShadow: `inset 0 6px 0 rgba(255,255,255,0.45), 0 14px 36px rgba(0,0,0,0.78), 0 0 34px ${fill1 || '#facc15'}88`,
+          display: 'flex',
+          alignItems: 'center',
+          justifyContent: 'center',
+          fontFamily: "'Bangers', 'Lilita One', Impact, sans-serif",
+          fontSize: `${Math.max(36, Math.round(Math.min(layer.width || 200, h) * 0.56))}px`,
+          letterSpacing: '0.06em',
+          color: layer.textColor || '#ffffff',
+          WebkitTextStroke: '4px #090b14',
+          paintOrder: 'stroke fill',
+          textShadow: '0 6px 0 #090b14',
+          transform: 'skewX(-8deg)',
+          pointerEvents: 'none',
+        }}
+      >
+        {layer.label || 'VS'}
       </div>
     );
   }
 
   if (type === 'robux-tag') {
     const bw = Math.max(4, Math.round(sw * 0.6));
-    const h = layer.height || 96;
     return (
       <div
         style={{
@@ -160,16 +211,16 @@ function renderShapeSvg(layer) {
           borderRadius: 22,
           background: `linear-gradient(180deg, ${fill1 || '#22c55e'} 0%, ${fill2 || '#15803d'} 100%)`,
           border: `${bw}px solid ${stroke}`,
-          boxShadow: 'inset 0 6px 0 rgba(255,255,255,0.34), 0 14px 28px rgba(0,0,0,0.65)',
+          boxShadow: 'inset 0 6px 0 rgba(255,255,255,0.36), 0 14px 28px rgba(0,0,0,0.68)',
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
           gap: 14,
           padding: '0 24px',
           fontFamily: "'Lilita One', Impact, sans-serif",
-          fontSize: `${Math.max(24, Math.round(h * 0.48))}px`,
+          fontSize: `${Math.max(22, Math.round(h * 0.46))}px`,
           color: layer.textColor || '#ffffff',
-          WebkitTextStroke: '4px #07120a',
+          WebkitTextStroke: '3px #07120a',
           paintOrder: 'stroke fill',
           textShadow: '0 4px 0 rgba(0,0,0,0.6)',
           whiteSpace: 'nowrap',
@@ -178,8 +229,8 @@ function renderShapeSvg(layer) {
       >
         <span
           style={{
-            width: Math.round(h * 0.42),
-            height: Math.round(h * 0.42),
+            width: Math.round(h * 0.4),
+            height: Math.round(h * 0.4),
             border: '4px solid #ffffff',
             borderRadius: 6,
             display: 'inline-flex',
@@ -191,8 +242,8 @@ function renderShapeSvg(layer) {
         >
           <span
             style={{
-              width: Math.round(h * 0.16),
-              height: Math.round(h * 0.16),
+              width: Math.round(h * 0.15),
+              height: Math.round(h * 0.15),
               background: '#ffffff',
               borderRadius: 2,
             }}
@@ -296,10 +347,10 @@ function renderShapeSvg(layer) {
             alignItems: 'center',
             justifyContent: 'center',
             fontFamily: "'Lilita One', Impact, sans-serif",
-            fontSize: `${Math.max(28, Math.round(Math.min(layer.width || 240, layer.height || 240) * 0.36))}px`,
+            fontSize: `${Math.max(26, Math.round(Math.min(layer.width || 240, layer.height || 240) * 0.34))}px`,
             fontWeight: 900,
             color: layer.textColor || '#ffffff',
-            WebkitTextStroke: `${Math.max(4, Math.round(sw * 0.9))}px ${stroke}`,
+            WebkitTextStroke: `${Math.max(3, Math.round(sw * 0.75))}px ${stroke}`,
             paintOrder: 'stroke fill',
             textShadow: '0 8px 18px rgba(0,0,0,0.75)',
             transform: type === 'vs-divider' ? 'skewX(-8deg)' : undefined,
@@ -341,7 +392,20 @@ function renderFrameLayer(layer) {
         style={{
           width: '100%',
           height: '100%',
-          background: `linear-gradient(90deg, ${color} 0%, ${color}bb 34%, transparent 68%)`,
+          background: `linear-gradient(90deg, ${color} 0%, ${color}bb 32%, transparent 66%)`,
+          opacity: intensity,
+          pointerEvents: 'none',
+        }}
+      />
+    );
+  }
+  if (ft === 'side-fade-right') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          background: `linear-gradient(270deg, ${color} 0%, ${color}bb 32%, transparent 66%)`,
           opacity: intensity,
           pointerEvents: 'none',
         }}
@@ -371,7 +435,6 @@ function renderFrameLayer(layer) {
       />
     );
   }
-  // spotlight
   return (
     <div
       style={{
@@ -385,9 +448,117 @@ function renderFrameLayer(layer) {
   );
 }
 
-export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText }) {
-  const [imgError, setImgError] = useState(false);
+/**
+ * Pro Subject Image renderer: loads the image cleanly and paints it via
+ * `renderLitSubjectToCanvas` when true directional rim-lighting, smooth sticker outline,
+ * or contact shadow is active (instant high-quality visual integration with 3D worlds!).
+ */
+function LitImageLayer({ layer, resolvedImageSrc }) {
+  const canvasRef = useRef(null);
+  const [imgState, setImgState] = useState({ status: 'idle', img: null });
 
+  useEffect(() => {
+    if (!resolvedImageSrc) {
+      setImgState({ status: 'empty', img: null });
+      return;
+    }
+    let cancelled = false;
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => {
+      if (!cancelled) setImgState({ status: 'loaded', img });
+    };
+    img.onerror = () => {
+      if (!cancelled) setImgState({ status: 'error', img: null });
+    };
+    img.src = resolvedImageSrc;
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedImageSrc]);
+
+  useEffect(() => {
+    if (imgState.status !== 'loaded' || !imgState.img || !canvasRef.current) return;
+    renderLitSubjectToCanvas(canvasRef.current, imgState.img, layer);
+  }, [
+    imgState,
+    layer.width,
+    layer.height,
+    layer.objectFit,
+    layer.borderRadius,
+    layer.flipX,
+    layer.flipY,
+    layer.brightness,
+    layer.contrast,
+    layer.saturate,
+    layer.hueRotate,
+    layer.rimLightColor,
+    layer.rimLightSize,
+    layer.rimLightAngle,
+    layer.rimLight2Color,
+    layer.rimLight2Size,
+    layer.strokeWidth,
+    layer.strokeColor,
+    layer.bottomFade,
+    layer.contactShadow,
+    layer.shadow?.enabled,
+    layer.shadow?.blur,
+    layer.shadow?.color,
+    layer.shadow?.offsetX,
+    layer.shadow?.offsetY,
+  ]);
+
+  if (!resolvedImageSrc || imgState.status === 'error') {
+    return (
+      <div
+        style={{
+          width: '100%',
+          height: '100%',
+          border: '3px dashed rgba(255,255,255,0.28)',
+          borderRadius: 16,
+          display: 'flex',
+          flexDirection: 'column',
+          gap: 8,
+          alignItems: 'center',
+          justifyContent: 'center',
+          textAlign: 'center',
+          padding: 18,
+          color: 'rgba(255,255,255,0.72)',
+          fontFamily: 'Inter, sans-serif',
+          fontSize: 22,
+          fontWeight: 600,
+          background: 'rgba(15,23,42,0.55)',
+        }}
+      >
+        <span>
+          {imgState.status === 'error'
+            ? `Immagine non disponibile (${layer.robloxUser || layer.robloxGameId || layer.name})`
+            : 'Trascina PNG o imposta Avatar Roblox'}
+        </span>
+        {imgState.status === 'error' && (
+          <span style={{ fontSize: 15, opacity: 0.7 }}>
+            Verifica Bridge locale o username Roblox
+          </span>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <canvas
+      ref={canvasRef}
+      data-layer-canvas="image"
+      style={{
+        width: '100%',
+        height: '100%',
+        display: 'block',
+        pointerEvents: 'none',
+      }}
+    />
+  );
+}
+
+export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText }) {
   const resolvedImageSrc = useMemo(() => {
     if (layer.type !== 'image') return '';
     if (layer.src) return layer.src;
@@ -414,15 +585,11 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
     return '';
   }, [layer.type, layer.src, layer.robloxUser, layer.robloxType, layer.robloxGameId, layer.robloxAssetId, bridgeUrl]);
 
-  useEffect(() => {
-    setImgError(false);
-  }, [resolvedImageSrc]);
-
-  if (layer.type === 'three3d') {
-    return <ThreeSceneLayer layer={layer} />;
+  if (layer.type === 'rig3d') {
+    return <CharacterRigLayer layer={layer} />;
   }
 
-  if (layer.type === 'prop3d') {
+  if (layer.type === 'model3d' || layer.type === 'prop3d') {
     return <ThreePropLayer layer={layer} />;
   }
 
@@ -439,245 +606,16 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
   }
 
   if (layer.type === 'image') {
-    const filters = [];
-    if (layer.brightness !== undefined && layer.brightness !== 1)
-      filters.push(`brightness(${layer.brightness})`);
-    if (layer.contrast !== undefined && layer.contrast !== 1)
-      filters.push(`contrast(${layer.contrast})`);
-    if (layer.saturate !== undefined && layer.saturate !== 1)
-      filters.push(`saturate(${layer.saturate})`);
-    if (layer.hueRotate && Number(layer.hueRotate) !== 0)
-      filters.push(`hue-rotate(${layer.hueRotate}deg)`);
-    if (layer.rimLightColor && layer.rimLightSize > 0) {
-      filters.push(`drop-shadow(-6px 0 ${layer.rimLightSize}px ${layer.rimLightColor})`);
-    }
-    if (layer.rimLight2Color && layer.rimLight2Size > 0) {
-      filters.push(`drop-shadow(8px -4px ${layer.rimLight2Size}px ${layer.rimLight2Color})`);
-    }
-    if (layer.strokeWidth > 0 && layer.strokeColor) {
-      const s = layer.strokeWidth;
-      const c = layer.strokeColor;
-      filters.push(
-        `drop-shadow(${s}px 0 0 ${c}) drop-shadow(-${s}px 0 0 ${c}) drop-shadow(0 ${s}px 0 ${c}) drop-shadow(0 -${s}px 0 ${c})`
-      );
-    }
-    if (layer.shadow?.enabled) {
-      filters.push(
-        `drop-shadow(${layer.shadow.offsetX || 0}px ${layer.shadow.offsetY || 16}px ${
-          layer.shadow.blur || 28
-        }px ${layer.shadow.color || 'rgba(0,0,0,0.75)'})`
-      );
-    }
-
-    if (!resolvedImageSrc || imgError) {
-      return (
-        <div
-          style={{
-            width: '100%',
-            height: '100%',
-            border: '3px dashed rgba(255,255,255,0.28)',
-            borderRadius: 16,
-            display: 'flex',
-            flexDirection: 'column',
-            gap: 8,
-            alignItems: 'center',
-            justifyContent: 'center',
-            textAlign: 'center',
-            padding: 18,
-            color: 'rgba(255,255,255,0.72)',
-            fontFamily: 'Inter, sans-serif',
-            fontSize: 24,
-            fontWeight: 600,
-            background: 'rgba(15,23,42,0.55)',
-          }}
-        >
-          <span>{imgError ? `Immagine non disponibile (${layer.robloxUser || layer.robloxGameId || layer.name})` : 'Trascina PNG o imposta Avatar Roblox'}</span>
-          {imgError && (
-            <span style={{ fontSize: 16, opacity: 0.7 }}>
-              Verifica Bridge locale o username Roblox
-            </span>
-          )}
-        </div>
-      );
-    }
-
-    const transformParts = [];
-    if (layer.flipX) transformParts.push('scaleX(-1)');
-    if (layer.flipY) transformParts.push('scaleY(-1)');
-
-    const bottomFade = Math.max(0, Math.min(0.6, Number(layer.bottomFade || 0)));
-    const fadeMask =
-      bottomFade > 0.01
-        ? `linear-gradient(180deg, #000 0%, #000 ${Math.round((1 - bottomFade) * 100)}%, transparent 100%)`
-        : undefined;
-
-    return (
-      <img
-        src={resolvedImageSrc}
-        alt={layer.name}
-        crossOrigin="anonymous"
-        draggable={false}
-        onError={() => setImgError(true)}
-        style={{
-          width: '100%',
-          height: '100%',
-          objectFit: layer.objectFit || 'contain',
-          borderRadius: layer.borderRadius ? `${layer.borderRadius}px` : undefined,
-          display: 'block',
-          transform: transformParts.length ? transformParts.join(' ') : undefined,
-          filter: filters.length ? filters.join(' ') : undefined,
-          WebkitMaskImage: fadeMask,
-          maskImage: fadeMask,
-          pointerEvents: 'none',
-          userSelect: 'none',
-        }}
-      />
-    );
+    return <LitImageLayer layer={layer} resolvedImageSrc={resolvedImageSrc} />;
   }
 
   if (layer.type === 'text') {
-    const content = layer.uppercase ? (layer.text || '').toUpperCase() : layer.text || '';
-    const fontFamily = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
-    const typoTransforms = [];
-    if (layer.perspectiveTilt) typoTransforms.push(`perspective(900px) rotateY(${layer.perspectiveTilt}deg)`);
-    if (layer.skewX) typoTransforms.push(`skewX(${layer.skewX}deg)`);
-
-    const baseTypo = {
-      fontFamily,
-      fontSize: `${layer.fontSize || 160}px`,
-      fontWeight: layer.fontWeight || 900,
-      letterSpacing: `${layer.letterSpacing ?? 2}px`,
-      lineHeight: layer.lineHeight ?? 0.92,
-      textAlign: layer.align || 'left',
-      whiteSpace: 'pre-wrap',
-      wordBreak: 'break-word',
-      width: '100%',
-      height: '100%',
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent:
-        layer.align === 'center'
-          ? 'center'
-          : layer.align === 'right'
-          ? 'flex-end'
-          : 'flex-start',
-      transform: typoTransforms.length ? typoTransforms.join(' ') : undefined,
-    };
-
-    if (isEditingText) {
-      return (
-        <textarea
-          autoFocus
-          defaultValue={layer.text || ''}
-          onBlur={(e) => onCommitText?.(e.target.value)}
-          onKeyDown={(e) => {
-            e.stopPropagation();
-            if (e.key === 'Escape') onCommitText?.(e.currentTarget.value);
-            if (e.key === 'Enter' && !e.shiftKey) {
-              e.preventDefault();
-              onCommitText?.(e.currentTarget.value);
-            }
-          }}
-          style={{
-            width: '100%',
-            height: '100%',
-            background: 'rgba(0,0,0,0.55)',
-            border: '4px solid #2563eb',
-            borderRadius: 12,
-            color: '#ffffff',
-            outline: 'none',
-            resize: 'none',
-            padding: 12,
-            fontFamily,
-            fontSize: `${Math.max(24, (layer.fontSize || 160) * 0.72)}px`,
-            fontWeight: layer.fontWeight || 900,
-            textAlign: layer.align || 'left',
-            textTransform: layer.uppercase ? 'uppercase' : 'none',
-          }}
-        />
-      );
-    }
-
-    const extrusionShadow = buildExtrusionTextShadow(
-      layer.extrudeDepth ?? 14,
-      layer.extrudeColor || '#070912',
-      layer.glowColor,
-      layer.glowBlur
-    );
-
-    const gradientFill = `linear-gradient(180deg, ${layer.fillStart || '#fff8c5'} 0%, ${
-      layer.fillMid || '#ffcb2b'
-    } 48%, ${layer.fillEnd || '#ff6b00'} 100%)`;
-
-    const outerW = Math.max(0, Number(layer.outerStrokeWidth || 0));
-
     return (
-      <div style={{ position: 'relative', width: '100%', height: '100%', pointerEvents: 'none' }}>
-        {outerW > 0 && (
-          <div
-            aria-hidden="true"
-            style={{
-              ...baseTypo,
-              position: 'absolute',
-              inset: 0,
-              color: layer.outerStrokeColor || '#ffffff',
-              WebkitTextStroke: `${(layer.strokeWidth ?? 20) + outerW * 2}px ${
-                layer.outerStrokeColor || '#ffffff'
-              }`,
-              paintOrder: 'stroke fill',
-            }}
-          >
-            <span>{content}</span>
-          </div>
-        )}
-        <div
-          aria-hidden="true"
-          style={{
-            ...baseTypo,
-            position: 'absolute',
-            inset: 0,
-            color: layer.strokeColor || '#070912',
-            WebkitTextStroke: `${layer.strokeWidth ?? 20}px ${layer.strokeColor || '#070912'}`,
-            paintOrder: 'stroke fill',
-            textShadow: extrusionShadow,
-          }}
-        >
-          <span>{content}</span>
-        </div>
-
-        <div
-          style={{
-            ...baseTypo,
-            position: 'relative',
-            background: gradientFill,
-            WebkitBackgroundClip: 'text',
-            backgroundClip: 'text',
-            WebkitTextFillColor: 'transparent',
-            filter: 'drop-shadow(0 2px 0 rgba(255,255,255,0.28))',
-          }}
-        >
-          <span>{content}</span>
-        </div>
-
-        {layer.glossy && (
-          <div
-            aria-hidden="true"
-            style={{
-              ...baseTypo,
-              position: 'absolute',
-              inset: 0,
-              background:
-                'linear-gradient(180deg, rgba(255,255,255,0.68) 0%, rgba(255,255,255,0.18) 38%, rgba(255,255,255,0) 44%)',
-              WebkitBackgroundClip: 'text',
-              backgroundClip: 'text',
-              WebkitTextFillColor: 'transparent',
-              pointerEvents: 'none',
-            }}
-          >
-            <span>{content}</span>
-          </div>
-        )}
-      </div>
+      <ProTextLayer
+        layer={layer}
+        isEditingText={isEditingText}
+        onCommitText={onCommitText}
+      />
     );
   }
 
@@ -691,6 +629,14 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
           layer.shadow.color || 'rgba(0,0,0,0.65)'
         }, 0 ${borderW + 3}px 0 ${layer.borderColor || '#070912'}`
       : `0 ${borderW + 2}px 0 ${layer.borderColor || '#070912'}`;
+
+    const badgeH = layer.height || 92;
+    const badgeW = layer.width || 440;
+    const txt = layer.text || 'BADGE';
+    // Smart font auto-fit so badge text NEVER clips vertically or horizontally!
+    const maxByH = Math.round((badgeH - borderW * 2 - 14) * 0.62);
+    const maxByW = Math.round(((badgeW - 44) / Math.max(4, txt.length)) * 1.48);
+    const safeFontSize = Math.max(16, Math.min(layer.fontSize || 42, maxByH, maxByW));
 
     if (isEditingText) {
       return (
@@ -713,7 +659,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
             borderRadius: 12,
             textAlign: 'center',
             fontFamily: `'${layer.fontFamily || 'Lilita One'}', sans-serif`,
-            fontSize: `${layer.fontSize || 42}px`,
+            fontSize: `${safeFontSize}px`,
             fontWeight: 900,
           }}
         />
@@ -728,31 +674,35 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
           display: 'flex',
           alignItems: 'center',
           justifyContent: 'center',
-          padding: '0 26px',
+          padding: '0 22px',
           background: `linear-gradient(180deg, ${layer.bgStart || '#ff4b5c'} 0%, ${
             layer.bgEnd || '#b91c1c'
           } 100%)`,
           border: `${borderW}px solid ${layer.borderColor || '#070912'}`,
           borderRadius: isRibbon ? 8 : isSlanted ? 16 : isBurst ? 22 : 999,
           transform: isSlanted ? 'skewX(-10deg)' : isBurst ? 'rotate(-2deg)' : undefined,
-          boxShadow: `${shadowStr}, inset 0 6px 0 rgba(255,255,255,0.28)`,
+          boxShadow: `${shadowStr}, inset 0 6px 0 rgba(255,255,255,0.32)`,
           pointerEvents: 'none',
+          overflow: 'hidden',
         }}
       >
         <span
           style={{
-            fontFamily: `'${layer.fontFamily || 'Lilita One'}', sans-serif`,
-            fontSize: `${layer.fontSize || 42}px`,
+            fontFamily: `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`,
+            fontSize: `${safeFontSize}px`,
+            lineHeight: 1,
             fontWeight: 900,
             letterSpacing: '0.03em',
             textTransform: 'uppercase',
             color: layer.textColor || '#ffffff',
-            textShadow: '0 4px 0 rgba(0,0,0,0.55)',
+            WebkitTextStroke: '2.5px rgba(0,0,0,0.75)',
+            paintOrder: 'stroke fill',
+            textShadow: '0 4px 0 rgba(0,0,0,0.58)',
             whiteSpace: 'nowrap',
             transform: isSlanted ? 'skewX(10deg)' : undefined,
           }}
         >
-          {layer.text || 'BADGE'}
+          {txt}
         </span>
       </div>
     );

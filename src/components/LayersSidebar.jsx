@@ -28,21 +28,21 @@ import {
   Type,
   Unlock,
   Upload,
+  User,
 } from 'lucide-react';
 import {
+  CHARACTER_POSE_PRESETS,
   ICONIC_ROBLOX_ASSETS,
   POPULAR_AVATARS,
-  PROP_3D_PRESETS,
   SHAPE_TYPES,
   TEXT_STYLE_PRESETS,
 } from '../engine/sceneSchema';
-import { TEMPLATES } from '../engine/templates';
 import { lookupRobloxAsset, lookupRobloxAvatar, lookupRobloxGameIcon } from '../services/bridgeApi';
 import { InspectorPanel } from './InspectorPanel';
 
 const LAYER_ICONS = {
-  three3d: Box,
-  prop3d: Cuboid,
+  rig3d: User,
+  model3d: Cuboid,
   image: ImageIcon,
   text: Type,
   badge: Tag,
@@ -77,6 +77,7 @@ export function LayersSidebar({
   onSaveProject,
   onLoadProject,
   onDeleteProject,
+  onAutoPolish,
   bridgeOnline,
   bridgeUrl,
 }) {
@@ -231,36 +232,36 @@ export function LayersSidebar({
       {activeTab === 'layers' && (
         <>
           <div className="add-layer-strip cols-4">
+            <button className="add-layer-btn" onClick={() => onAddLayer('rig3d')} title="Personaggio 3D Posabile con giunti e pose">
+              <User size={13} /> Posa 3D
+            </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('text')}>
-              <Type size={13} /> Testo
+              <Type size={13} /> Testo 3D
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('image')}>
-              <ImageIcon size={13} /> Avatar
+              <ImageIcon size={13} /> Immagine
             </button>
-            <button className="add-layer-btn" onClick={() => onAddLayer('prop3d')}>
-              <Cuboid size={13} /> 3D Prop
+            <button className="add-layer-btn" onClick={() => onAddLayer('model3d')} title="Importa modello .GLB/.OBJ">
+              <Cuboid size={13} /> .GLB/.OBJ
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('badge')}>
               <Tag size={13} /> Badge
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('shape')}>
-              <Shapes size={13} /> Forma
+              <Shapes size={13} /> HUD
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('vfx')}>
-              <Sparkles size={13} /> VFX
+              <Sparkles size={13} /> VFX 2D
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('frame')}>
-              <Frame size={13} /> Frame
-            </button>
-            <button className="add-layer-btn" onClick={() => onAddLayer('three3d')}>
-              <Box size={13} /> 3D World
+              <Frame size={13} /> Fade
             </button>
           </div>
 
           <div className="layers-list">
             {layersTopDown.length === 0 && (
               <div className="layers-empty-state">
-                Nessun layer sul canvas. Usa la <strong>Chat AI</strong> a destra o aggiungi un blocco qui sopra.
+                Nessun layer sul canvas. Controlla lo Studio da un agente <strong>MCP / CLI</strong> a destra oppure trascina un PNG / <code>.GLB</code>.
               </div>
             )}
             {layersTopDown.map((layer) => {
@@ -465,28 +466,6 @@ export function LayersSidebar({
             </div>
           </div>
 
-          {/* 3D PBR Roblox Hero Props */}
-          <div>
-            <div className="section-label">Oggetti 3D PBR (Roblox Studio)</div>
-            <div className="quick-chips">
-              {PROP_3D_PRESETS.filter((p) => p.id !== 'custom-model').map((prop) => (
-                <button
-                  key={prop.id}
-                  className="mini-chip"
-                  onClick={() =>
-                    onAddLayer('prop3d', {
-                      name: `3D ${prop.label.split(' ')[0]}`,
-                      propType: prop.id,
-                    })
-                  }
-                  title={`Aggiungi ${prop.label} (${prop.genre})`}
-                >
-                  + {prop.label.replace(/^(Simulator |Blocky |Legendary |Royal |Radiant |Neon |Gold )/, '')}
-                </button>
-              ))}
-            </div>
-          </div>
-
           {/* Official Roblox Catalog / UGC Items */}
           <div>
             <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
@@ -523,6 +502,30 @@ export function LayersSidebar({
               ))}
             </div>
             {assetError && <div className="notice-box" style={{ marginTop: 6 }}>{assetError}</div>}
+          </div>
+
+          {/* Poseable 3D Roblox Characters */}
+          <div>
+            <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
+              <User size={11} /> Personaggi 3D Posabili (R15)
+            </div>
+            <div className="quick-chips">
+              {CHARACTER_POSE_PRESETS.slice(0, 8).map((p) => (
+                <button
+                  key={p.id}
+                  className="mini-chip"
+                  onClick={() =>
+                    onAddLayer('rig3d', {
+                      name: `Personaggio (${p.label})`,
+                      pose: p.id,
+                    })
+                  }
+                  title={`Aggiungi personaggio 3D in posa ${p.label}`}
+                >
+                  + {p.label}
+                </button>
+              ))}
+            </div>
           </div>
 
           {/* Roblox 3D Avatar Fetcher */}
@@ -671,44 +674,24 @@ export function LayersSidebar({
             </div>
           </div>
 
-          {/* Starter 3D Templates */}
+          {/* Clean Blank Canvas Action */}
           <div>
-            <div className="section-label">Canvas & Template 3D ({TEMPLATES.length})</div>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
-              <button
-                className="template-card template-card-blank"
-                onClick={() => onNewBlank?.()}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
-                  <span style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
-                    <FilePlus2 size={12} /> Canvas Vuoto (Predefinito)
-                  </span>
-                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                    {scene.width}×{scene.height}
-                  </span>
-                </div>
-                <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                  0 layers · Inizia da zero con AI o blocchi manuali
+            <button
+              className="template-card template-card-blank"
+              onClick={() => onNewBlank?.()}
+            >
+              <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', width: '100%' }}>
+                <span style={{ fontWeight: 600, display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                  <FilePlus2 size={12} /> Reset Canvas Vuoto
                 </span>
-              </button>
-              {TEMPLATES.map((tpl) => (
-                <button
-                  key={tpl.id}
-                  className="template-card"
-                  onClick={() => onApplyTemplate(tpl)}
-                >
-                  <div style={{ display: 'flex', justifyContent: 'space-between', width: '100%' }}>
-                    <span style={{ fontWeight: 600 }}>{tpl.name}</span>
-                    <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                      {tpl.scene.width}×{tpl.scene.height}
-                    </span>
-                  </div>
-                  <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                    {tpl.category} · {tpl.scene.layers.length} layers
-                  </span>
-                </button>
-              ))}
-            </div>
+                <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                  {scene.width}×{scene.height}
+                </span>
+              </div>
+              <span style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
+                0 layers · Pronto per agenti MCP/CLI o screenshot da Roblox Studio
+              </span>
+            </button>
           </div>
         </div>
       )}
@@ -724,6 +707,7 @@ export function LayersSidebar({
           onDeleteLayer={onDeleteLayer}
           onReplaceImageFile={onReplaceImageFile}
           onUpload3dModelFile={onUpload3dModelFile}
+          onAutoPolish={onAutoPolish}
         />
       )}
     </aside>

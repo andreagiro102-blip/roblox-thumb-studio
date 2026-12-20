@@ -1,14 +1,16 @@
 #!/usr/bin/env node
 /**
- * BloxThumb Studio — Official MCP Server v5.0 (stdio)
+ * BloxThumb Studio — Official Agent-First MCP Server v7.0 (stdio)
  *
- * Designed specifically for effortless AI-Agent orientation & creative control:
- * - Built-in MCP `instructions`, MCP Resources (`bloxthumb://guide`, `bloxthumb://scene`, `bloxthumb://catalog`),
- *   and MCP Prompts (`design-roblox-thumbnail`, `critique-and-polish`, `create-ab-variants`).
- * - High-level 1-call `bloxthumb_compose_scene` + semantic `slot` layout positioning.
- * - Deterministic spatial auditing (`bloxthumb_audit_scene` + `bloxthumb_autofix_scene`).
- * - Visual Agent Vision with optional coordinate/ID/bounding-box guides (`bloxthumb_render_preview({ withGuides: true })`).
- * - Atomic batch edits, A/B snapshots, undo/redo, and full-res PNG/JPG export.
+ * Zero pre-made 3D procedural models or templates!
+ * Built specifically for external AI agents (Antigravity, Claude Code, Codex, Cursor):
+ * - Real tight pixel `visualBounds` (never fooled by oversized transparent text/cutout boxes!)
+ * - Relative pixel-accurate alignment (`relativeTo` + `below|above|left-of|right-of|align-*` + `gap`)
+ * - Direct local asset loading (`bloxthumb_add_image_file`, `bloxthumb_add_model_file` for .GLB/.OBJ)
+ * - Optional AI image generation (`bloxthumb_generate_image`) + custom SVG/HTML `code` layers
+ * - Official Roblox 3D Avatars, Catalog UGC Items & Game Icons
+ * - Pro 3D Extruded Roblox Typography ("le scritte"), Badges, HUD shapes, 2D VFX & Color Grading
+ * - Guided Agent Vision (`bloxthumb_render_preview`) drawing SOLID tight pixel boxes + exact visualBounds!
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -24,6 +26,12 @@ import {
   ReadResourceRequestSchema,
 } from '@modelcontextprotocol/sdk/types.js';
 import {
+  CHARACTER_EXPRESSIONS,
+  CHARACTER_EYEWEAR,
+  CHARACTER_HATS,
+  CHARACTER_OUTFITS,
+  CHARACTER_POSE_PRESETS,
+  CHARACTER_PROPS,
   COLOR_GRADE_PRESETS,
   FONTS,
   FRAME_TYPES,
@@ -32,11 +40,9 @@ import {
   LAYER_FIELD_GUIDE,
   POPULAR_AVATARS,
   PRESETS,
-  PROP_3D_PRESETS,
   SEMANTIC_SLOTS,
   SHAPE_TYPES,
   TEXT_STYLE_PRESETS,
-  THREE_SCENE_PRESETS,
   VFX_TYPES,
   createDefaultLayer,
   createEmptyScene,
@@ -45,7 +51,6 @@ import {
 } from '../shared/sceneCore.js';
 import { analyzeSceneLayout, autoFixSceneIssues } from '../shared/sceneAnalysis.js';
 import { composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
-import { TEMPLATES } from '../shared/templates.js';
 import { getRobloxAssetThumbnailUrl, getRobloxAvatarUrl, getRobloxGameIconUrl } from './roblox.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -54,19 +59,24 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const ACTIVE_SCENE_FILE = path.join(ROOT_DIR, 'thumbnails', 'active.scene.json');
 const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
 
-const SERVER_INSTRUCTIONS = `BloxThumb Studio v5 is an AI-First Roblox Thumbnail & Game Icon Studio with PBR Three.js 3D worlds, 10 standalone 3D PBR Roblox Props (+ custom .GLB/.OBJ), official Roblox Avatars & Catalog UGC Items, ASCII Spatial Occupancy Grids, and Guided Vision.
+const SERVER_INSTRUCTIONS = `BloxThumb Studio v7 is an Agent-First Roblox Thumbnail & Game Icon Studio.
+NO pre-made procedural 3D worlds, props, or rigged avatars exist — YOU bring real visuals and compose front-page Roblox GFX typography, VFX, and lighting around them!
 
 QUICK ORIENTATION (READ BEFORE ACTING):
-1. Coordinate system: Origin (0,0) is top-left in native canvas pixels (default 1920x1080 or 512x512).
-2. Z-order: layers[0] is BOTTOM (3D world backdrop), layers[last] is TOP (3D headline text & badges). Always place readability fade frames BEHIND text layers.
-3. Fastest way to create a high-CTR thumbnail:
-   - Call bloxthumb_get_guide for full enum & slot reference.
-   - Call bloxthumb_compose_scene with layout ('hero-right'|'hero-left'|'versus-split'|'center-icon'|'top-headline'|'vertical-poster'), world (12 PBR Three.js worlds), title, badge, heroUser, and optional prop3d ('mythic-sword'|'pet-egg'|'pet-dragon'|'pet-cat'|'treasure-chest'|'dominus-crown'|'gem-cluster'|'mystery-crate'|'trophy-cup') or robloxAssetId -> builds a balanced, safe-zone-compliant scene in ONE call!
-   - Refine surgically using bloxthumb_batch_edit, bloxthumb_add_3d_prop, bloxthumb_fetch_roblox_asset, bloxthumb_add_layer (accepts semantic slot!), bloxthumb_update_layer, or bloxthumb_align_layer.
-4. Spatial & Visual verification loop (CRITICAL):
-   - Call bloxthumb_audit_scene to get deterministic bounding-box zones, a 16x9 ASCII visualGrid occupancy map, CTR score (0-100), and overlap/clipping warnings.
-   - Call bloxthumb_render_preview({ withGuides: true }) to visually inspect the real WebGL+DOM render WITH pixel rulers, safe zones, and layer ID bounding boxes drawn on top so you can nudge exact layer IDs!
-   - Fix issues (or call bloxthumb_autofix_scene), verify clean preview ({ withGuides: false }), then export with bloxthumb_export_thumbnail.`;
+1. REAL VISUAL BOUNDS (CRITICAL!):
+   - Resizable container boxes (x, y, width, height) around text and cutouts contain transparent padding.
+   - ALWAYS inspect \`visualBounds\` (actual non-transparent rendered pixels!) in \`bloxthumb_audit_scene\`, \`bloxthumb_get_scene\`, and \`bloxthumb_render_preview\`.
+   - Use \`bloxthumb_align_layer\` with \`relativeTo\`, \`relation\` ("below"|"above"|"left-of"|"right-of"|"align-left"|"align-right"|"align-center-x"|"align-top"|"align-bottom"|"align-center-y"), and \`gap\` (px) to position elements by their TRUE visible pixel edges!
+2. VISUAL SOURCES (NO FAKE PROCEDURAL MODELS):
+   - Local screenshots / AI-generated PNGs from disk: \`bloxthumb_add_image_file\` (set \`asBackdrop: true\` for full-bleed background).
+   - Optional built-in AI image gen (if GEMINI_API_KEY/OPENAI_API_KEY configured): \`bloxthumb_generate_image\`.
+   - External 3D models from Roblox Studio / Blender (.GLB/.GLTF/.OBJ): \`bloxthumb_add_model_file\`.
+   - Official Roblox 3D Avatars, Catalog UGC Items, Game Icons: \`bloxthumb_fetch_roblox_avatar\`, \`bloxthumb_fetch_roblox_asset\`, \`bloxthumb_fetch_roblox_game\`.
+   - Custom bespoke illustrations / backdrops / UI: \`bloxthumb_add_layer({ type: "code", props: { html: "<svg ...>...</svg>" } })\`.
+   - Pro 3D Extruded Roblox Typography ("le scritte"), Badges, HUD callouts, 2D VFX, Readability Fades, Color Grading: \`bloxthumb_add_layer\` / \`bloxthumb_batch_edit\` / \`bloxthumb_compose_scene\`.
+3. VISUAL VERIFICATION LOOP:
+   - Call \`bloxthumb_audit_scene\` + \`bloxthumb_render_preview({ withGuides: true })\` — guided vision draws SOLID tight boxes around REAL visible pixels and returns exact \`visualBounds\`.
+   - Refine surgically with \`bloxthumb_align_layer\` / \`bloxthumb_batch_edit\`, verify clean preview (\`withGuides: false\`), then export via \`bloxthumb_export_thumbnail\`.`;
 
 async function bridgeRequest(endpoint, { method = 'GET', body } = {}) {
   const res = await fetch(`${BRIDGE_URL}${endpoint}`, {
@@ -99,45 +109,40 @@ function writeSceneDisk(scene) {
 }
 
 function buildMarkdownGuide(liveGuide) {
-  return `# BloxThumb Studio — AI Agent Orientation Guide
+  return `# BloxThumb Studio v7 — Agent-First Orientation Guide
 
 ## Live Studio State
 - Bridge URL: \`${BRIDGE_URL}\`
-- Live Browser Renderer Connected: **${liveGuide?.liveState?.rendererConnected ? 'YES (Vision & Export ready)' : 'NO (Open http://127.0.0.1:3847 in browser for visual screenshots)'}**
+- Live Browser Renderer Connected: **${liveGuide?.liveState?.rendererConnected ? 'YES (Live pixel visualBounds + Vision & Export ready)' : 'NO (Open http://127.0.0.1:3847 in browser for live pixel visualBounds & Vision)'}**
+- Bounds Mode: \`${liveGuide?.liveState?.boundsMode || 'estimated-ink'}\`
 - Current Canvas: \`${liveGuide?.liveState?.canvas || '1920x1080'}\` (${liveGuide?.liveState?.layerCount ?? 0} layers, CTR Score: ${liveGuide?.liveState?.ctrScore ?? 0}/100)
 
-## Coordinate System & Stack Order
-- Origin \`(0, 0)\` is top-left in native canvas pixels.
-- \`layers[0]\` = bottom background (\`three3d\`). \`layers[last]\` = frontmost foreground (\`text\`, \`badge\`).
-- Keep text/badges inside 4% horizontal & 5% vertical margin, and avoid bottom-left/bottom-right 16% height corners (Roblox Discover UI overlays).
-- Always place darkening readability \`frame\` (\`side-fade-left\` / \`bottom-fade\`) **below** text layers.
+## Real Visual Bounds Rule (CRITICAL)
+- Text, image cutouts, and 3D models have manually resizable outer boxes (\`box\`) that include transparent padding.
+- **ALWAYS read \`visualBounds\`** (real non-transparent pixel bounds) rather than raw \`box\`.
+- Use \`bloxthumb_align_layer({ id, relativeTo, relation, gap })\` to stack titles, badges, and subjects cleanly by their real visible pixel edges!
 
-## Recommended 5-Step Workflow
-1. **Orient**: \`bloxthumb_get_guide\` or \`bloxthumb_get_scene\`.
-2. **Compose in 1 Call**: \`bloxthumb_compose_scene\` (pick layout archetype, 3D world, title, badge, heroUser).
-3. **Refine**: \`bloxthumb_batch_edit\`, \`bloxthumb_add_layer\` (with \`slot\`), \`bloxthumb_update_layer\`, \`bloxthumb_align_layer\`.
-4. **Verify**: \`bloxthumb_audit_scene\` + \`bloxthumb_render_preview({ withGuides: true })\` to inspect exact bounding boxes, layer IDs, and contrast visually.
-5. **Polish & Export**: \`bloxthumb_autofix_scene\` (if needed), save A/B variants via \`bloxthumb_snapshot\`, then \`bloxthumb_export_thumbnail\`.
+## Visual Sources (Zero Pre-Made Procedural Models)
+- **Local PNG / Screenshot / AI Render**: \`bloxthumb_add_image_file\` (with \`asBackdrop: true\` for full-bleed background)
+- **Built-in AI Image Gen (Optional)**: \`bloxthumb_generate_image\` (uses \`GEMINI_API_KEY\` or \`OPENAI_API_KEY\` if set)
+- **External 3D Models (.GLB / .GLTF / .OBJ)**: \`bloxthumb_add_model_file\` (from Roblox Studio / Blender)
+- **Official Roblox Assets**: \`bloxthumb_fetch_roblox_avatar\`, \`bloxthumb_fetch_roblox_asset\`, \`bloxthumb_fetch_roblox_game\`
+- **Custom Bespoke SVG/HTML Artwork**: \`bloxthumb_add_layer({ type: "code", props: { html: "<svg ...>..." } })\`
+- **Pro 3D Roblox Typography & GFX**: \`text\`, \`badge\`, \`shape\`, \`frame\`, \`vfx\`, \`colorGrade\`
 
-## Layout Archetypes
-${LAYOUT_ARCHETYPES.map((a) => `- \`${a.id}\`: ${a.label} — ${a.bestFor}`).join('\n')}
-
-## Semantic Slots (for add_layer & align_layer)
+## Semantic Slots
 \`${SEMANTIC_SLOTS.join('`, `')}\`
-
-## 12 Three.js 3D Worlds (PBR RoomEnvironment + Volumetric Atmosphere)
-${THREE_SCENE_PRESETS.map((w) => `- \`${w.id}\` (${w.genre}): ${w.label}`).join('\n')}
-
-## 10 Standalone PBR 3D Roblox Hero Props (\`prop3d\`)
-${PROP_3D_PRESETS.map((p) => `- \`${p.id}\` (${p.genre}): ${p.label}`).join('\n')}
 
 ## Verified Iconic Roblox Catalog / UGC Assets (\`robloxAssetId\`)
 ${ICONIC_ROBLOX_ASSETS.map((a) => `- \`${a.slug}\` (ID \`${a.id}\`): ${a.label}`).join('\n')}
 
+## Text Style Presets
+\`${TEXT_STYLE_PRESETS.map((t) => t.id).join('`, `')}\`
+
 ## Color Grades
 \`${COLOR_GRADE_PRESETS.map((c) => c.id).join('`, `')}\`
 
-## Layer Type Key Props
+## Layer Types
 ${Object.entries(LAYER_FIELD_GUIDE)
   .map(([t, info]) => `- **${t}**: ${info.purpose}\n  Props: \`${info.keyProps.join('`, `')}\``)
   .join('\n')}
@@ -148,123 +153,132 @@ const TOOLS = [
   {
     name: 'bloxthumb_get_guide',
     description:
-      'START HERE if you are new to the session. Returns the complete AI orientation manual: coordinate system, z-order rules, Roblox Discover safe zones, layout archetypes, semantic slots, exact field schemas for all 8 layer types, all 12 3D worlds, live browser renderer status, and current canvas CTR score.',
+      'START HERE. Returns the Agent-First orientation manual: real pixel visualBounds rules, visual sources (screenshots, AI renders, .GLB/.OBJ, official Roblox assets, custom SVG/HTML, Pro 3D typography), semantic slots, valid enums, and live renderer status.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'bloxthumb_list_catalog',
     description:
-      'List all 12 Three.js 3D worlds, 12 VFX effects, 7 GFX shapes, 5 frames, 9 fonts, 7 text style presets, 6 color grades, 6 layout archetypes, 18 semantic slots, and 8 starter templates.',
+      'List all Pro 3D text style presets, fonts, 2D VFX effects, HUD/callout shapes, readability frames, color grades, iconic Roblox UGC items, layout archetypes, and semantic slots.',
     inputSchema: { type: 'object', properties: {} },
-  },
-  {
-    name: 'bloxthumb_compose_scene',
-    description:
-      'FASTEST WAY TO CREATE A THUMBNAIL: Build a complete, balanced, safe-zone-compliant Roblox 3D thumbnail in a SINGLE call from a high-level creative brief. Automatically chooses cohesive colors, rim-lit Roblox 3D avatar(s), readability fade behind text, atmospheric VFX, and 3D extruded typography — ready for visual inspection and surgical refinement.',
-    inputSchema: {
-      type: 'object',
-      properties: {
-        name: { type: 'string', description: 'Scene/project title.' },
-        format: {
-          type: 'string',
-          enum: ['thumb-16-9', 'icon-1-1', 'banner-hd', 'vertical-9-16'],
-          default: 'thumb-16-9',
-        },
-        layout: {
-          type: 'string',
-          enum: ['hero-right', 'hero-left', 'versus-split', 'center-icon', 'top-headline', 'vertical-poster'],
-          description: 'Composition archetype. Auto-selected from format if omitted.',
-        },
-        world: {
-          type: 'string',
-          enum: [...THREE_SCENE_PRESETS.map((w) => w.id), 'none'],
-          description: 'Three.js 3D world preset.',
-        },
-        title: { type: 'string', description: 'Short punchy 2-4 word headline (e.g. "INFERNO BOSS", "SHADOW BLADE").' },
-        subtitle: { type: 'string', description: 'Optional secondary title line.' },
-        badge: { type: 'string', description: 'Optional top impact tag (e.g. "UPDATE 15", "99% FAIL").' },
-        badgeColor: { type: 'string', description: 'Optional hex color for badge.' },
-        heroUser: {
-          type: 'string',
-          description: 'Roblox username or UserId for main 3D avatar (e.g. TanqR, Builderman, KreekCraft, Shedletsky, mrflimflam), or "none" to omit.',
-        },
-        heroType: { type: 'string', enum: ['full', 'bust', 'headshot'], default: 'full' },
-        rivalUser: { type: 'string', description: 'Second Roblox username/UserId (used in versus-split layout).' },
-        prop3d: {
-          description: 'Optional PBR 3D Roblox Prop string (e.g. "pet-dragon", "mythic-sword", "treasure-chest", "pet-egg", "dominus-crown") or object { propType, slot?, primaryColor?, accentColor? }.',
-        },
-        robloxAssetId: {
-          type: 'string',
-          description: 'Optional Roblox Catalog/UGC Asset ID (e.g. "21070012" Dominus Empyreus, "1365767" Valkyrie Helm).',
-        },
-        textStyle: {
-          type: 'string',
-          enum: TEXT_STYLE_PRESETS.map((t) => t.id),
-          description: '3D typography gradient preset.',
-        },
-        fontFamily: { type: 'string', enum: FONTS },
-        accentColor: { type: 'string', description: 'Optional primary neon/light hex color.' },
-        secondaryColor: { type: 'string', description: 'Optional secondary accent hex color.' },
-        skyColor: { type: 'string', description: 'Optional 3D sky/atmosphere hex color.' },
-        callout: {
-          type: 'object',
-          description: 'Optional GFX callout shape ({ type: "arrow-curve"|"starburst"|"circle-ring", label?, color? }).',
-        },
-        vfx: {
-          type: 'array',
-          items: { type: 'string' },
-          description: 'Optional 1-2 VFX types (e.g. ["speedlines", "embers"]). Auto-matched to world if omitted.',
-        },
-        colorGrade: {
-          type: 'string',
-          enum: COLOR_GRADE_PRESETS.map((g) => g.id),
-          description: 'Final stage color grading look.',
-        },
-      },
-    },
   },
   {
     name: 'bloxthumb_get_scene',
     description:
-      'Read the active thumbnail scene (canvas size, colorGrade, every layer with exact id/x/y/width/height/props) plus live renderer connection status and spatial CTR audit summary.',
+      'Read the active thumbnail scene (canvas size, colorGrade, every layer) plus live renderer status and spatial CTR audit with REAL tight pixel visualBounds.',
     inputSchema: {
       type: 'object',
       properties: {
-        summaryOnly: { type: 'boolean', description: 'Return compact layer summary + audit instead of full JSON.' },
+        summaryOnly: { type: 'boolean', description: 'Return compact layer summary + real visualBounds audit instead of full JSON.' },
       },
     },
   },
   {
     name: 'bloxthumb_audit_scene',
     description:
-      'Run a deterministic spatial & Roblox CTR audit on the active canvas. Returns score (0-100), grade (S/A/B/C/D), layer spatial quadrant map (with exact bounding boxes), and actionable warnings for text-vs-avatar overlap, edge clipping, z-order mistakes, Roblox Discover corner collisions, and tiny text.',
+      'Run a deterministic spatial & Roblox CTR audit using REAL tight pixel visualBounds (measured from live canvas alpha channel when browser is connected). Returns score (0-100), 16x9 ASCII visualGrid, exact visualBounds vs outer box for every layer, and actionable overlap/clipping warnings.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
     name: 'bloxthumb_autofix_scene',
     description:
-      'Automatically fix deterministic layout errors: moves 3D worlds to z:0, places darkening readability frames behind text layers, clamps clipped text/badges into Roblox safe bounds, and separates colliding text layers.',
+      'Automatically fix deterministic layout errors using REAL visualBounds: moves backdrop images to z:0, places readability frames behind text, shifts clipped visible pixels into Roblox safe bounds, and separates colliding text/badges.',
     inputSchema: { type: 'object', properties: {} },
   },
   {
-    name: 'bloxthumb_set_scene',
+    name: 'bloxthumb_add_image_file',
     description:
-      'Replace the entire thumbnail scene with a complete Scene v2 JSON object. Immediately hot-reloads the live browser canvas and returns compact summary + spatial audit.',
+      'Load ANY local PNG/JPG/WebP image from disk (e.g. Roblox Studio screenshot, AI-generated artwork from your own image tool, or PNG cutout) directly onto the live canvas.',
     inputSchema: {
       type: 'object',
-      required: ['scene'],
+      required: ['filePath'],
       properties: {
-        scene: {
-          type: 'object',
-          description: 'Complete Scene v2 object ({ version: 2, name, width, height, background, colorGrade?, layers: [...] }).',
-        },
+        filePath: { type: 'string', description: 'Absolute or workspace-relative path to a local PNG/JPG/WebP file.' },
+        asBackdrop: { type: 'boolean', default: false, description: 'If true, places full-bleed at z:0 with objectFit:"cover".' },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS, description: 'Optional semantic placement slot (ignored if asBackdrop:true).' },
+        name: { type: 'string', description: 'Optional display name for the layer.' },
+        layerProps: { type: 'object', description: 'Optional overrides (rimLightColor, rimLightSize, opacity, x, y, width, height, etc.).' },
       },
     },
   },
   {
-    name: 'bloxthumb_clear_scene',
+    name: 'bloxthumb_add_model_file',
     description:
-      'Reset canvas to a clean blank canvas (0 layers), optionally setting a format preset or custom width/height.',
+      'Load an external 3D model (.GLB, .GLTF, or .OBJ exported from Roblox Studio or Blender) from disk onto the live canvas with 4-point HDR studio lighting & transparent background.',
+    inputSchema: {
+      type: 'object',
+      required: ['filePath'],
+      properties: {
+        filePath: { type: 'string', description: 'Absolute or workspace-relative path to a .glb, .gltf, or .obj file.' },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'hero-right' },
+        yaw: { type: 'number', description: 'Horizontal 3D rotation in radians (-3.14..3.14).' },
+        pitch: { type: 'number', description: 'Vertical tilt in radians (-1.2..1.2).' },
+        roll: { type: 'number' },
+        zoom: { type: 'number', description: 'Camera zoom (0.5..2.2).' },
+        name: { type: 'string' },
+        layerProps: { type: 'object' },
+      },
+    },
+  },
+  {
+    name: 'bloxthumb_generate_image',
+    description:
+      'Optional AI image generation (Gemini Imagen 3 or OpenAI gpt-image-1 if GEMINI_API_KEY / OPENAI_API_KEY is configured). Generates a custom backdrop or subject PNG and places it directly onto the canvas.',
+    inputSchema: {
+      type: 'object',
+      required: ['prompt'],
+      properties: {
+        prompt: { type: 'string', description: 'Detailed visual prompt (avoid text in image — use Pro 3D text layers for crisp typography!).' },
+        provider: { type: 'string', enum: ['auto', 'gemini', 'openai'], default: 'auto' },
+        aspectRatio: { type: 'string', enum: ['16:9', '1:1', '9:16'], default: '16:9' },
+        asBackdrop: { type: 'boolean', default: true },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'full-bleed' },
+        name: { type: 'string' },
+        layerProps: { type: 'object' },
+      },
+    },
+  },
+  {
+    name: 'bloxthumb_compose_scene',
+    description:
+      'Build a clean, balanced typography + asset layout scaffold in 1 call (NO pre-made procedural 3D models!). Combine a gradient or backdrop image, optional official Roblox avatar/UGC asset or custom image/GLB, readability fade, Pro 3D extruded title + badge, 2D VFX, and color grade.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        format: { type: 'string', enum: ['thumb-16-9', 'icon-1-1', 'banner-hd', 'vertical-9-16'], default: 'thumb-16-9' },
+        layout: { type: 'string', enum: ['hero-right', 'hero-left', 'versus-split', 'center-icon', 'top-headline', 'vertical-poster'] },
+        title: { type: 'string', description: 'Short punchy 2-4 word headline (supports [ACCENT] word highlighting).' },
+        subtitle: { type: 'string' },
+        badge: { type: 'string' },
+        badgeColor: { type: 'string' },
+        heroUser: { type: 'string', description: 'Optional official Roblox username/UserId for 3D avatar render.' },
+        heroType: { type: 'string', enum: ['full', 'bust', 'headshot'], default: 'full' },
+        rivalUser: { type: 'string' },
+        robloxAssetId: { type: 'string' },
+        backgroundColor: { type: 'string' },
+        accentColor: { type: 'string' },
+        secondaryColor: { type: 'string' },
+        textStyle: { type: 'string', enum: TEXT_STYLE_PRESETS.map((t) => t.id) },
+        fontFamily: { type: 'string', enum: FONTS },
+        vfx: { type: 'array', items: { type: 'string' } },
+        colorGrade: { type: 'string', enum: COLOR_GRADE_PRESETS.map((g) => g.id) },
+      },
+    },
+  },
+  {
+    name: 'bloxthumb_set_scene',
+    description:
+      'Replace the entire thumbnail scene with a complete Scene v2 JSON object. Immediately hot-reloads the live browser canvas and returns compact summary + real visualBounds audit.',
+    inputSchema: {
+      type: 'object',
+      required: ['scene'],
+      properties: { scene: { type: 'object' } },
+    },
+  },
+  {
+    name: 'bloxthumb_clear_scene',
+    description: 'Reset canvas to a clean blank canvas (0 layers), optionally setting a format preset or custom width/height.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -276,20 +290,8 @@ const TOOLS = [
     },
   },
   {
-    name: 'bloxthumb_apply_template',
-    description: 'Load one of the 8 built-in studio 3D starter templates onto the canvas.',
-    inputSchema: {
-      type: 'object',
-      required: ['templateId'],
-      properties: {
-        templateId: { type: 'string', description: 'Template ID from bloxthumb_list_catalog.' },
-      },
-    },
-  },
-  {
     name: 'bloxthumb_set_format',
-    description:
-      'Switch canvas resolution/aspect ratio (thumb-16-9, icon-1-1, banner-hd, vertical-9-16, or custom width/height) with automatic smart reflow.',
+    description: 'Switch canvas resolution/aspect ratio (thumb-16-9, icon-1-1, banner-hd, vertical-9-16, or custom width/height) with smart reflow.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -303,19 +305,63 @@ const TOOLS = [
   {
     name: 'bloxthumb_add_layer',
     description:
-      'Add a single layer (three3d, image, text, badge, shape, frame, vfx, code). Supports semantic `slot` positioning (e.g. "title-left", "hero-right", "badge-top-left", "callout-arrow") so you do not have to guess pixel coordinates!',
+      'Add a single layer (rig3d, image, model3d, text, badge, shape, frame, vfx, code). Supports semantic `slot` positioning.',
     inputSchema: {
       type: 'object',
       required: ['type'],
       properties: {
-        type: { type: 'string', enum: ['three3d', 'prop3d', 'image', 'text', 'badge', 'shape', 'frame', 'vfx', 'code'] },
-        slot: {
-          type: 'string',
-          enum: SEMANTIC_SLOTS,
-          description: 'Optional semantic layout slot that auto-computes safe x, y, width, height for the active format.',
-        },
-        props: { type: 'object', description: 'Layer properties (overrides slot bounds if x/y/width/height provided).' },
+        type: { type: 'string', enum: ['rig3d', 'image', 'model3d', 'text', 'badge', 'shape', 'frame', 'vfx', 'code'] },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS },
+        props: { type: 'object' },
         index: { type: 'number', description: 'Optional z-order index (0 = bottom).' },
+      },
+    },
+  },
+  {
+    name: 'bloxthumb_add_character',
+    description:
+      'Add an articulated 3D Poseable Roblox Character (rig3d) with selectable action pose preset, per-joint limb angles (head, torso, arms, elbows, legs, knees), facial expression, 3D outfit, hat, eyewear, hand props, and optional live Roblox username color sync.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        name: { type: 'string' },
+        pose: { type: 'string', enum: CHARACTER_POSE_PRESETS.map((p) => p.id), default: 'hero-idle' },
+        joints: { type: 'object', description: 'Optional degree overrides: headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftArmYaw, leftElbowBend, rightArmPitch, rightArmRoll, rightArmYaw, rightElbowBend, leftLegPitch, leftLegRoll, leftKneeBend, rightLegPitch, rightLegRoll, rightKneeBend, bodyY.' },
+        expression: { type: 'string', enum: CHARACTER_EXPRESSIONS.map((e) => e.id), default: 'happy' },
+        outfit: { type: 'string', enum: CHARACTER_OUTFITS.map((o) => o.id), default: 'jacket' },
+        hat: { type: 'string', enum: CHARACTER_HATS.map((h) => h.id), default: 'none' },
+        eyewear: { type: 'string', enum: CHARACTER_EYEWEAR.map((e) => e.id), default: 'none' },
+        rightProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id), default: 'none' },
+        leftProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id), default: 'none' },
+        robloxUser: { type: 'string', description: 'Optional Roblox username to sync authentic skin/shirt/pants colors.' },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'hero-right' },
+        layerProps: { type: 'object', description: 'Optional overrides (skinColor, shirtColor, shirtAccent, pantsColor, hatColor, propColor, yaw, pitch, zoom, strokeWidth, rimLightColor, x, y, width, height).' },
+      },
+    },
+  },
+  {
+    name: 'bloxthumb_pose_character',
+    description:
+      'Repose an existing articulated 3D character (rig3d) by switching pose preset, tweaking individual limb/head/torso joints in degrees, mirroring the pose left-to-right, or changing expression/hat/eyewear/hand props.',
+    inputSchema: {
+      type: 'object',
+      required: ['id'],
+      properties: {
+        id: { type: 'string', description: 'Layer ID of the rig3d character.' },
+        pose: { type: 'string', enum: CHARACTER_POSE_PRESETS.map((p) => p.id) },
+        joints: { type: 'object', description: 'Individual joint overrides in degrees (headYaw, rightArmPitch, rightElbowBend, leftLegPitch, bodyY, etc.).' },
+        mirror: { type: 'boolean', default: false, description: 'Mirror pose & yaw left-to-right.' },
+        reset: { type: 'boolean', default: false },
+        expression: { type: 'string', enum: CHARACTER_EXPRESSIONS.map((e) => e.id) },
+        outfit: { type: 'string', enum: CHARACTER_OUTFITS.map((o) => o.id) },
+        hat: { type: 'string', enum: CHARACTER_HATS.map((h) => h.id) },
+        eyewear: { type: 'string', enum: CHARACTER_EYEWEAR.map((e) => e.id) },
+        rightProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id) },
+        leftProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id) },
+        yaw: { type: 'number' },
+        pitch: { type: 'number' },
+        roll: { type: 'number' },
+        zoom: { type: 'number' },
       },
     },
   },
@@ -334,7 +380,7 @@ const TOOLS = [
   {
     name: 'bloxthumb_align_layer',
     description:
-      'Snap an existing layer cleanly to a semantic layout slot (e.g. title-left, hero-right, badge-top-left) or alignment (center, center-x, center-y, left, right, top, bottom, full-bleed).',
+      'Align an existing layer using its REAL tight pixel visualBounds! Supports semantic slots, canvas edge/center alignment, OR exact relative placement to another layer (e.g. place subtitle 14px "below" title + "align-left") with zero empty-box math errors.',
     inputSchema: {
       type: 'object',
       required: ['id'],
@@ -342,6 +388,13 @@ const TOOLS = [
         id: { type: 'string' },
         slot: { type: 'string', enum: SEMANTIC_SLOTS },
         align: { type: 'string', enum: ['center', 'center-x', 'center-y', 'left', 'right', 'top', 'bottom', 'full-bleed'] },
+        relativeTo: { type: 'string', description: 'Target layer ID to align against using real visualBounds.' },
+        relation: {
+          type: 'string',
+          enum: ['below', 'above', 'left-of', 'right-of', 'align-left', 'align-right', 'align-center-x', 'align-top', 'align-bottom', 'align-center-y'],
+          description: 'Spatial relation between this layer visualBounds and targetLayer visualBounds.',
+        },
+        gap: { type: 'number', default: 16, description: 'Exact pixel gap between visible ink edges (for below/above/left-of/right-of).' },
       },
     },
   },
@@ -370,7 +423,7 @@ const TOOLS = [
   {
     name: 'bloxthumb_batch_edit',
     description:
-      'Execute multiple layer edits (add, update, align, remove, reorder, colorGrade) atomically in a single turn with one undo step and one live canvas update. Much faster than calling single-layer tools repeatedly.',
+      'Execute multiple layer edits (add, update, align [supports relativeTo/relation/gap!], remove, reorder, colorGrade) atomically in 1 turn.',
     inputSchema: {
       type: 'object',
       required: ['ops'],
@@ -378,7 +431,7 @@ const TOOLS = [
         ops: {
           type: 'array',
           description:
-            'List of operations: { op: "add", type, slot?, props?, index? } | { op: "update", id, patch } | { op: "align", id, slot?, align? } | { op: "remove", id } | { op: "reorder", id, position?, index? } | { op: "colorGrade", preset?, patch? }.',
+            'Operations: { op: "add", type, slot?, props?, index? } | { op: "update", id, patch } | { op: "align", id, slot?, align?, relativeTo?, relation?, gap? } | { op: "remove", id } | { op: "reorder", id, position?, index? } | { op: "colorGrade", preset?, patch? }.',
           items: { type: 'object' },
         },
       },
@@ -386,13 +439,12 @@ const TOOLS = [
   },
   {
     name: 'bloxthumb_fetch_roblox_avatar',
-    description:
-      'Resolve any real Roblox username or UserId into an official 720x720 3D avatar render, optionally placing it in a semantic slot on the canvas.',
+    description: 'Fetch an official 720x720 3D Roblox avatar render by username or UserId and optionally place it in a slot.',
     inputSchema: {
       type: 'object',
       required: ['user'],
       properties: {
-        user: { type: 'string', description: 'Roblox username or numeric UserId.' },
+        user: { type: 'string' },
         type: { type: 'string', enum: ['full', 'bust', 'headshot'], default: 'full' },
         slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'hero-right' },
         addToScene: { type: 'boolean', default: true },
@@ -401,14 +453,27 @@ const TOOLS = [
     },
   },
   {
+    name: 'bloxthumb_fetch_roblox_asset',
+    description: 'Fetch an official Roblox Catalog / UGC item thumbnail by numeric Asset ID or iconic slug (dominus, valkyrie, darkheart, illumina, ban-hammer, bloxy-cola).',
+    inputSchema: {
+      type: 'object',
+      required: ['idOrSlug'],
+      properties: {
+        idOrSlug: { type: 'string' },
+        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'prop-corner' },
+        addToScene: { type: 'boolean', default: true },
+        layerProps: { type: 'object' },
+      },
+    },
+  },
+  {
     name: 'bloxthumb_fetch_roblox_game',
-    description:
-      'Resolve any official Roblox Universe ID or Place ID into its 512x512 official game icon and optionally add it onto the canvas.',
+    description: 'Fetch an official Roblox Game Icon by Universe ID or Place ID and optionally add it to the canvas.',
     inputSchema: {
       type: 'object',
       required: ['id'],
       properties: {
-        id: { type: 'string', description: 'Numeric Roblox Universe ID or Place ID.' },
+        id: { type: 'string' },
         slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'hero-right' },
         addToScene: { type: 'boolean', default: true },
         layerProps: { type: 'object' },
@@ -416,67 +481,27 @@ const TOOLS = [
     },
   },
   {
-    name: 'bloxthumb_add_3d_prop',
-    description:
-      'Add a transparent-background Three.js PBR 3D Roblox Hero Prop (mythic-sword, pet-egg, pet-dragon, pet-cat, treasure-chest, dominus-crown, gem-cluster, mystery-crate, trophy-cup, or custom .GLB/.OBJ) directly into a semantic slot.',
-    inputSchema: {
-      type: 'object',
-      required: ['propType'],
-      properties: {
-        propType: { type: 'string', enum: PROP_3D_PRESETS.map((p) => p.id) },
-        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'prop-corner' },
-        primaryColor: { type: 'string' },
-        accentColor: { type: 'string' },
-        secondaryColor: { type: 'string' },
-        yaw: { type: 'number' },
-        pitch: { type: 'number' },
-        zoom: { type: 'number' },
-        layerProps: { type: 'object' },
-      },
-    },
-  },
-  {
-    name: 'bloxthumb_fetch_roblox_asset',
-    description:
-      'Fetch any official Roblox Catalog / UGC item thumbnail by numeric Asset ID or iconic slug (dominus, dominus-gold, valkyrie, darkheart, illumina, domino-crown, ban-hammer, bloxy-cola) and drop it cleanly onto the canvas.',
-    inputSchema: {
-      type: 'object',
-      required: ['idOrSlug'],
-      properties: {
-        idOrSlug: { type: 'string', description: 'Numeric Roblox Asset ID or slug (e.g. "dominus", "valkyrie", "21070012").' },
-        slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'prop-corner' },
-        addToScene: { type: 'boolean', default: true },
-        layerProps: { type: 'object' },
-      },
-    },
-  },
-  {
     name: 'bloxthumb_snapshot',
-    description:
-      'Save/list/load/delete named A/B thumbnail variants & projects, or undo/redo recent agent changes.',
+    description: 'Save/list/load/delete named A/B thumbnail variants, or undo/redo recent changes.',
     inputSchema: {
       type: 'object',
       required: ['action'],
       properties: {
         action: { type: 'string', enum: ['list', 'save', 'load', 'delete', 'undo', 'redo'] },
-        name: { type: 'string', description: 'Variant name (for save).' },
-        id: { type: 'string', description: 'Snapshot/project ID (for load, delete, or overwrite save).' },
+        name: { type: 'string' },
+        id: { type: 'string' },
       },
     },
   },
   {
     name: 'bloxthumb_render_preview',
     description:
-      'Capture a live visual screenshot of the WebGL + DOM thumbnail canvas from the connected browser tab. Set `withGuides: true` to draw pixel coordinate rulers, safe-zone markers, and layer ID + bounding-box labels directly onto the screenshot for razor-sharp spatial orientation!',
+      'Capture a live visual screenshot of the thumbnail canvas from the connected browser tab AND return exact measured pixel visualBounds. Defaults to `withGuides: true` (draws SOLID tight boxes around REAL visible pixels, pixel rulers, and Roblox safe zones). Pass `withGuides: false` for final clean inspection.',
     inputSchema: {
       type: 'object',
       properties: {
-        withGuides: {
-          type: 'boolean',
-          default: false,
-          description: 'If true, overlays rule-of-thirds grid, pixel coordinates, Roblox safe zones, and layer IDs on the preview image.',
-        },
-        pixelRatio: { type: 'number', default: 0.6, description: 'Scale ratio (0.35..1.0).' },
+        withGuides: { type: 'boolean', default: true },
+        pixelRatio: { type: 'number', default: 0.6 },
         format: { type: 'string', enum: ['png', 'jpg'], default: 'png' },
       },
     },
@@ -497,20 +522,20 @@ const TOOLS = [
 const RESOURCES = [
   {
     uri: 'bloxthumb://guide',
-    name: 'BloxThumb AI Agent Orientation Guide',
-    description: 'Coordinate system, z-order rules, safe zones, semantic slots, layout archetypes, and workflow.',
+    name: 'BloxThumb v7 Agent-First Orientation Guide',
+    description: 'Real visualBounds rules, visual sources, semantic slots, and Agent-First workflow.',
     mimeType: 'text/markdown',
   },
   {
     uri: 'bloxthumb://scene',
-    name: 'Active Thumbnail Scene + Spatial Audit',
-    description: 'Live active Scene v2 JSON with bounding-box audit.',
+    name: 'Active Thumbnail Scene + Real Visual Bounds Audit',
+    description: 'Live active Scene v2 JSON with tight pixel visualBounds audit.',
     mimeType: 'application/json',
   },
   {
     uri: 'bloxthumb://catalog',
-    name: 'BloxThumb Visual Asset Catalog',
-    description: 'All 12 Three.js 3D worlds, VFX, shapes, frames, fonts, text styles, color grades, and templates.',
+    name: 'BloxThumb Typography & GFX Catalog',
+    description: 'Fonts, 3D text styles, VFX, shapes, frames, color grades, and iconic Roblox UGC assets.',
     mimeType: 'application/json',
   },
 ];
@@ -518,9 +543,9 @@ const RESOURCES = [
 const PROMPTS = [
   {
     name: 'design-roblox-thumbnail',
-    description: 'End-to-end AI-First workflow to design, visually inspect with spatial guides, polish, and export a high-CTR Roblox thumbnail.',
+    description: 'Agent-First workflow to design, visually inspect with tight pixel guides, align, and export a high-CTR Roblox thumbnail.',
     arguments: [
-      { name: 'game_concept', description: 'Roblox game genre/theme (e.g. Volcano Boss Raid, Anime Katana PvP)', required: true },
+      { name: 'game_concept', description: 'Roblox game genre/theme (e.g. Data Center Tycoon, Anime Katana PvP)', required: true },
       { name: 'title', description: 'Short 2-3 word headline text', required: true },
       { name: 'avatar_user', description: 'Optional Roblox username for hero avatar', required: false },
       { name: 'format', description: 'thumb-16-9 (default) | icon-1-1 | vertical-9-16', required: false },
@@ -528,21 +553,13 @@ const PROMPTS = [
   },
   {
     name: 'critique-and-polish',
-    description: 'Audit the current thumbnail for Roblox Discover CTR, inspect visually with coordinate guides, and fix all readability/overlap issues.',
+    description: 'Audit the current thumbnail using real pixel visualBounds, inspect visually with tight guides, and fix all readability/alignment issues.',
     arguments: [],
-  },
-  {
-    name: 'create-ab-variants',
-    description: 'Create two distinct high-CTR thumbnail concepts (Variant A and Variant B), save both as snapshots, and compare.',
-    arguments: [
-      { name: 'game_concept', description: 'Game concept to design A/B variants for', required: true },
-      { name: 'title', description: 'Main title text', required: true },
-    ],
   },
 ];
 
 const server = new Server(
-  { name: 'bloxthumb-studio', version: '5.0.0' },
+  { name: 'bloxthumb-studio', version: '7.0.0' },
   {
     capabilities: { tools: {}, resources: {}, prompts: {} },
     instructions: SERVER_INSTRUCTIONS,
@@ -585,14 +602,13 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
         semanticSlots: SEMANTIC_SLOTS,
         colorGradePresets: COLOR_GRADE_PRESETS,
         fonts: FONTS,
-        threeScenePresets: THREE_SCENE_PRESETS,
         vfxTypes: VFX_TYPES,
         shapeTypes: SHAPE_TYPES,
         frameTypes: FRAME_TYPES,
         textStylePresets: TEXT_STYLE_PRESETS,
         popularAvatars: POPULAR_AVATARS,
+        iconicRobloxAssets: ICONIC_ROBLOX_ASSETS,
         layerSchemas: LAYER_FIELD_GUIDE,
-        templates: TEMPLATES.map((t) => ({ id: t.id, name: t.name, category: t.category })),
       };
     }
     return {
@@ -608,19 +624,20 @@ server.setRequestHandler(GetPromptRequestSchema, async (request) => {
   const { name, arguments: args = {} } = request.params;
   if (name === 'design-roblox-thumbnail') {
     return {
-      description: 'Design a front-page Roblox thumbnail step-by-step',
+      description: 'Design a front-page Roblox thumbnail (Agent-First, no pre-made procedural models)',
       messages: [
         {
           role: 'user',
           content: {
             type: 'text',
-            text: `Design a high-CTR Roblox thumbnail in BloxThumb Studio for "${args.game_concept || 'Roblox Action Game'}" with headline "${args.title || 'MEGA UPDATE'}"${args.avatar_user ? ` featuring Roblox avatar "${args.avatar_user}"` : ''} (format: ${args.format || 'thumb-16-9'}).
+            text: `Design a high-CTR Roblox thumbnail in BloxThumb Studio for "${args.game_concept || 'Roblox Game'}" with headline "${args.title || 'MEGA UPDATE'}"${args.avatar_user ? ` featuring Roblox avatar "${args.avatar_user}"` : ''} (format: ${args.format || 'thumb-16-9'}).
 
-Follow this exact workflow:
-1. Call \`bloxthumb_get_guide\` if needed, then call \`bloxthumb_compose_scene\` to build a balanced base composition matching the theme.
-2. Call \`bloxthumb_audit_scene\` and \`bloxthumb_render_preview({ withGuides: true })\` to inspect layer positions, safe zones, and contrast visually.
-3. Use \`bloxthumb_batch_edit\` or \`bloxthumb_update_layer\` to refine typography, camera angle, rim lighting, callout arrows, and color grading until the thumbnail looks front-page Roblox quality.
-4. Capture a final clean \`bloxthumb_render_preview({ withGuides: false })\` and verify CTR score >= 90 before exporting or handing over to the human.`,
+Follow this Agent-First workflow:
+1. Call \`bloxthumb_get_scene\` to check if the user already pasted a Roblox Studio screenshot or .GLB/.OBJ model.
+2. Stage authentic visuals: if no backdrop exists, generate or load a bespoke background image (\`bloxthumb_add_image_file\` / \`bloxthumb_generate_image\`) or author a crisp custom SVG backdrop (\`code\` layer), plus official Roblox avatar/assets if appropriate.
+3. Add Pro 3D extruded typography, readability fade behind text, badge, and subtle 2D VFX + color grade.
+4. Call \`bloxthumb_audit_scene\` + \`bloxthumb_render_preview({ withGuides: true })\` to inspect REAL tight pixel visualBounds.
+5. Align text/badges precisely with \`bloxthumb_align_layer({ id, relativeTo, relation, gap })\`, verify clean preview (\`withGuides: false\`), and export when ready.`,
           },
         },
       ],
@@ -628,34 +645,16 @@ Follow this exact workflow:
   }
   if (name === 'critique-and-polish') {
     return {
-      description: 'Critique and polish the active thumbnail',
+      description: 'Critique and polish the active thumbnail using real visualBounds',
       messages: [
         {
           role: 'user',
           content: {
             type: 'text',
             text: `Inspect the active BloxThumb Studio canvas:
-1. Call \`bloxthumb_audit_scene\` to check spatial overlaps, z-order, clipping, and Roblox Discover safe corners.
-2. Call \`bloxthumb_render_preview({ withGuides: true })\` to visually critique lighting, contrast, focal hierarchy, and typography legibility.
-3. Apply targeted improvements using \`bloxthumb_autofix_scene\` and \`bloxthumb_batch_edit\`.
-4. Confirm the improved result with \`bloxthumb_render_preview({ withGuides: false })\` and summarize what changed.`,
-          },
-        },
-      ],
-    };
-  }
-  if (name === 'create-ab-variants') {
-    return {
-      description: 'Generate and save Variant A and Variant B snapshots',
-      messages: [
-        {
-          role: 'user',
-          content: {
-            type: 'text',
-            text: `Create two distinct high-CTR Roblox thumbnail concepts for "${args.game_concept || 'Roblox Game'}" ("${args.title || 'NEW UPDATE'}"):
-1. Compose Variant A (e.g. \`hero-right\` layout + dramatic lighting), visually verify with \`bloxthumb_render_preview\`, and save it via \`bloxthumb_snapshot({ action: "save", name: "Variant A" })\`.
-2. Compose Variant B with a genuinely different angle/archetype (e.g. \`versus-split\` or \`hero-left\` with contrasting palette/callout), visually verify, and save via \`bloxthumb_snapshot({ action: "save", name: "Variant B" })\`.
-3. Summarize the CTR strengths of each variant so the user can switch between them in the Projects panel.`,
+1. Call \`bloxthumb_audit_scene\` and \`bloxthumb_render_preview({ withGuides: true })\` to inspect real pixel visualBounds, overlaps, and Roblox Discover safe corners.
+2. Fix alignment cleanly with \`bloxthumb_align_layer\` (using \`relativeTo\` + \`gap\`), \`bloxthumb_autofix_scene\`, and \`bloxthumb_batch_edit\`.
+3. Verify the clean artwork with \`bloxthumb_render_preview({ withGuides: false })\` and summarize changes.`,
           },
         },
       ],
@@ -684,7 +683,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
               text: JSON.stringify(
                 {
                   bridgeOffline: true,
-                  note: `Start BloxThumb Studio (npm start) for live WebGL preview & browser sync at ${BRIDGE_URL}.`,
+                  note: `Start BloxThumb Studio (npm start) for live pixel visualBounds & Vision at ${BRIDGE_URL}.`,
                   instructions: SERVER_INSTRUCTIONS,
                   layoutArchetypes: LAYOUT_ARCHETYPES,
                   semanticSlots: SEMANTIC_SLOTS,
@@ -716,14 +715,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
                   semanticSlots: SEMANTIC_SLOTS,
                   colorGradePresets: COLOR_GRADE_PRESETS,
                   fonts: FONTS,
-                  threeScenePresets: THREE_SCENE_PRESETS,
                   vfxTypes: VFX_TYPES,
                   shapeTypes: SHAPE_TYPES,
                   frameTypes: FRAME_TYPES,
                   textStylePresets: TEXT_STYLE_PRESETS,
                   popularAvatars: POPULAR_AVATARS,
+                  iconicRobloxAssets: ICONIC_ROBLOX_ASSETS,
                   layerSchemas: LAYER_FIELD_GUIDE,
-                  templates: TEMPLATES.map((t) => ({ id: t.id, name: t.name, category: t.category })),
                 },
                 null,
                 2
@@ -734,6 +732,30 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
     }
 
+    if (name === 'bloxthumb_add_image_file') {
+      const data = await bridgeRequest('/api/agent/image-file', {
+        method: 'POST',
+        body: { ...args, agentName },
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'bloxthumb_add_model_file') {
+      const data = await bridgeRequest('/api/agent/model-file', {
+        method: 'POST',
+        body: { ...args, agentName },
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'bloxthumb_generate_image') {
+      const data = await bridgeRequest('/api/agent/generate-image', {
+        method: 'POST',
+        body: { ...args, agentName },
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
     if (name === 'bloxthumb_compose_scene') {
       try {
         const data = await bridgeRequest('/api/agent/compose', {
@@ -741,12 +763,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           body: { ...args, agentName },
         });
         return {
-          content: [
-            {
-              type: 'text',
-              text: JSON.stringify({ summary: data.summary, audit: data.audit }, null, 2),
-            },
-          ],
+          content: [{ type: 'text', text: JSON.stringify({ summary: data.summary, audit: data.audit }, null, 2) }],
         };
       } catch {
         const composed = writeSceneDisk(composeRobloxScene(args));
@@ -776,10 +793,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
     if (name === 'bloxthumb_autofix_scene') {
       try {
-        const data = await bridgeRequest('/api/agent/autofix', {
-          method: 'POST',
-          body: { agentName },
-        });
+        const data = await bridgeRequest('/api/agent/autofix', { method: 'POST', body: { agentName } });
         return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
       } catch {
         const { scene: fixed, fixes } = autoFixSceneIssues(readSceneDisk());
@@ -863,21 +877,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
     }
 
-    if (name === 'bloxthumb_apply_template') {
-      try {
-        const data = await bridgeRequest('/api/agent/template', {
-          method: 'POST',
-          body: { id: args.templateId, agentName },
-        });
-        return { content: [{ type: 'text', text: JSON.stringify(data.summary, null, 2) }] };
-      } catch {
-        const tpl = TEMPLATES.find((t) => t.id === args.templateId);
-        if (!tpl) throw new Error(`Template "${args.templateId}" not found`);
-        const saved = writeSceneDisk(structuredClone(tpl.scene));
-        return { content: [{ type: 'text', text: JSON.stringify({ savedToDisk: true, template: tpl.id, layers: saved.layers.length }, null, 2) }] };
-      }
-    }
-
     if (name === 'bloxthumb_set_format') {
       try {
         const data = await bridgeRequest('/api/agent/format', {
@@ -894,6 +893,23 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const saved = writeSceneDisk(next);
         return { content: [{ type: 'text', text: JSON.stringify({ savedToDisk: true, width: saved.width, height: saved.height }, null, 2) }] };
       }
+    }
+
+    if (name === 'bloxthumb_add_character') {
+      const data = await bridgeRequest('/api/agent/character', {
+        method: 'POST',
+        body: { ...args, agentName },
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
+    }
+
+    if (name === 'bloxthumb_pose_character') {
+      const { id, ...rest } = args;
+      const data = await bridgeRequest(`/api/agent/character/${encodeURIComponent(id)}/pose`, {
+        method: 'POST',
+        body: { ...rest, agentName },
+      });
+      return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
 
     if (name === 'bloxthumb_add_layer') {
@@ -933,7 +949,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     if (name === 'bloxthumb_align_layer') {
       const data = await bridgeRequest(`/api/agent/layers/${encodeURIComponent(args.id)}/align`, {
         method: 'POST',
-        body: { slot: args.slot, align: args.align, agentName },
+        body: {
+          slot: args.slot,
+          align: args.align,
+          relativeTo: args.relativeTo,
+          relation: args.relation,
+          gap: args.gap,
+          agentName,
+        },
       });
       return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
     }
@@ -1008,28 +1031,6 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
       }
     }
 
-    if (name === 'bloxthumb_add_3d_prop') {
-      try {
-        const data = await bridgeRequest('/api/agent/prop3d', {
-          method: 'POST',
-          body: { ...args, agentName },
-        });
-        return { content: [{ type: 'text', text: JSON.stringify(data, null, 2) }] };
-      } catch {
-        const scene = readSceneDisk();
-        const box = resolveSlotBox(args.slot || 'prop-corner', scene.width, scene.height);
-        const created = createDefaultLayer('prop3d', {
-          name: `3D ${args.propType || 'prop'}`,
-          propType: args.propType || 'pet-dragon',
-          ...(box || {}),
-          ...(args.layerProps || {}),
-        });
-        scene.layers.push(created);
-        writeSceneDisk(scene);
-        return { content: [{ type: 'text', text: JSON.stringify({ savedToDisk: true, layer: created }, null, 2) }] };
-      }
-    }
-
     if (name === 'bloxthumb_fetch_roblox_asset') {
       try {
         const data = await bridgeRequest('/api/agent/asset', {
@@ -1088,12 +1089,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
     }
 
     if (name === 'bloxthumb_render_preview') {
+      const withGuides = args.withGuides !== undefined ? Boolean(args.withGuides) : true;
       const data = await bridgeRequest('/api/agent/render', {
         method: 'POST',
         body: {
           format: args.format || 'png',
           pixelRatio: args.pixelRatio ?? 0.6,
-          withGuides: Boolean(args.withGuides),
+          withGuides,
           agentName,
         },
       });
@@ -1101,9 +1103,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         content: [
           {
             type: 'text',
-            text: `Rendered live canvas preview${data.withGuides ? ' WITH spatial coordinate & layer ID guides' : ''} (${data.width}×${data.height}, ${Math.round(
-              data.bytes / 1024
-            )} KB) saved to ${data.relativePath}`,
+            text:
+              `Rendered live canvas preview${data.withGuides ? ' WITH tight real-pixel visualBounds guides' : ''} (${data.width}×${data.height}, ${Math.round(
+                data.bytes / 1024
+              )} KB) saved to ${data.relativePath}\n\nMeasured pixel visualBounds:\n${JSON.stringify(data.visualBounds || {}, null, 2)}`,
           },
           {
             type: 'image',

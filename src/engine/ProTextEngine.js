@@ -1,0 +1,480 @@
+/**
+ * BloxThumb Studio v6 — Pro Canvas 2D Roblox GFX Typography Engine
+ *
+ * Replaces artifact-prone CSS WebkitTextStroke with a studio-grade Canvas 2D renderer:
+ * - Artifact-free round-join multi-pass outlines (Primary Stroke + Outer Pop-Stroke)
+ * - True directional 3D extrusion with shaded side faces & cast drop shadow
+ * - Parametric per-glyph text warping (Arch, Dip, Wave, Bulge, Slant-Up)
+ * - Rich procedural surface fills (3-Stop Gradient, Metallic Chrome, Gold Foil,
+ *   Lava Cracks, Ice Crystal, Comic Halftone, Neon Stripes)
+ * - Studio glossy curved specular highlight + 4-point diamond sparkle glints
+ * - Inline [ACCENT] word highlighting (e.g. "NEW [MYTHIC] UPDATE")
+ */
+
+function seededRand(seed = 77) {
+  let s = Math.abs(Math.floor(seed)) || 77;
+  return () => {
+    s = (s * 16807) % 2147483647;
+    return (s - 1) / 2147483646;
+  };
+}
+
+function parseHexToRgb(hex) {
+  const clean = String(hex || '#ffffff').replace('#', '').trim();
+  if (clean.length === 3) {
+    return [
+      parseInt(clean[0] + clean[0], 16) || 0,
+      parseInt(clean[1] + clean[1], 16) || 0,
+      parseInt(clean[2] + clean[2], 16) || 0,
+    ];
+  }
+  if (clean.length >= 6) {
+    return [
+      parseInt(clean.slice(0, 2), 16) || 0,
+      parseInt(clean.slice(2, 4), 16) || 0,
+      parseInt(clean.slice(4, 6), 16) || 0,
+    ];
+  }
+  return [255, 255, 255];
+}
+
+function mixHex(hexA, hexB, t) {
+  const [r1, g1, b1] = parseHexToRgb(hexA);
+  const [r2, g2, b2] = parseHexToRgb(hexB);
+  const r = Math.round(r1 + (r2 - r1) * t);
+  const g = Math.round(g1 + (g2 - g1) * t);
+  const b = Math.round(b1 + (b2 - b1) * t);
+  return `rgb(${r},${g},${b})`;
+}
+
+/**
+ * Parses lines with optional [BRACKETED] emphasis tokens for multi-color Roblox headlines.
+ */
+function parseStyledLines(rawText, uppercase = true) {
+  const text = uppercase ? String(rawText || '').toUpperCase() : String(rawText || '');
+  const lines = text.split('\n');
+  return lines.map((line) => {
+    const tokens = [];
+    const regex = /\[([^\]]+)\]/g;
+    let last = 0;
+    let m;
+    while ((m = regex.exec(line)) !== null) {
+      if (m.index > last) {
+        tokens.push({ text: line.slice(last, m.index), accent: false });
+      }
+      tokens.push({ text: m[1], accent: true });
+      last = regex.lastIndex;
+    }
+    if (last < line.length) {
+      tokens.push({ text: line.slice(last), accent: false });
+    }
+    if (tokens.length === 0) tokens.push({ text: '', accent: false });
+    return tokens;
+  });
+}
+
+/**
+ * Creates rich procedural surface fill patterns (Metallic Chrome, Gold Foil, Lava, Ice, Halftone, Neon)
+ */
+function buildSurfaceFill(ctx, layer, yTop, yBot, isAccent) {
+  const start = isAccent ? '#ffffff' : layer.fillStart || '#fff8c5';
+  const mid = isAccent ? layer.accentColor || '#38e8ff' : layer.fillMid || '#ffcb2b';
+  const end = isAccent ? mixHex(layer.accentColor || '#00d8ff', '#0284c7', 0.55) : layer.fillEnd || '#ff6b00';
+
+  const patType = layer.fillPattern || 'gradient';
+
+  if (patType === 'metallic-chrome') {
+    const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.24, start);
+    g.addColorStop(0.46, mid);
+    g.addColorStop(0.5, '#0f172a');
+    g.addColorStop(0.56, end);
+    g.addColorStop(0.82, start);
+    g.addColorStop(1, end);
+    return g;
+  }
+
+  if (patType === 'gold-foil') {
+    const g = ctx.createLinearGradient(0, yTop, 0, yBot);
+    g.addColorStop(0, '#fffef0');
+    g.addColorStop(0.18, '#fef08a');
+    g.addColorStop(0.42, '#f59e0b');
+    g.addColorStop(0.55, '#b45309');
+    g.addColorStop(0.75, '#fde047');
+    g.addColorStop(1, '#92400e');
+    return g;
+  }
+
+  if (patType === 'lava-cracks' || patType === 'ice-crystal' || patType === 'halftone-comic' || patType === 'neon-stripe') {
+    const tile = document.createElement('canvas');
+    tile.width = 256;
+    tile.height = 256;
+    const tctx = tile.getContext('2d');
+    const bg = tctx.createLinearGradient(0, 0, 0, 256);
+    bg.addColorStop(0, start);
+    bg.addColorStop(0.5, mid);
+    bg.addColorStop(1, end);
+    tctx.fillStyle = bg;
+    tctx.fillRect(0, 0, 256, 256);
+
+    const rand = seededRand(123);
+    if (patType === 'lava-cracks') {
+      tctx.strokeStyle = 'rgba(255,255,220,0.65)';
+      tctx.lineWidth = 4;
+      for (let i = 0; i < 14; i++) {
+        let x = rand() * 256;
+        let y = rand() * 256;
+        tctx.beginPath();
+        tctx.moveTo(x, y);
+        for (let k = 0; k < 4; k++) {
+          x += (rand() - 0.5) * 70;
+          y += (rand() - 0.5) * 70;
+          tctx.lineTo(x, y);
+        }
+        tctx.stroke();
+      }
+    } else if (patType === 'ice-crystal') {
+      for (let i = 0; i < 18; i++) {
+        tctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.28)' : 'rgba(6,80,150,0.18)';
+        tctx.beginPath();
+        const cx = rand() * 256;
+        const cy = rand() * 256;
+        tctx.moveTo(cx, cy - 30);
+        tctx.lineTo(cx + 26, cy + 12);
+        tctx.lineTo(cx - 22, cy + 24);
+        tctx.closePath();
+        tctx.fill();
+      }
+    } else if (patType === 'halftone-comic') {
+      tctx.fillStyle = 'rgba(0,0,0,0.22)';
+      for (let y = 12; y < 256; y += 22) {
+        const radius = 2 + (y / 256) * 5.5;
+        for (let x = 12; x < 256; x += 22) {
+          tctx.beginPath();
+          tctx.arc(x + ((y / 22) % 2) * 10, y, radius, 0, Math.PI * 2);
+          tctx.fill();
+        }
+      }
+    } else if (patType === 'neon-stripe') {
+      tctx.fillStyle = 'rgba(255,255,255,0.24)';
+      for (let i = -256; i < 512; i += 34) {
+        tctx.beginPath();
+        tctx.moveTo(i, 0);
+        tctx.lineTo(i + 14, 0);
+        tctx.lineTo(i - 90, 256);
+        tctx.lineTo(i - 104, 256);
+        tctx.closePath();
+        tctx.fill();
+      }
+    }
+    return ctx.createPattern(tile, 'repeat');
+  }
+
+  // Classic crisp 3-stop Roblox GFX gradient
+  const grad = ctx.createLinearGradient(0, yTop, 0, yBot);
+  grad.addColorStop(0, start);
+  grad.addColorStop(0.48, mid);
+  grad.addColorStop(1, end);
+  return grad;
+}
+
+function drawSparkleStar(ctx, x, y, r, color = '#ffffff') {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.fillStyle = color;
+  ctx.shadowColor = '#ffffff';
+  ctx.shadowBlur = r * 0.85;
+  ctx.beginPath();
+  for (let i = 0; i < 8; i++) {
+    const a = (i / 8) * Math.PI * 2;
+    const rad = i % 2 === 0 ? r : r * 0.22;
+    const px = Math.cos(a) * rad;
+    const py = Math.sin(a) * rad;
+    if (i === 0) ctx.moveTo(px, py);
+    else ctx.lineTo(px, py);
+  }
+  ctx.closePath();
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * Renders a Pro Roblox GFX Text layer directly onto `canvas` with zero stroke artifacts,
+ * true 3D shaded extrusion, parametric warping, glossy studio bevel, and optional sparkles.
+ */
+export function renderProTextToCanvas(canvas, layer) {
+  if (!canvas || !layer) return;
+  const w = Math.max(64, Math.round(layer.width || 900));
+  const h = Math.max(48, Math.round(layer.height || 260));
+
+  // Add generous bleed padding around the canvas bounds via internal offset? No: keep exact w x h
+  // so bounding boxes match InteractiveCanvas & Compositor 1:1, and auto-fit if text slightly overflows!
+  if (canvas.width !== w || canvas.height !== h) {
+    canvas.width = w;
+    canvas.height = h;
+  }
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return;
+  ctx.clearRect(0, 0, w, h);
+
+  const rawText = layer.text || '';
+  if (!rawText.trim()) return;
+
+  const fontFamily = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
+  const fontWeight = layer.fontWeight || 900;
+  let fontSize = Math.max(18, Number(layer.fontSize || 150));
+  const letterSpacing = Number(layer.letterSpacing ?? 2);
+  const lineHeightRatio = Number(layer.lineHeight ?? 0.94);
+  const align = layer.align || 'left';
+  const strokeW = Math.max(0, Number(layer.strokeWidth ?? 18));
+  const outerStrokeW = Math.max(0, Number(layer.outerStrokeWidth ?? 0));
+  const extrudeDepth = Math.max(0, Math.min(34, Math.round(Number(layer.extrudeDepth ?? 14))));
+  const extrudeAngleDeg = Number(layer.extrudeAngle ?? 78);
+  const extrudeRad = (extrudeAngleDeg * Math.PI) / 180;
+  const exDx = Math.cos(extrudeRad);
+  const exDy = Math.sin(extrudeRad);
+
+  const warpType = layer.warpType || 'none'; // 'none' | 'arch' | 'dip' | 'wave' | 'bulge' | 'slant-up'
+  const warpAmt = Number(layer.warpAmount ?? (warpType === 'none' ? 0 : 0.28));
+
+  const styledLines = parseStyledLines(rawText, layer.uppercase !== false);
+
+  // Measure lines & auto-fit slightly if wider than canvas width (prevents ugly text clipping!)
+  const measureLineWidth = (tokens, fSize) => {
+    ctx.font = `${fontWeight} ${fSize}px ${fontFamily}`;
+    let total = 0;
+    for (const tok of tokens) {
+      for (let i = 0; i < tok.text.length; i++) {
+        total += ctx.measureText(tok.text[i]).width + letterSpacing;
+      }
+    }
+    return Math.max(0, total - letterSpacing);
+  };
+
+  const padX = Math.max(24, strokeW + outerStrokeW + extrudeDepth + 14);
+  const padY = Math.max(22, strokeW + outerStrokeW + extrudeDepth + 16);
+  const maxAvailW = Math.max(80, w - padX * 2);
+  const maxAvailH = Math.max(48, h - padY * 2);
+
+  let widestLine = 0;
+  for (const line of styledLines) {
+    widestLine = Math.max(widestLine, measureLineWidth(line, fontSize));
+  }
+  const totalBlockH = styledLines.length * fontSize * lineHeightRatio;
+  const fitScale = Math.min(
+    1,
+    widestLine > maxAvailW ? maxAvailW / widestLine : 1,
+    totalBlockH > maxAvailH ? maxAvailH / totalBlockH : 1
+  );
+  fontSize = Math.max(18, Math.round(fontSize * fitScale));
+
+  ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
+  ctx.textBaseline = 'middle';
+  ctx.textAlign = 'center';
+  ctx.lineJoin = 'round';
+  ctx.lineCap = 'round';
+  ctx.miterLimit = 2;
+
+  // Build glyph layout list with exact positions & warp transforms
+  const lineH = fontSize * lineHeightRatio;
+  const startY = h * 0.5 - ((styledLines.length - 1) * lineH) * 0.5;
+  const glyphs = [];
+
+  styledLines.forEach((tokens, lineIdx) => {
+    const lineW = measureLineWidth(tokens, fontSize);
+    const baseY = startY + lineIdx * lineH;
+    let cursorX =
+      align === 'center'
+        ? (w - lineW) * 0.5
+        : align === 'right'
+        ? w - padX - lineW
+        : padX;
+
+    // Flatten tokens to chars
+    const chars = [];
+    for (const tok of tokens) {
+      for (let i = 0; i < tok.text.length; i++) {
+        const ch = tok.text[i];
+        const cw = ctx.measureText(ch).width;
+        chars.push({ ch, cw, accent: tok.accent });
+      }
+    }
+
+    const totalC = Math.max(1, chars.length);
+    chars.forEach((item, idx) => {
+      const gx = cursorX + item.cw * 0.5;
+      cursorX += item.cw + letterSpacing;
+      if (item.ch === ' ') return;
+
+      // Normalized position along line (-1 .. +1)
+      const u = totalC > 1 ? (idx / (totalC - 1)) * 2 - 1 : 0;
+      let dy = 0;
+      let rot = 0;
+      let scaleY = 1;
+
+      if (warpType === 'arch') {
+        dy = (u * u - 0.35) * fontSize * warpAmt * 1.45;
+        rot = u * warpAmt * 0.42;
+      } else if (warpType === 'dip') {
+        dy = -(u * u - 0.35) * fontSize * warpAmt * 1.45;
+        rot = -u * warpAmt * 0.42;
+      } else if (warpType === 'wave') {
+        dy = Math.sin(u * Math.PI) * fontSize * warpAmt * 0.55;
+        rot = Math.cos(u * Math.PI) * warpAmt * 0.22;
+      } else if (warpType === 'bulge') {
+        scaleY = 1 + (1 - u * u) * warpAmt * 0.65;
+      } else if (warpType === 'slant-up') {
+        dy = -u * fontSize * warpAmt * 0.45;
+        rot = -warpAmt * 0.16;
+      }
+
+      glyphs.push({
+        ch: item.ch,
+        x: gx,
+        y: baseY + dy,
+        rot,
+        scaleY: item.accent ? scaleY * 1.06 : scaleY,
+        accent: item.accent,
+        fontSize,
+      });
+    });
+  });
+
+  // Apply skewX / perspective tilt cleanly around canvas center
+  ctx.save();
+  const skewXDeg = Number(layer.skewX ?? -6);
+  if (Math.abs(skewXDeg) > 0.1) {
+    ctx.translate(w * 0.5, h * 0.5);
+    ctx.transform(1, 0, Math.tan((skewXDeg * Math.PI) / 180), 1, 0, 0);
+    ctx.translate(-w * 0.5, -h * 0.5);
+  }
+
+  const drawGlyphsPass = (drawFn) => {
+    for (const g of glyphs) {
+      ctx.save();
+      ctx.translate(g.x, g.y);
+      if (g.rot) ctx.rotate(g.rot);
+      if (g.scaleY !== 1) ctx.scale(1, g.scaleY);
+      drawFn(g);
+      ctx.restore();
+    }
+  };
+
+  const primaryStrokeColor = layer.strokeColor || '#070912';
+  const extrudeColor = layer.extrudeColor || '#070912';
+  const extrudeTopColor = mixHex(extrudeColor, '#000000', 0.28);
+  const outerStrokeColor = layer.outerStrokeColor || '#ffffff';
+
+  // ---- PASS 1: Ambient Glow & Soft Ground Drop Shadow ----
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,0.78)';
+  ctx.shadowBlur = Math.max(18, Math.round(fontSize * 0.22));
+  ctx.shadowOffsetX = Math.round(exDx * (extrudeDepth + 6));
+  ctx.shadowOffsetY = Math.round(exDy * (extrudeDepth + 12));
+  ctx.fillStyle = primaryStrokeColor;
+  ctx.strokeStyle = primaryStrokeColor;
+  ctx.lineWidth = strokeW + outerStrokeW * 2;
+  drawGlyphsPass((g) => {
+    if (ctx.lineWidth > 0) ctx.strokeText(g.ch, 0, 0);
+    ctx.fillText(g.ch, 0, 0);
+  });
+  ctx.restore();
+
+  if (layer.glowColor && Number(layer.glowBlur || 0) > 0) {
+    ctx.save();
+    ctx.shadowColor = layer.glowColor;
+    ctx.shadowBlur = Number(layer.glowBlur);
+    ctx.strokeStyle = layer.glowColor;
+    ctx.lineWidth = Math.max(4, strokeW * 0.8);
+    drawGlyphsPass((g) => ctx.strokeText(g.ch, 0, 0));
+    ctx.restore();
+  }
+
+  // ---- PASS 2: Optional Crisp Outer Pop-Stroke (White/Neon Sticker Border!) ----
+  if (outerStrokeW > 0) {
+    ctx.save();
+    ctx.strokeStyle = outerStrokeColor;
+    ctx.lineWidth = strokeW + outerStrokeW * 2;
+    drawGlyphsPass((g) => {
+      ctx.strokeText(g.ch, exDx * extrudeDepth * 0.5, exDy * extrudeDepth * 0.5);
+      ctx.strokeText(g.ch, 0, 0);
+    });
+    ctx.restore();
+  }
+
+  // ---- PASS 3: True Shaded 3D Extrusion Wall ----
+  if (extrudeDepth > 0) {
+    for (let step = extrudeDepth; step >= 1; step--) {
+      const t = step / extrudeDepth;
+      const col = mixHex(extrudeColor, extrudeTopColor, t);
+      const ox = exDx * step;
+      const oy = exDy * step;
+      ctx.strokeStyle = col;
+      ctx.fillStyle = col;
+      ctx.lineWidth = strokeW;
+      drawGlyphsPass((g) => {
+        if (strokeW > 0) ctx.strokeText(g.ch, ox, oy);
+        ctx.fillText(g.ch, ox, oy);
+      });
+    }
+  }
+
+  // ---- PASS 4: Primary Artifact-Free Rounded Contour Stroke ----
+  if (strokeW > 0) {
+    ctx.save();
+    ctx.strokeStyle = primaryStrokeColor;
+    ctx.lineWidth = strokeW;
+    drawGlyphsPass((g) => ctx.strokeText(g.ch, 0, 0));
+    ctx.restore();
+  }
+
+  // ---- PASS 5: Rich Surface Fill (3-Stop Gradient / Chrome / Gold / Lava / Ice / Halftone) ----
+  const yTop = -fontSize * 0.52;
+  const yBot = fontSize * 0.52;
+  const mainFill = buildSurfaceFill(ctx, layer, yTop, yBot, false);
+  const accentFill = buildSurfaceFill(ctx, layer, yTop, yBot, true);
+
+  drawGlyphsPass((g) => {
+    ctx.fillStyle = g.accent ? accentFill : mainFill;
+    ctx.fillText(g.ch, 0, 0);
+  });
+
+  // ---- PASS 6: Crisp Top Inner Bevel Rim Highlight ----
+  if (layer.innerBevel !== false) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'source-atop';
+    ctx.strokeStyle = 'rgba(255,255,255,0.52)';
+    ctx.lineWidth = Math.max(2, fontSize * 0.025);
+    drawGlyphsPass((g) => ctx.strokeText(g.ch, 0, 2));
+    ctx.restore();
+  }
+
+  // ---- PASS 7: Glossy Studio Specular Sheen Band ----
+  if (layer.glossy !== false) {
+    ctx.save();
+    const glossGrad = ctx.createLinearGradient(0, -fontSize * 0.5, 0, fontSize * 0.12);
+    glossGrad.addColorStop(0, 'rgba(255,255,255,0.74)');
+    glossGrad.addColorStop(0.55, 'rgba(255,255,255,0.2)');
+    glossGrad.addColorStop(0.62, 'rgba(255,255,255,0)');
+    glossGrad.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = glossGrad;
+    drawGlyphsPass((g) => ctx.fillText(g.ch, 0, 0));
+    ctx.restore();
+  }
+
+  // ---- PASS 8: Optional Anime/Gold 4-Point Diamond Sparkle Glints ----
+  if (layer.sparkles) {
+    const rand = seededRand(rawText.length * 31 + 7);
+    const count = Math.min(6, Math.max(2, Math.floor(glyphs.length / 3)));
+    for (let i = 0; i < count; i++) {
+      const target = glyphs[Math.floor((i / count) * glyphs.length)];
+      if (!target) continue;
+      const sx = target.x + (rand() - 0.5) * fontSize * 0.35;
+      const sy = target.y - fontSize * (0.28 + rand() * 0.16);
+      drawSparkleStar(ctx, sx, sy, Math.max(10, fontSize * (0.14 + rand() * 0.08)), '#ffffff');
+    }
+  }
+
+  ctx.restore();
+}

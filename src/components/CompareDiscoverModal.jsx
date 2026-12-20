@@ -27,6 +27,7 @@ export function CompareDiscoverModal({
   const [loading, setLoading] = useState(false);
   const [robloxTheme, setRobloxTheme] = useState('dark'); // 'dark' | 'light'
   const [squintTest, setSquintTest] = useState(false);
+  const [grayscaleTest, setGrayscaleTest] = useState(false);
   const [compareId, setCompareId] = useState('');
   const [splitPct, setSplitPct] = useState(50);
 
@@ -57,7 +58,10 @@ export function CompareDiscoverModal({
   if (!open) return null;
 
   const selectedVariant = variantsWithThumb.find((v) => v.id === compareId) || null;
-  const blurStyle = squintTest ? { filter: 'blur(5.5px)' } : undefined;
+  const previewFilters = [];
+  if (squintTest) previewFilters.push('blur(5.5px)');
+  if (grayscaleTest) previewFilters.push('grayscale(100%) contrast(1.08)');
+  const blurStyle = previewFilters.length ? { filter: previewFilters.join(' ') } : undefined;
 
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
@@ -85,7 +89,15 @@ export function CompareDiscoverModal({
               onClick={() => setSquintTest((v) => !v)}
               title="Simula uno sguardo rapido (blur 6px): se la silhouette e il titolo restano chiari, la thumbnail funziona su Roblox!"
             >
-              <Eye size={12} /> Squint Test {squintTest ? 'ON' : 'OFF'}
+              <Eye size={12} /> Squint {squintTest ? 'ON' : 'OFF'}
+            </button>
+            <button
+              className={`btn btn-outline ${grayscaleTest ? 'btn-active' : ''}`}
+              style={{ height: 26, fontSize: 11 }}
+              onClick={() => setGrayscaleTest((v) => !v)}
+              title="Test Contrasto Valori in Scala di Grigi: controlla che soggetto e titolo stacchino bene dallo sfondo!"
+            >
+              B&W {grayscaleTest ? 'ON' : 'OFF'}
             </button>
             <button className="icon-btn" onClick={onClose} title="Chiudi">
               <X size={14} />

@@ -17,11 +17,10 @@ import {
   AlignStartVertical,
   ArrowDown,
   ArrowUp,
-  Box,
   Copy,
+  Cpu,
   Cuboid,
   FlipHorizontal,
-  LayoutGrid,
   Lock,
   Orbit,
   RotateCw,
@@ -31,9 +30,13 @@ import {
   Type,
   Unlock,
   Upload,
-  Wand2,
+  User,
 } from 'lucide-react';
 import { LayerRenderer } from '../engine/LayerRenderer';
+import { compositeSceneToDataUrl } from '../engine/CanvasCompositor';
+import { buildLiveGradeCssFilter } from '../engine/ColorGradingEngine';
+import { measureStageVisualBounds } from '../engine/VisualBoundsEngine';
+import { resolveLayerVisualBounds } from '../engine/sceneSchema';
 
 const HANDLES = [
   { id: 'nw', cursor: 'nwse-resize', x: 0, y: 0 },
@@ -44,79 +47,6 @@ const HANDLES = [
   { id: 's', cursor: 'ns-resize', x: 0.5, y: 1 },
   { id: 'sw', cursor: 'nesw-resize', x: 0, y: 1 },
   { id: 'w', cursor: 'ew-resize', x: 0, y: 0.5 },
-];
-
-const QUICK_COMPOSE_CARDS = [
-  {
-    label: 'Boss Raid 16:9',
-    spec: {
-      name: 'Inferno Boss Raid',
-      format: 'thumb-16-9',
-      layout: 'hero-right',
-      world: 'volcano-boss',
-      title: 'INFERNO BOSS',
-      badge: 'UPDATE 15',
-      heroUser: 'Shedletsky',
-      prop3d: { propType: 'mythic-sword', slot: 'prop-corner', primaryColor: '#ff4d00', accentColor: '#facc15' },
-      textStyle: 'lava-boss',
-    },
-  },
-  {
-    label: 'Anime VS PvP',
-    spec: {
-      name: 'Anime Katana Clash',
-      format: 'thumb-16-9',
-      layout: 'versus-split',
-      world: 'anime-dojo',
-      title: 'SHADOW CLASH',
-      badge: 'NEW FRUIT',
-      heroUser: 'TanqR',
-      rivalUser: 'KreekCraft',
-      textStyle: 'royal-anime',
-    },
-  },
-  {
-    label: 'Pet Simulator 3D',
-    spec: {
-      name: 'Mythic Pet Hatch',
-      format: 'thumb-16-9',
-      layout: 'hero-right',
-      world: 'floating-island',
-      title: 'MYTHIC PETS',
-      badge: '10X LUCK',
-      heroUser: 'Builderman',
-      prop3d: { propType: 'pet-dragon', slot: 'prop-corner', primaryColor: '#38bdf8', accentColor: '#facc15' },
-      textStyle: 'gold-mythic',
-    },
-  },
-  {
-    label: 'Gold Vault 3D',
-    spec: {
-      name: 'Billionaire Vault',
-      format: 'thumb-16-9',
-      layout: 'hero-right',
-      world: 'treasure-vault',
-      title: 'MEGA VAULT',
-      badge: '$999M FREE',
-      heroUser: 'Builderman',
-      prop3d: { propType: 'treasure-chest', slot: 'prop-corner', primaryColor: '#7c3f1d', accentColor: '#fbbf24' },
-      textStyle: 'emerald-cash',
-    },
-  },
-  {
-    label: 'Game Icon 1:1',
-    spec: {
-      name: 'Cyber Icon',
-      format: 'icon-1-1',
-      layout: 'center-icon',
-      world: 'cyber-arena',
-      title: 'BLADE X',
-      badge: 'NEW',
-      heroUser: 'TanqR',
-      heroType: 'bust',
-      textStyle: 'cyber-ice',
-    },
-  },
 ];
 
 const GUIDE_COLORS = ['#38bdf8', '#facc15', '#f472b6', '#4ade80', '#fb923c', '#c084fc'];
@@ -153,17 +83,18 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onMoveLayer,
     onReorderLayerExtreme,
     onOpenInspector,
-    onOpenTemplates,
     onAddQuickLayer,
-    onQuickCompose,
     onAskAiForLayer,
     onDropImageFile,
     onDrop3dModelFile,
+    onVisualBoundsChange,
     bridgeUrl,
+    bridgeOnline,
     zoomMode,
     customZoom,
     onZoomChange,
     showSafeZones,
+    showCompGrid = false,
     snapEnabled,
   },
   ref
@@ -171,6 +102,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   const viewportRef = useRef(null);
   const stageRef = useRef(null);
   const emptyUploadRef = useRef(null);
+  const emptyModelRef = useRef(null);
   const [fitScale, setFitScale] = useState(0.5);
   const [editingTextId, setEditingTextId] = useState(null);
   const [snapLines, setSnapLines] = useState({ x: null, y: null });
@@ -182,6 +114,9 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   const [contextMenu, setContextMenu] = useState(null);
   const [marquee, setMarquee] = useState(null);
   const [orbit3dMode, setOrbit3dMode] = useState(false);
+  const [liveVisualBounds, setLiveVisualBounds] = useState({});
+  const liveVisualBoundsRef = useRef({});
+  liveVisualBoundsRef.current = liveVisualBounds;
 
   const scale = zoomMode === 'fit' ? fitScale : customZoom;
 
@@ -232,15 +167,52 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   const activeMultiIds = selectedIds.length > 0 ? selectedIds : selectedId ? [selectedId] : [];
   const multiSelectedLayers = scene.layers.filter((l) => activeMultiIds.includes(l.id));
   const isMultiSelect = multiSelectedLayers.length > 1;
-  const isSelected3d = selectedLayer && (selectedLayer.type === 'three3d' || selectedLayer.type === 'prop3d');
+  const isSelected3d = selectedLayer && (selectedLayer.type === 'model3d' || selectedLayer.type === 'prop3d');
 
   useEffect(() => {
     if (!isSelected3d && orbit3dMode) setOrbit3dMode(false);
   }, [isSelected3d, orbit3dMode]);
 
+  // Continuously measure REAL tight pixel visualBounds for snapping, UI ink-box preview, & Bridge sync!
+  useEffect(() => {
+    let cancelled = false;
+    const measure = () => {
+      if (cancelled || !stageRef.current) return;
+      const bounds = measureStageVisualBounds(scene, stageRef.current);
+      setLiveVisualBounds(bounds);
+      onVisualBoundsChange?.(bounds);
+    };
+    const t1 = setTimeout(measure, 90);
+    const t2 = setTimeout(measure, 420);
+    if (document.fonts?.ready) {
+      document.fonts.ready.then(() => {
+        if (!cancelled) measure();
+      }).catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      clearTimeout(t1);
+      clearTimeout(t2);
+    };
+  }, [scene, onVisualBoundsChange]);
+
+  const hasCustomCodeLayer = useMemo(
+    () => (scene.layers || []).some((l) => l.visible !== false && l.type === 'code'),
+    [scene.layers]
+  );
+
   useImperativeHandle(ref, () => ({
     async exportImage(format = 'png', pixelRatio = 1) {
       if (!stageRef.current) throw new Error('Stage non pronto');
+      if (!hasCustomCodeLayer) {
+        const res = await compositeSceneToDataUrl(scene, stageRef.current, {
+          format,
+          pixelRatio,
+          quality: 0.94,
+          withGuides: false,
+        });
+        return res.dataUrl;
+      }
       const opts = {
         width: scene.width,
         height: scene.height,
@@ -258,16 +230,13 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     async captureMiniThumb() {
       if (!stageRef.current) return '';
       try {
-        return await toJpeg(stageRef.current, {
-          width: scene.width,
-          height: scene.height,
+        const res = await compositeSceneToDataUrl(scene, stageRef.current, {
+          format: 'jpg',
           pixelRatio: Math.min(0.45, 760 / Math.max(1, scene.width)),
-          quality: 0.84,
-          cacheBust: false,
-          includeQueryParams: true,
-          backgroundColor: scene.background?.color || '#090b12',
-          style: { transform: 'scale(1)', transformOrigin: 'top left' },
+          quality: 0.85,
+          withGuides: false,
         });
+        return res.dataUrl;
       } catch {
         return '';
       }
@@ -275,22 +244,35 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     async capturePreviewDataUrl() {
       if (!stageRef.current) return null;
       try {
-        return await toPng(stageRef.current, {
-          width: scene.width,
-          height: scene.height,
-          pixelRatio: scene.width > 1200 ? 0.5 : 0.75,
-          cacheBust: false,
-          includeQueryParams: true,
-          backgroundColor: scene.background?.color || '#090b12',
-          style: { transform: 'scale(1)', transformOrigin: 'top left' },
+        const res = await compositeSceneToDataUrl(scene, stageRef.current, {
+          format: 'png',
+          pixelRatio: scene.width > 1200 ? 0.55 : 0.8,
+          withGuides: false,
         });
+        return res.dataUrl;
       } catch {
         return null;
       }
     },
+    measureVisualBounds() {
+      if (!stageRef.current) return {};
+      const bounds = measureStageVisualBounds(scene, stageRef.current);
+      setLiveVisualBounds(bounds);
+      return bounds;
+    },
     async renderForAgent(format = 'png', pixelRatio = 0.65, withGuides = false) {
       if (!stageRef.current) throw new Error('Canvas stage not mounted');
-      const ratio = Math.max(0.25, Math.min(1, Number(pixelRatio) || 0.65));
+      const ratio = Math.max(0.25, Math.min(2, Number(pixelRatio) || 0.65));
+      if (!hasCustomCodeLayer) {
+        return await compositeSceneToDataUrl(scene, stageRef.current, {
+          format,
+          pixelRatio: ratio,
+          quality: 0.92,
+          withGuides: Boolean(withGuides),
+        });
+      }
+      const visualBounds = measureStageVisualBounds(scene, stageRef.current);
+      setLiveVisualBounds(visualBounds);
       if (withGuides) {
         setShowAgentGuides(true);
         await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -313,6 +295,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           dataUrl,
           width: Math.round(scene.width * ratio),
           height: Math.round(scene.height * ratio),
+          visualBounds,
         };
       } finally {
         if (withGuides) {
@@ -323,35 +306,26 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   }));
 
   const selectedIndex = selectedLayer ? scene.layers.findIndex((l) => l.id === selectedLayer.id) : -1;
-  const gradeFilter = useMemo(() => buildColorGradeFilter(scene.colorGrade), [scene.colorGrade]);
+  const gradeFilter = useMemo(() => buildLiveGradeCssFilter(scene.colorGrade), [scene.colorGrade]);
   const gradeVignette = Math.max(0, Math.min(0.85, Number(scene.colorGrade?.vignette || 0)));
 
-  // ---- Interactive 3D Orbit Drag for three3d / prop3d ----
+  // ---- Interactive 3D Orbit Drag for external .GLB/.OBJ model3d ----
   const startOrbit3d = (e) => {
     if (!selectedLayer || !isSelected3d) return;
     e.preventDefault();
     e.stopPropagation();
     const startX = e.clientX;
     const startY = e.clientY;
-    const origAngle = Number(selectedLayer.cameraAngle ?? 0.35);
-    const origHeight = Number(selectedLayer.cameraHeight ?? 4.2);
-    const origYaw = Number(selectedLayer.yaw ?? 0.48);
-    const origPitch = Number(selectedLayer.pitch ?? 0.22);
+    const origYaw = Number(selectedLayer.yaw ?? 0.45);
+    const origPitch = Number(selectedLayer.pitch ?? 0.2);
 
     const onMove = (ev) => {
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
-      if (selectedLayer.type === 'three3d') {
-        const nextAngle = Math.max(-1.4, Math.min(1.4, Number((origAngle - dx * 0.005).toFixed(2))));
-        const nextHeight = Math.max(1.2, Math.min(9.0, Number((origHeight + dy * 0.02).toFixed(2))));
-        setDragHud(`3D Angle ${nextAngle} · H ${nextHeight}`);
-        onUpdateLayer(selectedLayer.id, { cameraAngle: nextAngle, cameraHeight: nextHeight }, false);
-      } else {
-        const nextYaw = Math.max(-3.14, Math.min(3.14, Number((origYaw + dx * 0.01).toFixed(2))));
-        const nextPitch = Math.max(-1.2, Math.min(1.2, Number((origPitch + dy * 0.008).toFixed(2))));
-        setDragHud(`Yaw ${nextYaw} · Pitch ${nextPitch}`);
-        onUpdateLayer(selectedLayer.id, { yaw: nextYaw, pitch: nextPitch }, false);
-      }
+      const nextYaw = Math.max(-3.14, Math.min(3.14, Number((origYaw + dx * 0.01).toFixed(2))));
+      const nextPitch = Math.max(-1.2, Math.min(1.2, Number((origPitch + dy * 0.008).toFixed(2))));
+      setDragHud(`Yaw ${nextYaw} · Pitch ${nextPitch}`);
+      onUpdateLayer(selectedLayer.id, { yaw: nextYaw, pitch: nextPitch }, false);
     };
     const onUp = () => {
       window.removeEventListener('pointermove', onMove);
@@ -397,9 +371,11 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         const hits = scene.layers
           .filter((l) => {
             if (!l.visible || l.locked) return false;
-            if (l.type === 'three3d' || l.type === 'frame') return false;
+            if (l.type === 'frame') return false;
+            if (l.type === 'image' && l.objectFit === 'cover' && l.width >= scene.width * 0.85 && l.height >= scene.height * 0.85) return false;
             if (l.type === 'vfx' && l.width >= scene.width * 0.72 && l.height >= scene.height * 0.72) return false;
-            return l.x < mx2 && l.x + l.width > mx1 && l.y < my2 && l.y + l.height > my1;
+            const vb = resolveLayerVisualBounds(l, liveVisualBoundsRef.current);
+            return vb.x < mx2 && vb.right > mx1 && vb.y < my2 && vb.bottom > my1;
           })
           .map((l) => l.id);
         onSelectMany?.(hits);
@@ -413,25 +389,27 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     window.addEventListener('pointerup', onUp);
   };
 
-  // ---- Multi-Selection Alignment Helpers ----
+  // ---- Multi-Selection Alignment Helpers (Aligned by REAL visualBounds!) ----
   const alignSelectedLayers = (mode) => {
     const movable = multiSelectedLayers.filter((l) => !l.locked);
     if (movable.length < 2) return;
-    const minX = Math.min(...movable.map((l) => l.x));
-    const maxRight = Math.max(...movable.map((l) => l.x + l.width));
-    const minY = Math.min(...movable.map((l) => l.y));
-    const maxBottom = Math.max(...movable.map((l) => l.y + l.height));
+    const vbMap = liveVisualBoundsRef.current;
+    const items = movable.map((l) => ({ l, vb: resolveLayerVisualBounds(l, vbMap) }));
+    const minX = Math.min(...items.map((i) => i.vb.x));
+    const maxRight = Math.max(...items.map((i) => i.vb.right));
+    const minY = Math.min(...items.map((i) => i.vb.y));
+    const maxBottom = Math.max(...items.map((i) => i.vb.bottom));
     const midX = (minX + maxRight) / 2;
     const midY = (minY + maxBottom) / 2;
 
     const patches = {};
-    for (const l of movable) {
-      if (mode === 'left') patches[l.id] = { x: Math.round(minX) };
-      else if (mode === 'center-x') patches[l.id] = { x: Math.round(midX - l.width / 2) };
-      else if (mode === 'right') patches[l.id] = { x: Math.round(maxRight - l.width) };
-      else if (mode === 'top') patches[l.id] = { y: Math.round(minY) };
-      else if (mode === 'center-y') patches[l.id] = { y: Math.round(midY - l.height / 2) };
-      else if (mode === 'bottom') patches[l.id] = { y: Math.round(maxBottom - l.height) };
+    for (const { l, vb } of items) {
+      if (mode === 'left') patches[l.id] = { x: Math.round(l.x + (minX - vb.x)) };
+      else if (mode === 'center-x') patches[l.id] = { x: Math.round(l.x + (midX - vb.cx)) };
+      else if (mode === 'right') patches[l.id] = { x: Math.round(l.x + (maxRight - vb.right)) };
+      else if (mode === 'top') patches[l.id] = { y: Math.round(l.y + (minY - vb.y)) };
+      else if (mode === 'center-y') patches[l.id] = { y: Math.round(l.y + (midY - vb.cy)) };
+      else if (mode === 'bottom') patches[l.id] = { y: Math.round(l.y + (maxBottom - vb.bottom)) };
     }
     onUpdateLayersBatch?.(patches, true);
   };
@@ -502,13 +480,21 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       scene.height,
     ];
 
-    // Add other visible non-full-bleed layers' edges & centers as snap targets
+    // Add other visible non-full-bleed layers' REAL visualBounds edges & centers as snap targets!
+    const vbMap = liveVisualBoundsRef.current;
+    const selfVb = resolveLayerVisualBounds(layer, vbMap);
+    const padL = selfVb.x - origX;
+    const padT = selfVb.y - origY;
+    const visW = selfVb.width;
+    const visH = selfVb.height;
+
     for (const other of scene.layers) {
       if (other.id === layer.id || other.visible === false) continue;
-      if (other.type === 'three3d' || other.type === 'frame') continue;
+      if (other.type === 'frame') continue;
       if (other.width >= scene.width * 0.85 && other.height >= scene.height * 0.85) continue;
-      snapTargetsX.push(other.x, Math.round(other.x + other.width / 2), other.x + other.width);
-      snapTargetsY.push(other.y, Math.round(other.y + other.height / 2), other.y + other.height);
+      const ovb = resolveLayerVisualBounds(other, vbMap);
+      snapTargetsX.push(ovb.x, ovb.cx, ovb.right);
+      snapTargetsY.push(ovb.y, ovb.cy, ovb.bottom);
     }
 
     const threshold = 9 / Math.max(0.25, scale);
@@ -524,38 +510,43 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       let guideY = null;
 
       if (snapEnabled && !ev.altKey) {
-        const cx = nextX + layer.width / 2;
-        const cy = nextY + layer.height / 2;
+        const visLeft = nextX + padL;
+        const visCx = visLeft + visW / 2;
+        const visRight = visLeft + visW;
+        const visTop = nextY + padT;
+        const visCy = visTop + visH / 2;
+        const visBottom = visTop + visH;
+
         for (const tx of snapTargetsX) {
-          if (Math.abs(cx - tx) < threshold) {
-            nextX = Math.round(tx - layer.width / 2);
+          if (Math.abs(visCx - tx) < threshold) {
+            nextX = Math.round(tx - visW / 2 - padL);
             guideX = tx;
             break;
           }
-          if (Math.abs(nextX - tx) < threshold) {
-            nextX = Math.round(tx);
+          if (Math.abs(visLeft - tx) < threshold) {
+            nextX = Math.round(tx - padL);
             guideX = tx;
             break;
           }
-          if (Math.abs(nextX + layer.width - tx) < threshold) {
-            nextX = Math.round(tx - layer.width);
+          if (Math.abs(visRight - tx) < threshold) {
+            nextX = Math.round(tx - visW - padL);
             guideX = tx;
             break;
           }
         }
         for (const ty of snapTargetsY) {
-          if (Math.abs(cy - ty) < threshold) {
-            nextY = Math.round(ty - layer.height / 2);
+          if (Math.abs(visCy - ty) < threshold) {
+            nextY = Math.round(ty - visH / 2 - padT);
             guideY = ty;
             break;
           }
-          if (Math.abs(nextY - ty) < threshold) {
-            nextY = Math.round(ty);
+          if (Math.abs(visTop - ty) < threshold) {
+            nextY = Math.round(ty - padT);
             guideY = ty;
             break;
           }
-          if (Math.abs(nextY + layer.height - ty) < threshold) {
-            nextY = Math.round(ty - layer.height);
+          if (Math.abs(visBottom - ty) < threshold) {
+            nextY = Math.round(ty - visH - padT);
             guideY = ty;
             break;
           }
@@ -761,13 +752,8 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
       onWheel={(e) => {
         if (orbit3dMode && isSelected3d) {
           e.preventDefault();
-          if (selectedLayer.type === 'three3d') {
-            const nextDist = Math.max(7, Math.min(22, Number(((selectedLayer.cameraDistance ?? 13) + (e.deltaY > 0 ? 0.6 : -0.6)).toFixed(1))));
-            onUpdateLayer(selectedLayer.id, { cameraDistance: nextDist }, true);
-          } else {
-            const nextZoom = Math.max(0.5, Math.min(2.2, Number(((selectedLayer.zoom ?? 1.05) + (e.deltaY < 0 ? 0.08 : -0.08)).toFixed(2))));
-            onUpdateLayer(selectedLayer.id, { zoom: nextZoom }, true);
-          }
+          const nextZoom = Math.max(0.5, Math.min(2.2, Number(((selectedLayer.zoom ?? 1.05) + (e.deltaY < 0 ? 0.08 : -0.08)).toFixed(2))));
+          onUpdateLayer(selectedLayer.id, { zoom: nextZoom }, true);
           return;
         }
         handleWheel(e);
@@ -834,28 +820,30 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           <button
             className="icon-btn"
             disabled={selectedLayer.locked}
-            title="Centra orizzontalmente"
-            onClick={() =>
+            title="Centra orizzontalmente (pixel reali)"
+            onClick={() => {
+              const vb = resolveLayerVisualBounds(selectedLayer, liveVisualBoundsRef.current);
               onUpdateLayer(
                 selectedLayer.id,
-                { x: Math.round((scene.width - selectedLayer.width) / 2) },
+                { x: Math.round(selectedLayer.x + (scene.width / 2 - vb.cx)) },
                 true
-              )
-            }
+              );
+            }}
           >
             <AlignCenterHorizontal size={13} />
           </button>
           <button
             className="icon-btn"
             disabled={selectedLayer.locked}
-            title="Centra verticalmente"
-            onClick={() =>
+            title="Centra verticalmente (pixel reali)"
+            onClick={() => {
+              const vb = resolveLayerVisualBounds(selectedLayer, liveVisualBoundsRef.current);
               onUpdateLayer(
                 selectedLayer.id,
-                { y: Math.round((scene.height - selectedLayer.height) / 2) },
+                { y: Math.round(selectedLayer.y + (scene.height / 2 - vb.cy)) },
                 true
-              )
-            }
+              );
+            }}
           >
             <AlignCenterVertical size={13} />
           </button>
@@ -1016,6 +1004,36 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
             )}
           </div>
 
+          {/* Optional Rule-of-Thirds & Focal Crosshair Composition Grid (Non-Exported Overlay) */}
+          {showCompGrid && (
+            <svg
+              width={scene.width}
+              height={scene.height}
+              viewBox={`0 0 ${scene.width} ${scene.height}`}
+              style={{ position: 'absolute', inset: 0, pointerEvents: 'none', zIndex: 9000 }}
+            >
+              {[1 / 3, 2 / 3].map((f, i) => (
+                <React.Fragment key={i}>
+                  <line x1={scene.width * f} y1={0} x2={scene.width * f} y2={scene.height} stroke="rgba(255,255,255,0.28)" strokeWidth={2} strokeDasharray="12 10" />
+                  <line x1={0} y1={scene.height * f} x2={scene.width} y2={scene.height * f} stroke="rgba(255,255,255,0.28)" strokeWidth={2} strokeDasharray="12 10" />
+                </React.Fragment>
+              ))}
+              {[1 / 3, 2 / 3].flatMap((fx) =>
+                [1 / 3, 2 / 3].map((fy) => (
+                  <circle
+                    key={`${fx}-${fy}`}
+                    cx={scene.width * fx}
+                    cy={scene.height * fy}
+                    r={11}
+                    fill="none"
+                    stroke="rgba(56,189,248,0.85)"
+                    strokeWidth={3}
+                  />
+                ))
+              )}
+            </svg>
+          )}
+
           {/* Temporary Spatial Debug Guides Overlay (ONLY rendered during Agent Vision withGuides=true) */}
           {showAgentGuides && (
             <div
@@ -1128,25 +1146,27 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                 </div>
               ))}
 
-              {/* Layer Bounding Boxes + IDs for non-full-bleed visible layers */}
+              {/* Layer TIGHT visualBounds Boxes + IDs for non-full-bleed visible layers */}
               {scene.layers.map((layer, idx) => {
                 if (layer.visible === false) return null;
-                if (layer.type === 'three3d' || layer.type === 'frame') return null;
+                if (layer.type === 'frame') return null;
+                if (layer.type === 'image' && layer.objectFit === 'cover' && layer.width >= scene.width * 0.85 && layer.height >= scene.height * 0.85) return null;
                 if (layer.type === 'vfx' && layer.width >= scene.width * 0.7 && layer.height >= scene.height * 0.7) {
                   return null;
                 }
                 const col = GUIDE_COLORS[idx % GUIDE_COLORS.length];
-                const fontSize = Math.max(13, Math.round(scene.width * 0.0125));
+                const fontSize = Math.max(13, Math.round(scene.width * 0.012));
+                const vb = resolveLayerVisualBounds(layer, liveVisualBounds);
                 return (
                   <div
                     key={`guide-${layer.id}`}
                     style={{
                       position: 'absolute',
-                      left: layer.x,
-                      top: layer.y,
-                      width: layer.width,
-                      height: layer.height,
-                      border: `3px dashed ${col}`,
+                      left: vb.x,
+                      top: vb.y,
+                      width: vb.width,
+                      height: vb.height,
+                      border: `3px solid ${col}`,
                       boxSizing: 'border-box',
                     }}
                   >
@@ -1155,7 +1175,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                         position: 'absolute',
                         ...(layer.type === 'shape' ? { bottom: 0 } : { top: 0 }),
                         left: 0,
-                        background: 'rgba(9,11,18,0.9)',
+                        background: 'rgba(9,11,18,0.92)',
                         color: col,
                         fontSize,
                         fontWeight: 700,
@@ -1164,7 +1184,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                         borderRadius: 4,
                       }}
                     >
-                      [z:{idx}] {layer.id} ({layer.x},{layer.y} {layer.width}×{layer.height})
+                      [z:{idx}] {layer.id} ({vb.x},{vb.y} {vb.width}×{vb.height})
                     </div>
                   </div>
                 );
@@ -1191,42 +1211,47 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                   e.target.value = '';
                 }}
               />
+              <input
+                ref={emptyModelRef}
+                type="file"
+                accept=".glb,.gltf,.obj"
+                style={{ display: 'none' }}
+                onChange={(e) => {
+                  const file = e.target.files?.[0];
+                  if (file) onDrop3dModelFile?.(null, file);
+                  e.target.value = '';
+                }}
+              />
               <div className="empty-stage-card">
-                <div className="empty-stage-title">
-                  Canvas vuoto · {scene.width}×{scene.height}
+                <div className="empty-stage-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+                  <Cpu size={16} /> BloxThumb Agent-First · {scene.width}×{scene.height}
                 </div>
                 <div className="empty-stage-sub">
-                  Scrivi nella <strong>Chat AI</strong> a destra, collega un agente{' '}
-                  <strong>MCP/CLI</strong>, incolla un PNG con <strong>Ctrl+V</strong> oppure avvia in 1 click:
-                </div>
-
-                <div className="empty-quick-compose">
-                  {QUICK_COMPOSE_CARDS.map((q) => (
-                    <button
-                      key={q.label}
-                      className="btn btn-outline quick-compose-pill"
-                      onClick={() => onQuickCompose?.(q.spec)}
-                    >
-                      <Wand2 size={11} /> {q.label}
-                    </button>
-                  ))}
+                  {bridgeOnline ? (
+                    <>
+                      Bridge MCP/CLI <strong>attivo</strong>: chiedi al tuo agente esterno (<strong>Antigravity</strong>,{' '}
+                      <strong>Claude Code</strong>, <strong>Codex</strong>) di costruire la thumbnail qui, oppure trascina screenshot PNG / modelli{' '}
+                      <code>.GLB/.OBJ</code> o premi <strong>Ctrl+V</strong>.
+                    </>
+                  ) : (
+                    <>
+                      Avvia il Bridge locale (<code>npm start</code>) per collegare agenti esterni via <strong>MCP/CLI</strong>, oppure inizia incollando un PNG (<strong>Ctrl+V</strong>):
+                    </>
+                  )}
                 </div>
 
                 <div className="empty-stage-actions">
-                  <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('three3d')}>
-                    <Box size={13} /> Mondo 3D
+                  <button className="btn btn-outline" onClick={() => emptyUploadRef.current?.click()}>
+                    <Upload size={13} /> Carica Screenshot / PNG
                   </button>
-                  <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('prop3d')}>
-                    <Cuboid size={13} /> Prop 3D
+                  <button className="btn btn-outline" onClick={() => emptyModelRef.current?.click()}>
+                    <Cuboid size={13} /> Importa .GLB / .OBJ
                   </button>
                   <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('text')}>
                     <Type size={13} /> Titolo 3D
                   </button>
-                  <button className="btn btn-outline" onClick={() => emptyUploadRef.current?.click()}>
-                    <Upload size={13} /> Carica PNG
-                  </button>
-                  <button className="btn btn-outline" onClick={() => onOpenTemplates?.()}>
-                    <LayoutGrid size={13} /> Template
+                  <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('image')}>
+                    <User size={13} /> Avatar Roblox
                   </button>
                 </div>
               </div>
@@ -1290,50 +1315,72 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
               ) : null
             )}
 
-          {!isMultiSelect && selectedLayer && selectedLayer.visible && !orbit3dMode && (
-            <div
-              className={`selection-box ${selectedLayer.locked ? 'locked' : ''}`}
-              style={{
-                left: selectedLayer.x * scale,
-                top: selectedLayer.y * scale,
-                width: selectedLayer.width * scale,
-                height: selectedLayer.height * scale,
-                transform: `rotate(${selectedLayer.rotation || 0}deg)`,
-              }}
-              onPointerDown={(e) => startMove(e, selectedLayer)}
-              onContextMenu={(e) => handleLayerContextMenu(e, selectedLayer)}
-            >
-              <div className="selection-label">
-                {selectedLayer.name}
-                {dragHud ? ` · ${dragHud}` : ''}
-              </div>
-
-              {!selectedLayer.locked && (
-                <>
+          {!isMultiSelect && selectedLayer && selectedLayer.visible && !orbit3dMode && (() => {
+            const selVb = resolveLayerVisualBounds(selectedLayer, liveVisualBounds);
+            const showTightInkBox = (selVb.wastedPaddingPct || 0) >= 12;
+            return (
+              <>
+                {/* Subtle real-pixel visualBounds outline (always shows true ink edges inside resizable box!) */}
+                {showTightInkBox && (
                   <div
-                    className="rotate-handle"
-                    onPointerDown={(e) => startRotate(e, selectedLayer)}
-                    title="Trascina per ruotare (Shift = scatti da 15°)"
-                  >
-                    <RotateCw size={10} />
+                    style={{
+                      position: 'absolute',
+                      left: selVb.x * scale,
+                      top: selVb.y * scale,
+                      width: selVb.width * scale,
+                      height: selVb.height * scale,
+                      border: '1.5px dashed rgba(56, 189, 248, 0.85)',
+                      pointerEvents: 'none',
+                      boxSizing: 'border-box',
+                      zIndex: 9,
+                    }}
+                  />
+                )}
+                <div
+                  className={`selection-box ${selectedLayer.locked ? 'locked' : ''}`}
+                  style={{
+                    left: selectedLayer.x * scale,
+                    top: selectedLayer.y * scale,
+                    width: selectedLayer.width * scale,
+                    height: selectedLayer.height * scale,
+                    transform: `rotate(${selectedLayer.rotation || 0}deg)`,
+                  }}
+                  onPointerDown={(e) => startMove(e, selectedLayer)}
+                  onContextMenu={(e) => handleLayerContextMenu(e, selectedLayer)}
+                >
+                  <div className="selection-label">
+                    {selectedLayer.name}
+                    {dragHud ? ` · ${dragHud}` : showTightInkBox ? ` · pixel ${selVb.width}×${selVb.height}` : ''}
                   </div>
 
-                  {HANDLES.map((h) => (
-                    <div
-                      key={h.id}
-                      className="resize-handle"
-                      style={{
-                        left: `${h.x * 100}%`,
-                        top: `${h.y * 100}%`,
-                        cursor: h.cursor,
-                      }}
-                      onPointerDown={(e) => startResize(e, selectedLayer, h.id)}
-                    />
-                  ))}
-                </>
-              )}
-            </div>
-          )}
+                  {!selectedLayer.locked && (
+                    <>
+                      <div
+                        className="rotate-handle"
+                        onPointerDown={(e) => startRotate(e, selectedLayer)}
+                        title="Trascina per ruotare (Shift = scatti da 15°)"
+                      >
+                        <RotateCw size={10} />
+                      </div>
+
+                      {HANDLES.map((h) => (
+                        <div
+                          key={h.id}
+                          className="resize-handle"
+                          style={{
+                            left: `${h.x * 100}%`,
+                            top: `${h.y * 100}%`,
+                            cursor: h.cursor,
+                          }}
+                          onPointerDown={(e) => startResize(e, selectedLayer, h.id)}
+                        />
+                      ))}
+                    </>
+                  )}
+                </div>
+              </>
+            );
+          })()}
         </div>
       </div>
 

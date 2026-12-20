@@ -1,6 +1,6 @@
 {
   "name": "bloxthumb-studio",
-  "version": "5.0.0",
+  "version": "7.0.0",
   "private": true,
   "type": "module",
   "bin": {
@@ -8,7 +8,7 @@
     "bloxthumb-mcp": "./server/mcp.js",
     "bloxthumb-cli": "./cli.js"
   },
-  "description": "AI-First Roblox Thumbnail Studio with Three.js 3D worlds, MCP & CLI Agent control, Account CLI, and Direct API Keys.",
+  "description": "Agent-First Roblox Thumbnail Studio with Real Pixel Visual Bounds, Pro 3D Typography, External .GLB/.OBJ Import, Roblox Assets, and MCP/CLI Control.",
   "scripts": {
     "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js\" \"vite\"",
     "dev:web": "vite",

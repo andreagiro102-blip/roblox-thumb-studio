@@ -24,7 +24,7 @@ export function getTargets(bridgeUrl = 'http://127.0.0.1:3847') {
     antigravity: {
       id: 'antigravity',
       name: 'Antigravity',
-      configPath: path.join(home, '.gemini', 'antigravity', 'mcp_config.json'),
+      configPath: path.join(home, '.gemini', 'config', 'mcp_config.json'),
       format: 'json',
       mcpPath: mcpPosix,
       bridgeUrl,

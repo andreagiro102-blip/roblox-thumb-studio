@@ -1,73 +1,52 @@
-# BloxThumb Studio — AI Agent Orientation & Playbook (v5.0)
+# BloxThumb Studio v7 — Agent-First Playbook (Zero Pre-Made 3D Models)
 
-BloxThumb Studio is an **AI-First** Roblox Thumbnail & Game Icon studio.
-As an AI agent, you do **90%+ of the creative staging, composition, 3D world lighting, avatar framing, typography, VFX, and CTR auditing** — leaving the human only quick final polish.
-
----
-
-## 1. Quick Orientation (Coordinate System & Stack Rules)
-
-- **Origin `(0, 0)`**: Top-left in native canvas pixels (`1920×1080` default 16:9, `512×512` 1:1 Icon, `1280×720` HD, `1080×1920` Vertical).
-- **Z-Order**: `layers[0]` = bottom backdrop. `layers[last]` = frontmost foreground.
-- **Correct Layer Stack**:
-  ```
-  z:0  three3d   (Full-bleed PBR Three.js 3D Studio World with RoomEnvironment, locked: true)
-  z:1  vfx       (Background glow-orb / speedlines / sunburst)
-  z:2  image/prop3d (Roblox 3D Avatar, Catalog UGC Item, Game Icon, PNG, or PBR 3D Hero Prop / .GLB/.OBJ)
-  z:3  frame     (side-fade-left or bottom-fade readability backing — ALWAYS BEHIND TEXT!)
-  z:4  shape/vfx (Clickbait arrows, Boss HP bar, Rarity pill, Robux tag, foreground embers/lightning)
-  z:5+ badge/text(Impact badge + Giant 3D glossy extruded title — TOPMOST)
-  ```
-- **Roblox Discover Safe Zones**: Keep readable text/badges inside 4% X / 5% Y margins and out of the bottom-left (`0..20% W, 84..100% H`) and bottom-right (`78..100% W, 84..100% H`) corners where Roblox overlays UI badges/ratings.
+BloxThumb Studio is an **Agent-First** Roblox Thumbnail & Game Icon Studio.
+All pre-made procedural 3D worlds, props, rigged avatars, and templates have been removed — **you** bring real visuals (Roblox Studio screenshots, AI-generated renders, custom SVG/HTML artwork, official Roblox avatars/assets, or external `.GLB`/`.OBJ` models) and combine them with **Pro 3D Extruded Roblox Typography**, **2D VFX**, and **Color Grading** using **REAL pixel `visualBounds`**.
 
 ---
 
-## 2. Recommended 5-Step Agent Workflow
+## 1. Real Visual Bounds Rule (CRITICAL!)
 
-1. **Orient** — Call `bloxthumb_get_guide` (or `node cli.js guide`) to verify `rendererConnected`, canvas size, valid enums, and current CTR score.
-2. **Compose Fast in 1 Call** — Call `bloxthumb_compose_scene` (or `node cli.js compose`) with a high-level brief (`layout`, `world`, `title`, `badge`, `heroUser`, `textStyle`, `colorGrade`). This creates a mathematically balanced, zero-overlap scene instantly without guessing pixel coordinates.
-3. **Spatial Audit + Guided Vision** — Call `bloxthumb_audit_scene` AND `bloxthumb_render_preview({ withGuides: true })` (or `node cli.js render --guides`). The guided screenshot draws pixel rulers, Roblox safe-zone corners, and `[z:N] layer-id (x,y WxH)` boxes directly over the real Three.js + Avatar + Typography render!
-4. **Surgical Refinement** — Use `bloxthumb_batch_edit` (multiple ops in 1 atomic turn), `bloxthumb_add_layer` / `bloxthumb_align_layer` (with semantic `slot` names!), `bloxthumb_update_layer`, or `bloxthumb_autofix_scene`.
-5. **Final Clean Check, A/B Snapshots & Export** — Verify clean artwork with `bloxthumb_render_preview({ withGuides: false })`, save variants with `bloxthumb_snapshot({ action: "save", name: "Variant A" })`, and export full-res PNG/JPG with `bloxthumb_export_thumbnail`.
-
----
-
-## 3. MCP Tools (23 Tools + 3 Resources + 3 Guided Prompts)
-
-MCP server: `node server/mcp.js` (configured automatically via `.mcp.json` or `node bin/bloxthumb.js setup --all`).
-
-- **Orientation & Audit**: `bloxthumb_get_guide`, `bloxthumb_list_catalog`, `bloxthumb_get_scene`, `bloxthumb_audit_scene` (includes 16×9 ASCII `visualGrid`), `bloxthumb_autofix_scene`
-- **Fast Creation**: `bloxthumb_compose_scene` (supports `prop3d` & `robloxAssetId`), `bloxthumb_apply_template`, `bloxthumb_clear_scene`, `bloxthumb_set_scene`, `bloxthumb_set_format`
-- **Surgical & Batch Edits**: `bloxthumb_batch_edit`, `bloxthumb_add_3d_prop`, `bloxthumb_add_layer` (supports `slot`), `bloxthumb_update_layer`, `bloxthumb_align_layer`, `bloxthumb_remove_layer`, `bloxthumb_reorder_layer`
-- **Roblox Assets**: `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_asset` (Catalog UGC items), `bloxthumb_fetch_roblox_game`
-- **A/B Variants & Vision**: `bloxthumb_snapshot` (`list|save|load|delete|undo|redo`), `bloxthumb_render_preview` (`withGuides: true|false`), `bloxthumb_export_thumbnail`
-- **MCP Resources**: `bloxthumb://guide`, `bloxthumb://scene`, `bloxthumb://catalog`
-- **MCP Prompts**: `design-roblox-thumbnail`, `critique-and-polish`, `create-ab-variants`
+- Text layers, image cutouts, and `.GLB`/`.OBJ` models live inside manually resizable outer boxes (`x, y, width, height`) that contain transparent padding.
+- **NEVER judge spacing or alignment by the raw outer `box`!**
+- Always read **`visualBounds`** (measured directly from the live canvas alpha channel!) returned by `bloxthumb_audit_scene`, `bloxthumb_get_scene`, and `bloxthumb_render_preview`.
+- Use **`bloxthumb_align_layer`** with `relativeTo`, `relation` (`below | above | left-of | right-of | align-left | align-right | align-center-x | align-top | align-bottom | align-center-y`), and `gap` (px) to align elements by their **TRUE visible pixel edges**!
 
 ---
 
-## 4. Agent CLI Reference (Shell-Only, Zero MCP Config)
+## 2. Recommended Agent-First Workflow
+
+1. **Orient** — Call `bloxthumb_get_guide` or `bloxthumb_get_scene` to check `rendererConnected`, canvas size, existing user screenshots/layers, and current `visualBounds`.
+2. **Stage Real Visuals (No Fake Procedural Models)**:
+   - Local screenshot / PNG / AI-generated render from disk: `bloxthumb_add_image_file({ filePath, asBackdrop: true })`
+   - Built-in optional AI Image Gen (if `GEMINI_API_KEY` or `OPENAI_API_KEY` set): `bloxthumb_generate_image({ prompt, asBackdrop: true })`
+   - External `.GLB`/`.GLTF`/`.OBJ` from Roblox Studio or Blender: `bloxthumb_add_model_file({ filePath, slot })`
+   - Official Roblox Assets: `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_asset`, `bloxthumb_fetch_roblox_game`
+   - Bespoke custom illustrations / themed backdrops: `bloxthumb_add_layer({ type: "code", props: { html: "<svg ...>...</svg>" } })`
+3. **Add Typography & GFX** — Add Pro 3D extruded `text` ("le scritte"), `badge`, readability `frame` (ALWAYS behind text!), HUD `shape`, 2D `vfx`, and `colorGrade` via `bloxthumb_batch_edit` or `bloxthumb_compose_scene`.
+4. **Inspect Real Pixels & Align** — Call `bloxthumb_audit_scene` + `bloxthumb_render_preview({ withGuides: true })`. Guided screenshots draw **SOLID tight boxes around actual visible pixels** and return the exact `visualBounds` map. Stack titles/badges cleanly with `bloxthumb_align_layer({ id, relativeTo, relation, gap })`.
+5. **Clean Verification & Export** — Inspect clean artwork with `bloxthumb_render_preview({ withGuides: false })`, save variants with `bloxthumb_snapshot`, and export full-res PNG/JPG with `bloxthumb_export_thumbnail`.
+
+---
+
+## 3. MCP Tools (Server: `node server/mcp.js`)
+
+- **Orientation & Real-Pixel Audit**: `bloxthumb_get_guide`, `bloxthumb_list_catalog`, `bloxthumb_get_scene`, `bloxthumb_audit_scene`, `bloxthumb_autofix_scene`
+- **Visual Sources**: `bloxthumb_add_image_file`, `bloxthumb_add_model_file`, `bloxthumb_generate_image`, `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_asset`, `bloxthumb_fetch_roblox_game`
+- **Composition & Precision Edits**: `bloxthumb_compose_scene`, `bloxthumb_batch_edit`, `bloxthumb_add_layer`, `bloxthumb_update_layer`, `bloxthumb_align_layer` (supports `relativeTo`/`relation`/`gap` on real `visualBounds`!), `bloxthumb_remove_layer`, `bloxthumb_reorder_layer`, `bloxthumb_clear_scene`, `bloxthumb_set_scene`, `bloxthumb_set_format`
+- **Variants, Guided Vision & Export**: `bloxthumb_snapshot`, `bloxthumb_render_preview`, `bloxthumb_export_thumbnail`
+
+---
+
+## 4. Shell Agent CLI (`node cli.js`)
 
 ```bash
-node cli.js guide                                           # Orientation handbook + live status
-node cli.js compose --title "INFERNO BOSS" --world volcano-boss --hero TanqR --badge "UPDATE 15"
-node cli.js audit                                           # Spatial overlap, clipping & CTR score
-node cli.js render --guides --out .bloxthumb/guided.png     # Live WebGL preview WITH layer IDs & rulers
-node cli.js batch --json '[{"op":"update","id":"title-main","patch":{"fontSize":210}},{"op":"colorGrade","preset":"anime-pop"}]'
-node cli.js autofix                                         # Mechanical z-order & safe-bounds fix
-node cli.js project save "Variant A"                        # Save A/B variant snapshot
-node cli.js format icon-1-1                                 # Smart reflow to 512x512 Game Icon
-node cli.js export --name final-thumb --format png          # Full-res export to exports/
+node cli.js guide
+node cli.js image ./screenshot.png --backdrop
+node cli.js model ./asset.glb --slot hero-right
+node cli.js avatar TanqR --slot hero-right --add
+node cli.js layer align subtitle-id --rel title-id --relation below --gap 14
+node cli.js audit
+node cli.js render --guides --out .bloxthumb/guided.png
+node cli.js export --name final-thumb --format png
 ```
-
----
-
-## 5. Quick Enum Cheat Sheet
-
-- **Layout Archetypes**: `hero-right`, `hero-left`, `versus-split`, `center-icon`, `top-headline`, `vertical-poster`
-- **Semantic Slots**: `full-bleed`, `title-left`, `title-right`, `title-top`, `title-bottom`, `title-center`, `subtitle-left`, `subtitle-right`, `hero-right`, `hero-left`, `hero-center`, `rival-left`, `rival-right`, `badge-top-left`, `badge-top-right`, `badge-top-center`, `callout-center`, `callout-arrow`, `prop-left`, `prop-right`, `prop-center`, `prop-corner`
-- **12 Three.js PBR 3D Worlds**: `cyber-arena`, `floating-island`, `volcano-boss`, `neon-obby`, `treasure-vault`, `haunted-mansion`, `space-station`, `anime-dojo`, `city-heist`, `tropical-beach`, `ice-fortress`, `stadium-arena`
-- **10 PBR 3D Hero Props (`prop3d`)**: `mythic-sword`, `pet-egg`, `pet-dragon`, `pet-cat`, `treasure-chest`, `dominus-crown`, `gem-cluster`, `mystery-crate`, `trophy-cup`, `custom-model` (`.glb`/`.gltf`/`.obj`)
-- **Verified Roblox UGC Asset Slugs**: `dominus` (`21070012`), `dominus-gold` (`138932314`), `valkyrie` (`1365767`), `darkheart` (`16895215`), `illumina` (`16641274`), `domino-crown` (`1031429`), `ban-hammer` (`10468797`), `bloxy-cola` (`10472779`)
-- **Color Grades**: `none`, `vibrant-roblox`, `anime-pop`, `cinematic-teal`, `golden-hour`, `horror-cold`
-- **Text Style Presets**: `gold-mythic`, `cyber-ice`, `lava-boss`, `emerald-cash`, `royal-anime`, `horror-blood`, `clean-white`

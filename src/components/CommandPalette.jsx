@@ -19,8 +19,6 @@ import {
   COLOR_GRADE_PRESETS,
   ICONIC_ROBLOX_ASSETS,
   PRESETS,
-  PROP_3D_PRESETS,
-  THREE_SCENE_PRESETS,
 } from '../engine/sceneSchema';
 
 export function CommandPalette({
@@ -137,96 +135,31 @@ export function CommandPalette({
         run: () => onToggleCode?.(),
       },
 
-      // Quick Compose Scenes
       {
-        id: 'cmp-pet',
-        group: 'Quick Compose 1-Click',
-        label: 'Componi: Pet Simulator 3D Hatch',
-        sub: 'Sky Island + Uovo 3D PBR + Drago 3D + Titolo Oro',
+        id: 'act-add-text',
+        group: 'Aggiungi Layer',
+        label: '+ Titolo 3D Roblox',
+        sub: 'Tipografia 3D estrusa con gradienti e bordi',
         icon: Sparkles,
-        run: () =>
-          onQuickCompose?.({
-            name: 'Mythic Pet Hatch',
-            format: 'thumb-16-9',
-            layout: 'hero-right',
-            world: 'floating-island',
-            title: 'MYTHIC PETS',
-            badge: '10X LUCK',
-            heroUser: 'Builderman',
-            prop3d: { propType: 'pet-dragon', slot: 'prop-corner', primaryColor: '#38bdf8', accentColor: '#facc15' },
-            textStyle: 'gold-mythic',
-          }),
+        run: () => onAddLayer?.('text', { name: '3D Title', text: 'NEW UPDATE' }),
       },
       {
-        id: 'cmp-boss',
-        group: 'Quick Compose 1-Click',
-        label: 'Componi: Inferno Boss Raid 16:9',
-        sub: 'Volcano Crater + Shedletsky + Spada 3D + Lava Fire',
+        id: 'act-add-badge',
+        group: 'Aggiungi Layer',
+        label: '+ Impact Badge',
+        sub: 'Tag ad alto CTR (es. UPDATE 15)',
         icon: Sparkles,
-        run: () =>
-          onQuickCompose?.({
-            name: 'Inferno Boss Raid',
-            format: 'thumb-16-9',
-            layout: 'hero-right',
-            world: 'volcano-boss',
-            title: 'INFERNO BOSS',
-            badge: 'UPDATE 15',
-            heroUser: 'Shedletsky',
-            prop3d: { propType: 'mythic-sword', slot: 'prop-corner', primaryColor: '#ff4d00', accentColor: '#facc15' },
-            textStyle: 'lava-boss',
-          }),
+        run: () => onAddLayer?.('badge', { name: 'Update Badge', text: 'UPDATE 15' }),
       },
       {
-        id: 'cmp-vs',
-        group: 'Quick Compose 1-Click',
-        label: 'Componi: Anime Katana VS Split',
-        sub: 'Moonlit Dojo + TanqR vs KreekCraft + VS Lightning',
-        icon: Sparkles,
-        run: () =>
-          onQuickCompose?.({
-            name: 'Anime Katana Clash',
-            format: 'thumb-16-9',
-            layout: 'versus-split',
-            world: 'anime-dojo',
-            title: 'SHADOW CLASH',
-            badge: 'NEW FRUIT',
-            heroUser: 'TanqR',
-            rivalUser: 'KreekCraft',
-            textStyle: 'royal-anime',
-          }),
-      },
-      {
-        id: 'cmp-vault',
-        group: 'Quick Compose 1-Click',
-        label: 'Componi: Billionaire Gold Vault',
-        sub: 'Gold Vault 3D + Forziere 3D + Dominus + Emerald Cash',
-        icon: Sparkles,
-        run: () =>
-          onQuickCompose?.({
-            name: 'Billionaire Vault',
-            format: 'thumb-16-9',
-            layout: 'hero-right',
-            world: 'treasure-vault',
-            title: 'MEGA VAULT',
-            badge: '$999M FREE',
-            heroUser: 'Builderman',
-            prop3d: { propType: 'treasure-chest', slot: 'prop-corner', primaryColor: '#7c3f1d', accentColor: '#fbbf24' },
-            textStyle: 'emerald-cash',
-          }),
+        id: 'act-add-model3d',
+        group: 'Aggiungi Layer',
+        label: '+ Modello 3D Esterno (.GLB / .OBJ)',
+        sub: 'Importa da Roblox Studio o Blender',
+        icon: Cuboid,
+        run: () => onAddLayer?.('model3d', { name: '3D Model (.GLB/.OBJ)' }),
       },
     ];
-
-    // 3D Props
-    for (const p of PROP_3D_PRESETS.filter((x) => x.id !== 'custom-model')) {
-      list.push({
-        id: `prop-${p.id}`,
-        group: 'Aggiungi Prop 3D PBR',
-        label: `+ 3D ${p.label}`,
-        sub: p.genre,
-        icon: Cuboid,
-        run: () => onAddLayer?.('prop3d', { name: `3D ${p.label}`, propType: p.id }),
-      });
-    }
 
     // Iconic Roblox Catalog UGC Assets
     for (const a of ICONIC_ROBLOX_ASSETS) {
@@ -246,18 +179,6 @@ export function CommandPalette({
             rimLightColor: '#facc15',
             rimLightSize: 22,
           }),
-      });
-    }
-
-    // 3D Worlds
-    for (const w of THREE_SCENE_PRESETS) {
-      list.push({
-        id: `world-${w.id}`,
-        group: 'Aggiungi Mondo 3D',
-        label: `+ Mondo 3D: ${w.label}`,
-        sub: w.genre,
-        icon: Box,
-        run: () => onAddLayer?.('three3d', { name: `3D World (${w.id})`, scenePreset: w.id, locked: true }),
       });
     }
 

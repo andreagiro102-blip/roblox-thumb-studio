@@ -1,9 +1,13 @@
 /**
- * BloxThumb Studio — Declarative Layout Composer & Semantic Slot Engine
+ * BloxThumb Studio v7 — Agent-First Scene Composer, Auto-Polish & Variation Generator
  *
- * Allows AI agents (and quick-compose UI) to generate mathematically balanced,
- * safe-zone-compliant, front-page Roblox thumbnails in a single structured call
- * without manually guessing raw pixel coordinates.
+ * ZERO pre-made 3D procedural worlds, props, or rigged avatars!
+ * Composes clean, mathematically balanced Roblox thumbnail scaffolds combining:
+ * - User / Agent backdrop image (or clean studio gradient)
+ * - Optional official Roblox 3D Avatar, Catalog UGC Item, custom PNG, or .GLB/.OBJ model
+ * - Readability gradient frame behind typography
+ * - Pro 3D Extruded Roblox Typography ("le scritte") + Impact Badge + HUD Callouts
+ * - Studio 2D VFX overlays & LUT Color Grading
  */
 
 import {
@@ -12,111 +16,9 @@ import {
   TEXT_STYLE_PRESETS,
   createDefaultLayer,
   normalizeScene,
+  uid,
 } from './sceneCore.js';
 
-export const WORLD_DEFAULT_PALETTES = {
-  'cyber-arena': {
-    accent: '#00d8ff',
-    secondary: '#ff2a85',
-    sky: '#0c1535',
-    textStyle: 'cyber-ice',
-    vfx: ['speedlines', 'embers'],
-    grade: 'vibrant-roblox',
-  },
-  'floating-island': {
-    accent: '#38bdf8',
-    secondary: '#facc15',
-    sky: '#2563eb',
-    textStyle: 'gold-mythic',
-    vfx: ['sunburst', 'bokeh'],
-    grade: 'vibrant-roblox',
-  },
-  'volcano-boss': {
-    accent: '#ff5500',
-    secondary: '#facc15',
-    sky: '#2a0804',
-    textStyle: 'lava-boss',
-    vfx: ['embers', 'vignette'],
-    grade: 'anime-pop',
-  },
-  'neon-obby': {
-    accent: '#22d3ee',
-    secondary: '#f472b6',
-    sky: '#1e1b4b',
-    textStyle: 'gold-mythic',
-    vfx: ['sunburst', 'confetti'],
-    grade: 'vibrant-roblox',
-  },
-  'treasure-vault': {
-    accent: '#fbbf24',
-    secondary: '#22c55e',
-    sky: '#1c1406',
-    textStyle: 'emerald-cash',
-    vfx: ['sunburst', 'bokeh'],
-    grade: 'golden-hour',
-  },
-  'haunted-mansion': {
-    accent: '#ef4444',
-    secondary: '#a855f7',
-    sky: '#090612',
-    textStyle: 'horror-blood',
-    vfx: ['snow-mist', 'vignette'],
-    grade: 'horror-cold',
-  },
-  'space-station': {
-    accent: '#38bdf8',
-    secondary: '#c084fc',
-    sky: '#050818',
-    textStyle: 'cyber-ice',
-    vfx: ['lens-flare', 'bokeh'],
-    grade: 'cinematic-teal',
-  },
-  'anime-dojo': {
-    accent: '#e879f9',
-    secondary: '#facc15',
-    sky: '#160c2e',
-    textStyle: 'royal-anime',
-    vfx: ['anime-impact', 'embers'],
-    grade: 'anime-pop',
-  },
-  'city-heist': {
-    accent: '#00f5d4',
-    secondary: '#f43f5e',
-    sky: '#0b1126',
-    textStyle: 'cyber-ice',
-    vfx: ['lens-flare', 'embers'],
-    grade: 'cinematic-teal',
-  },
-  'tropical-beach': {
-    accent: '#06b6d4',
-    secondary: '#fb923c',
-    sky: '#0284c7',
-    textStyle: 'gold-mythic',
-    vfx: ['sunburst', 'bokeh'],
-    grade: 'golden-hour',
-  },
-  'ice-fortress': {
-    accent: '#67e8f9',
-    secondary: '#818cf8',
-    sky: '#0a1930',
-    textStyle: 'cyber-ice',
-    vfx: ['snow-mist', 'lens-flare'],
-    grade: 'cinematic-teal',
-  },
-  'stadium-arena': {
-    accent: '#22c55e',
-    secondary: '#38bdf8',
-    sky: '#071526',
-    textStyle: 'emerald-cash',
-    vfx: ['lens-flare', 'speedlines'],
-    grade: 'vibrant-roblox',
-  },
-};
-
-/**
- * Resolves a semantic slot name to exact pixel bounds { x, y, width, height, align }
- * for any canvas resolution (1920x1080, 512x512, 1280x720, 1080x1920, custom).
- */
 export function resolveSlotBox(slot, width = 1920, height = 1080) {
   const W = Number(width) || 1920;
   const H = Number(height) || 1080;
@@ -126,29 +28,29 @@ export function resolveSlotBox(slot, width = 1920, height = 1080) {
   const map = {
     'full-bleed': { x: 0, y: 0, width: W, height: H },
     'title-left': isVertical
-      ? { x: Math.round(W * 0.06), y: Math.round(H * 0.14), width: Math.round(W * 0.88), height: Math.round(H * 0.18), align: 'center' }
-      : { x: Math.round(W * 0.045), y: Math.round(H * 0.24), width: Math.round(W * 0.48), height: Math.round(H * 0.34), align: 'left' },
+      ? { x: Math.round(W * 0.05), y: Math.round(H * 0.13), width: Math.round(W * 0.9), height: Math.round(H * 0.19), align: 'center' }
+      : { x: Math.round(W * 0.045), y: Math.round(H * 0.22), width: Math.round(W * 0.47), height: Math.round(H * 0.34), align: 'left' },
     'subtitle-left': isVertical
-      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.32), width: Math.round(W * 0.84), height: Math.round(H * 0.12), align: 'center' }
-      : { x: Math.round(W * 0.045), y: Math.round(H * 0.56), width: Math.round(W * 0.46), height: Math.round(H * 0.2), align: 'left' },
+      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.32), width: Math.round(W * 0.84), height: Math.round(H * 0.11), align: 'center' }
+      : { x: Math.round(W * 0.048), y: Math.round(H * 0.56), width: Math.round(W * 0.44), height: Math.round(H * 0.16), align: 'left' },
     'title-right': isVertical
-      ? { x: Math.round(W * 0.06), y: Math.round(H * 0.14), width: Math.round(W * 0.88), height: Math.round(H * 0.18), align: 'center' }
-      : { x: Math.round(W * 0.48), y: Math.round(H * 0.24), width: Math.round(W * 0.47), height: Math.round(H * 0.34), align: 'right' },
+      ? { x: Math.round(W * 0.05), y: Math.round(H * 0.13), width: Math.round(W * 0.9), height: Math.round(H * 0.19), align: 'center' }
+      : { x: Math.round(W * 0.485), y: Math.round(H * 0.22), width: Math.round(W * 0.47), height: Math.round(H * 0.34), align: 'right' },
     'subtitle-right': isVertical
-      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.32), width: Math.round(W * 0.84), height: Math.round(H * 0.12), align: 'center' }
-      : { x: Math.round(W * 0.49), y: Math.round(H * 0.56), width: Math.round(W * 0.46), height: Math.round(H * 0.2), align: 'right' },
+      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.32), width: Math.round(W * 0.84), height: Math.round(H * 0.11), align: 'center' }
+      : { x: Math.round(W * 0.51), y: Math.round(H * 0.56), width: Math.round(W * 0.44), height: Math.round(H * 0.16), align: 'right' },
     'title-top': {
-      x: Math.round(W * 0.08),
-      y: Math.round(H * (isVertical ? 0.12 : 0.07)),
-      width: Math.round(W * 0.84),
+      x: Math.round(W * 0.07),
+      y: Math.round(H * (isVertical ? 0.12 : 0.06)),
+      width: Math.round(W * 0.86),
       height: Math.round(H * (isVertical ? 0.18 : 0.25)),
       align: 'center',
     },
     'title-bottom': {
       x: Math.round(W * 0.06),
-      y: Math.round(H * (isSquare ? 0.64 : 0.62)),
+      y: Math.round(H * (isSquare ? 0.62 : 0.63)),
       width: Math.round(W * 0.88),
-      height: Math.round(H * (isSquare ? 0.26 : 0.22)),
+      height: Math.round(H * (isSquare ? 0.28 : 0.22)),
       align: 'center',
     },
     'title-center': {
@@ -159,40 +61,40 @@ export function resolveSlotBox(slot, width = 1920, height = 1080) {
       align: 'center',
     },
     'hero-right': isVertical
-      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.44), width: Math.round(W * 0.84), height: Math.round(H * 0.52) }
+      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.42), width: Math.round(W * 0.84), height: Math.round(H * 0.54) }
       : isSquare
-      ? { x: Math.round(W * 0.14), y: Math.round(H * 0.12), width: Math.round(W * 0.72), height: Math.round(H * 0.76) }
-      : { x: Math.round(W * 0.53), y: Math.round(H * 0.05), width: Math.round(W * 0.44), height: Math.round(H * 0.92) },
+      ? { x: Math.round(W * 0.14), y: Math.round(H * 0.1), width: Math.round(W * 0.72), height: Math.round(H * 0.78) }
+      : { x: Math.round(W * 0.53), y: Math.round(H * 0.04), width: Math.round(W * 0.44), height: Math.round(H * 0.93) },
     'hero-left': isVertical
-      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.44), width: Math.round(W * 0.84), height: Math.round(H * 0.52) }
-      : { x: Math.round(W * 0.03), y: Math.round(H * 0.05), width: Math.round(W * 0.44), height: Math.round(H * 0.92) },
+      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.42), width: Math.round(W * 0.84), height: Math.round(H * 0.54) }
+      : { x: Math.round(W * 0.03), y: Math.round(H * 0.04), width: Math.round(W * 0.44), height: Math.round(H * 0.93) },
     'hero-center': isSquare
-      ? { x: Math.round(W * 0.12), y: Math.round(H * 0.1), width: Math.round(W * 0.76), height: Math.round(H * 0.78) }
+      ? { x: Math.round(W * 0.12), y: Math.round(H * 0.08), width: Math.round(W * 0.76), height: Math.round(H * 0.8) }
       : isVertical
-      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.44), width: Math.round(W * 0.84), height: Math.round(H * 0.52) }
-      : { x: Math.round(W * 0.28), y: Math.round(H * 0.14), width: Math.round(W * 0.44), height: Math.round(H * 0.84) },
+      ? { x: Math.round(W * 0.08), y: Math.round(H * 0.42), width: Math.round(W * 0.84), height: Math.round(H * 0.54) }
+      : { x: Math.round(W * 0.28), y: Math.round(H * 0.12), width: Math.round(W * 0.44), height: Math.round(H * 0.86) },
     'rival-left': {
       x: Math.round(W * 0.02),
       y: Math.round(H * 0.08),
-      width: Math.round(W * 0.4),
+      width: Math.round(W * 0.41),
       height: Math.round(H * 0.88),
     },
     'rival-right': {
-      x: Math.round(W * 0.58),
+      x: Math.round(W * 0.57),
       y: Math.round(H * 0.08),
-      width: Math.round(W * 0.4),
+      width: Math.round(W * 0.41),
       height: Math.round(H * 0.88),
     },
     'badge-top-left': {
-      x: Math.round(W * 0.045),
+      x: Math.round(W * 0.048),
       y: Math.round(H * 0.07),
-      width: Math.round(W * (isSquare ? 0.52 : 0.25)),
+      width: Math.round(W * (isSquare ? 0.52 : 0.24)),
       height: Math.round(H * (isSquare ? 0.11 : 0.095)),
     },
     'badge-top-right': {
-      x: Math.round(W * (isSquare ? 0.43 : 0.7)),
+      x: Math.round(W * (isSquare ? 0.43 : 0.71)),
       y: Math.round(H * 0.07),
-      width: Math.round(W * (isSquare ? 0.52 : 0.25)),
+      width: Math.round(W * (isSquare ? 0.52 : 0.24)),
       height: Math.round(H * (isSquare ? 0.11 : 0.095)),
     },
     'badge-top-center': {
@@ -208,357 +110,316 @@ export function resolveSlotBox(slot, width = 1920, height = 1080) {
       height: Math.round(H * 0.28),
     },
     'callout-arrow': {
-      x: Math.round(W * 0.41),
-      y: Math.round(H * 0.32),
-      width: Math.round(W * 0.16),
+      x: Math.round(W * 0.4),
+      y: Math.round(H * 0.38),
+      width: Math.round(W * 0.18),
       height: Math.round(H * 0.2),
     },
     'prop-left': {
-      x: Math.round(W * 0.08),
-      y: Math.round(H * 0.36),
-      width: Math.round(Math.min(W, H) * 0.48),
-      height: Math.round(Math.min(W, H) * 0.48),
+      x: Math.round(W * 0.05),
+      y: Math.round(H * 0.22),
+      width: Math.round(W * 0.36),
+      height: Math.round(H * 0.62),
     },
     'prop-right': {
-      x: Math.round(W * 0.56),
-      y: Math.round(H * 0.22),
-      width: Math.round(Math.min(W, H) * 0.56),
-      height: Math.round(Math.min(W, H) * 0.56),
+      x: Math.round(W * 0.58),
+      y: Math.round(H * 0.2),
+      width: Math.round(W * 0.36),
+      height: Math.round(H * 0.62),
     },
     'prop-center': {
-      x: Math.round(W * 0.34),
-      y: Math.round(H * 0.2),
-      width: Math.round(Math.min(W, H) * 0.58),
-      height: Math.round(Math.min(W, H) * 0.58),
+      x: Math.round(W * 0.31),
+      y: Math.round(H * 0.18),
+      width: Math.round(W * 0.38),
+      height: Math.round(H * 0.64),
     },
     'prop-corner': {
-      x: Math.round(W * 0.44),
-      y: Math.round(H * 0.42),
-      width: Math.round(Math.min(W, H) * 0.42),
-      height: Math.round(Math.min(W, H) * 0.42),
+      x: Math.round(W * 0.68),
+      y: Math.round(H * 0.52),
+      width: Math.round(W * 0.26),
+      height: Math.round(H * 0.42),
+    },
+    'hud-bottom-left': {
+      x: Math.round(W * 0.048),
+      y: Math.round(H * 0.72),
+      width: Math.round(W * 0.32),
+      height: Math.round(H * 0.095),
+    },
+    'hud-top-right': {
+      x: Math.round(W * 0.62),
+      y: Math.round(H * 0.07),
+      width: Math.round(W * 0.32),
+      height: Math.round(H * 0.095),
     },
   };
 
-  return map[slot] || null;
+  return map[slot] || map['title-center'];
 }
 
-function pickTextStyle(idOrObj) {
-  if (idOrObj && typeof idOrObj === 'object') return idOrObj;
-  return TEXT_STYLE_PRESETS.find((t) => t.id === idOrObj) || TEXT_STYLE_PRESETS[0];
-}
-
-function pickColorGrade(id) {
-  const found = COLOR_GRADE_PRESETS.find((g) => g.id === id);
-  if (!found) return { preset: 'vibrant-roblox', contrast: 1.09, saturate: 1.22, brightness: 1.03, warmth: 4, vignette: 0.18 };
+function resolveColorGrade(presetId) {
+  const found = COLOR_GRADE_PRESETS.find((g) => g.id === presetId) || COLOR_GRADE_PRESETS[1];
   return {
     preset: found.id,
     contrast: found.contrast,
     saturate: found.saturate,
+    vibrance: found.vibrance ?? 0,
     brightness: found.brightness,
     warmth: found.warmth,
     vignette: found.vignette,
+    bloom: found.bloom ?? 0,
+    chromatic: found.chromatic ?? 0,
+    grain: found.grain ?? 0,
+    shadowTint: found.shadowTint || '',
+    highlightTint: found.highlightTint || '',
   };
 }
 
-function autoFontSize(text, boxW, boxH, baseMax) {
-  const lines = String(text || 'TITLE').split(/\r?\n/).filter(Boolean);
-  const maxChars = Math.max(4, ...lines.map((l) => l.length));
-  const byWidth = (boxW * 0.92) / (maxChars * 0.56);
-  const byHeight = (boxH * 0.88) / Math.max(1, lines.length * 0.94);
-  return Math.max(36, Math.min(baseMax, Math.round(Math.min(byWidth, byHeight))));
+function resolveTextStyle(styleId) {
+  return TEXT_STYLE_PRESETS.find((t) => t.id === styleId) || TEXT_STYLE_PRESETS[0];
 }
 
-/**
- * Composes a complete, high-CTR, safe-zone-compliant Roblox Scene v2 from a high-level spec.
- */
 export function composeRobloxScene(spec = {}) {
-  const presetObj = spec.format ? PRESETS.find((p) => p.id === spec.format) : null;
-  const W = Math.max(256, Math.min(3840, Math.round(Number(spec.width) || presetObj?.width || 1920)));
-  const H = Math.max(256, Math.min(3840, Math.round(Number(spec.height) || presetObj?.height || 1080)));
-  const scale = Math.min(W / 1920, H / 1080);
-
+  const preset = PRESETS.find((p) => p.id === spec.format) || PRESETS[0];
+  const W = Number(spec.width) || preset.width;
+  const H = Number(spec.height) || preset.height;
   const isSquare = Math.abs(W / H - 1) < 0.2;
   const isVertical = H > W * 1.15;
 
-  let layout = spec.layout;
-  if (!layout) {
-    layout = isSquare ? 'center-icon' : isVertical ? 'vertical-poster' : 'hero-right';
-  }
+  const layout =
+    spec.layout ||
+    (isSquare ? 'center-icon' : isVertical ? 'vertical-poster' : 'hero-right');
 
-  const worldId = spec.world === 'none' ? null : spec.world || 'cyber-arena';
-  const pal = WORLD_DEFAULT_PALETTES[worldId] || WORLD_DEFAULT_PALETTES['cyber-arena'];
-  const accent = spec.accentColor || pal.accent;
-  const secondary = spec.secondaryColor || pal.secondary;
-  const sky = spec.skyColor || pal.sky;
-  const textStyle = pickTextStyle(spec.textStyle || pal.textStyle);
-  const colorGrade = pickColorGrade(spec.colorGrade || pal.grade);
+  const accent = spec.accentColor || '#00d8ff';
+  const secondary = spec.secondaryColor || '#ff2a85';
+  const bgColor = spec.backgroundColor || '#090d1a';
+  const textStyle = resolveTextStyle(spec.textStyle || 'gold-mythic');
+  const fontFamily = spec.fontFamily || 'Lilita One';
+  const colorGrade = resolveColorGrade(spec.colorGrade || 'vibrant-roblox');
 
   const layers = [];
+  const uScale = Math.min(W / 1920, H / 1080);
 
-  // 1. Three.js 3D Studio World (always z:0)
-  if (worldId) {
+  // 1. Optional backdrop image (user screenshot or AI-generated background)
+  if (spec.backgroundImage) {
     layers.push(
-      createDefaultLayer('three3d', {
-        id: 'world-3d',
-        name: `3D World (${worldId})`,
+      createDefaultLayer('image', {
+        id: 'backdrop-img',
+        name: 'Backdrop Image',
         x: 0,
         y: 0,
         width: W,
         height: H,
+        src: spec.backgroundImage,
+        objectFit: 'cover',
         locked: true,
-        scenePreset: worldId,
-        accentColor: accent,
-        secondaryColor: secondary,
-        skyColor: sky,
-        cameraAngle: layout === 'hero-left' ? -0.34 : layout === 'versus-split' ? 0 : 0.34,
-        cameraHeight: layout === 'center-icon' ? 3.8 : 4.2,
-        cameraDistance: layout === 'center-icon' ? 11.5 : 13.0,
-        fov: 46,
-        exposure: 1.28,
-        seed: Number(spec.seed) || 42,
+        shadow: { enabled: false, color: 'rgba(0,0,0,0.6)', blur: 0, offsetX: 0, offsetY: 0 },
       })
     );
   }
 
-  // 2. Back glow orb behind focal subject
-  const glowPos =
-    layout === 'hero-left'
-      ? { x: Math.round(-W * 0.04), y: Math.round(-H * 0.06) }
-      : layout === 'center-icon' || layout === 'vertical-poster' || layout === 'top-headline'
-      ? { x: Math.round(W * 0.14), y: Math.round(H * 0.12) }
-      : { x: Math.round(W * 0.46), y: Math.round(-H * 0.06) };
-
-  layers.push(
-    createDefaultLayer('vfx', {
-      id: 'vfx-rim-orb',
-      name: 'Rim Glow Aura',
-      x: glowPos.x,
-      y: glowPos.y,
-      width: Math.round(Math.max(W, H) * 0.62),
-      height: Math.round(Math.max(W, H) * 0.62),
-      fxType: 'glow-orb',
-      color: accent,
-      secondaryColor: secondary,
-      intensity: 0.72,
-      blendMode: 'screen',
-      opacity: 0.82,
-    })
-  );
-
-  // 3. Background atmospheric VFX (first item from vfx array)
-  const vfxList = Array.isArray(spec.vfx)
-    ? spec.vfx
-    : typeof spec.vfx === 'string' && spec.vfx
-    ? [spec.vfx]
-    : pal.vfx;
-
-  if (vfxList[0]) {
-    const isOverscan = vfxList[0] === 'speedlines' || vfxList[0] === 'sunburst';
-    const padX = isOverscan ? Math.round(W * 0.14) : 0;
-    const padY = isOverscan ? Math.round(H * 0.14) : 0;
+  // 2. Optional ambient back VFX
+  const vfxList = Array.isArray(spec.vfx) ? spec.vfx : ['glow-orb'];
+  if (vfxList[0] && vfxList[0] !== 'none') {
+    const isOrb = vfxList[0] === 'glow-orb';
     layers.push(
       createDefaultLayer('vfx', {
         id: 'vfx-back',
-        name: `VFX (${vfxList[0]})`,
-        x: -padX,
-        y: -padY,
-        width: W + padX * 2,
-        height: H + padY * 2,
+        name: `VFX · ${vfxList[0]}`,
+        x: isOrb ? Math.round(W * (layout === 'hero-left' ? 0.04 : 0.45)) : 0,
+        y: isOrb ? Math.round(H * 0.1) : 0,
+        width: isOrb ? Math.round(Math.min(W, H) * 0.82) : W,
+        height: isOrb ? Math.round(Math.min(W, H) * 0.82) : H,
         fxType: vfxList[0],
         color: accent,
         secondaryColor: secondary,
-        intensity: 0.58,
-        count: 54,
-        seed: (Number(spec.seed) || 42) + 7,
-        blendMode: vfxList[0] === 'vignette' || vfxList[0] === 'confetti' ? 'normal' : 'screen',
-        opacity: 0.72,
+        intensity: 0.72,
+        blendMode: 'screen',
       })
     );
   }
 
-  // 4. Hero / Rival Avatar(s)
+  // 3. Optional Hero Subject (official Roblox avatar, catalog asset, custom image, or .GLB/.OBJ model)
+  const heroSlot =
+    layout === 'hero-left'
+      ? 'hero-left'
+      : layout === 'center-icon' || layout === 'top-headline' || layout === 'vertical-poster'
+      ? 'hero-center'
+      : 'hero-right';
+
   if (layout === 'versus-split') {
-    const leftBox = resolveSlotBox('rival-left', W, H);
-    const rightBox = resolveSlotBox('rival-right', W, H);
+    if (spec.heroUser && spec.heroUser !== 'none') {
+      const boxL = resolveSlotBox('rival-left', W, H);
+      layers.push(
+        createDefaultLayer('image', {
+          id: 'hero-left',
+          name: `Avatar · ${spec.heroUser}`,
+          ...boxL,
+          robloxUser: spec.heroUser,
+          robloxType: spec.heroType || 'full',
+          rimLightColor: accent,
+          rimLightSize: Math.round(28 * uScale),
+          contactShadow: true,
+        })
+      );
+    }
+    if (spec.rivalUser && spec.rivalUser !== 'none') {
+      const boxR = resolveSlotBox('rival-right', W, H);
+      layers.push(
+        createDefaultLayer('image', {
+          id: 'hero-right',
+          name: `Rival · ${spec.rivalUser}`,
+          ...boxR,
+          robloxUser: spec.rivalUser,
+          robloxType: spec.heroType || 'full',
+          flipX: true,
+          rimLightColor: secondary,
+          rimLightSize: Math.round(28 * uScale),
+          contactShadow: true,
+        })
+      );
+    }
+  } else if (spec.heroModelUrl) {
+    const box = resolveSlotBox(heroSlot, W, H);
+    layers.push(
+      createDefaultLayer('model3d', {
+        id: 'hero-model3d',
+        name: '3D Model Hero',
+        ...box,
+        modelUrl: spec.heroModelUrl,
+        modelFormat: spec.heroModelUrl.toLowerCase().endsWith('.obj') ? 'obj' : 'glb',
+        rimLightColor: accent,
+        rimLightSize: Math.round(26 * uScale),
+      })
+    );
+  } else if (spec.heroImage || (spec.heroUser && spec.heroUser !== 'none') || spec.robloxAssetId) {
+    const box = resolveSlotBox(heroSlot, W, H);
     layers.push(
       createDefaultLayer('image', {
-        id: 'avatar-left',
-        name: `Avatar (${spec.heroUser || 'TanqR'})`,
-        ...leftBox,
-        rotation: 2,
-        robloxUser: spec.heroUser || 'TanqR',
+        id: 'hero-subject',
+        name: spec.heroUser ? `Avatar · ${spec.heroUser}` : spec.robloxAssetId ? `Roblox Asset #${spec.robloxAssetId}` : 'Hero Render',
+        ...box,
+        src: spec.heroImage || '',
+        robloxUser: spec.heroUser && spec.heroUser !== 'none' ? spec.heroUser : '',
         robloxType: spec.heroType || 'full',
+        robloxAssetId: spec.robloxAssetId ? String(spec.robloxAssetId) : '',
         rimLightColor: accent,
-        rimLightSize: Math.max(12, Math.round(30 * scale)),
-        bottomFade: 0.16,
-        contrast: 1.14,
-        saturate: 1.18,
-      }),
-      createDefaultLayer('image', {
-        id: 'avatar-right',
-        name: `Rival (${spec.rivalUser || 'Builderman'})`,
-        ...rightBox,
-        rotation: -2,
-        flipX: true,
-        robloxUser: spec.rivalUser || 'Builderman',
-        robloxType: spec.heroType || 'full',
-        rimLightColor: secondary,
-        rimLightSize: Math.max(12, Math.round(30 * scale)),
-        bottomFade: 0.16,
-        contrast: 1.14,
-        saturate: 1.18,
-      }),
-      createDefaultLayer('shape', {
-        id: 'vs-bolt',
-        name: 'VS Lightning Split',
-        x: Math.round(W * 0.43),
-        y: Math.round(H * 0.04),
-        width: Math.round(W * 0.14),
-        height: Math.round(H * 0.92),
-        rotation: 0,
-        shapeType: 'vs-divider',
-        fillColor: '#fff066',
-        fillEnd: '#f97316',
-        strokeColor: '#090b14',
-        strokeWidth: Math.max(4, Math.round(9 * scale)),
-        label: 'VS',
-        glowColor: 'rgba(250, 204, 21, 0.7)',
-        glowBlur: Math.max(10, Math.round(24 * scale)),
-      })
-    );
-  } else if (spec.heroUser !== null && spec.heroUser !== 'none') {
-    const heroSlot =
-      layout === 'hero-left'
-        ? 'hero-left'
-        : layout === 'center-icon' || layout === 'top-headline' || layout === 'vertical-poster'
-        ? 'hero-center'
-        : 'hero-right';
-    const heroBox = resolveSlotBox(heroSlot, W, H);
-    layers.push(
-      createDefaultLayer('image', {
-        id: 'avatar-hero',
-        name: `Hero (${spec.heroUser || 'TanqR'})`,
-        ...heroBox,
-        rotation: layout === 'hero-left' ? 2 : layout === 'hero-right' ? -2 : 0,
-        flipX: layout === 'hero-left',
-        robloxUser: spec.heroUser || 'TanqR',
-        robloxType: spec.heroType || (isSquare ? 'bust' : 'full'),
-        rimLightColor: accent,
-        rimLightSize: Math.max(12, Math.round(32 * scale)),
-        rimLight2Color: secondary,
-        rimLight2Size: Math.max(8, Math.round(16 * scale)),
-        bottomFade: layout === 'center-icon' ? 0.22 : 0.14,
-        contrast: 1.14,
-        saturate: 1.2,
+        rimLightSize: Math.round(30 * uScale),
+        contactShadow: true,
       })
     );
   }
 
-  // 4b. Optional 3D PBR Roblox Prop (e.g. pet-dragon, pet-egg, mythic-sword, treasure-chest)
-  if (spec.prop3d) {
-    const pObj = typeof spec.prop3d === 'string' ? { propType: spec.prop3d } : spec.prop3d;
-    const defaultSlot =
-      spec.heroUser === null || spec.heroUser === 'none'
-        ? layout === 'hero-left'
-          ? 'prop-left'
-          : layout === 'center-icon'
-          ? 'prop-center'
-          : 'prop-right'
-        : 'prop-corner';
-    const pBox = resolveSlotBox(pObj.slot || defaultSlot, W, H);
-    layers.push(
-      createDefaultLayer('prop3d', {
-        id: 'prop-3d-main',
-        name: `3D Prop (${pObj.propType || 'pet-dragon'})`,
-        ...pBox,
-        rotation: pObj.rotation ?? (layout === 'hero-left' ? 6 : -6),
-        propType: pObj.propType || 'pet-dragon',
-        primaryColor: pObj.primaryColor || accent,
-        accentColor: pObj.accentColor || secondary,
-        secondaryColor: pObj.secondaryColor || '#ffffff',
-        yaw: pObj.yaw ?? (layout === 'hero-left' ? 0.55 : -0.45),
-        pitch: pObj.pitch ?? 0.22,
-        zoom: pObj.zoom ?? 1.08,
-        rimLightColor: accent,
-        rimLightSize: Math.max(10, Math.round(24 * scale)),
-      })
-    );
-  }
-
-  // 4c. Optional Official Roblox Catalog / UGC Asset (e.g. Dominus, Valkyrie, Darkheart)
-  if (spec.robloxAssetId) {
-    const aBox = resolveSlotBox(spec.assetSlot || 'prop-corner', W, H);
-    layers.push(
-      createDefaultLayer('image', {
-        id: 'roblox-asset-main',
-        name: `Roblox Item (${spec.robloxAssetId})`,
-        ...aBox,
-        robloxUser: '',
-        robloxGameId: '',
-        robloxAssetId: String(spec.robloxAssetId),
-        rimLightColor: secondary,
-        rimLightSize: Math.max(10, Math.round(22 * scale)),
-      })
-    );
-  }
-
-  // 5. Readability Fade Frame (ALWAYS placed behind text/badges so text pops!)
-  const frameType =
-    layout === 'hero-right'
-      ? 'side-fade-left'
-      : layout === 'center-icon' || layout === 'versus-split'
+  // 4. Readability Fade Frame (ALWAYS behind text!)
+  const fadeType =
+    layout === 'hero-left'
+      ? 'side-fade-right'
+      : layout === 'center-icon' || layout === 'top-headline' || layout === 'vertical-poster'
       ? 'bottom-fade'
-      : 'spotlight';
+      : 'side-fade-left';
 
   layers.push(
     createDefaultLayer('frame', {
-      id: 'frame-readability',
-      name: 'Readability Contrast Fade',
+      id: 'readability-fade',
+      name: 'Readability Fade',
       x: 0,
       y: 0,
       width: W,
       height: H,
-      frameType,
-      color: '#040712',
+      frameType: fadeType,
+      color: '#050814',
       accentColor: accent,
-      intensity: layout === 'hero-right' ? 0.72 : 0.64,
+      intensity: 0.68,
+      locked: true,
     })
   );
 
-  // 6. Optional Callout Shape (e.g. clickbait arrow or starburst)
-  if (spec.callout) {
-    const calloutObj =
-      typeof spec.callout === 'string' ? { type: spec.callout } : spec.callout;
-    const cBox = resolveSlotBox(
-      calloutObj.type?.startsWith('arrow') ? 'callout-arrow' : 'callout-center',
-      W,
-      H
-    );
+  // 5. Optional Badge
+  if (spec.badge) {
+    const badgeSlot =
+      layout === 'hero-left'
+        ? 'badge-top-right'
+        : layout === 'center-icon' || layout === 'top-headline' || layout === 'vertical-poster'
+        ? 'badge-top-center'
+        : 'badge-top-left';
+    const bBox = resolveSlotBox(badgeSlot, W, H);
     layers.push(
-      createDefaultLayer('shape', {
-        id: 'callout-gfx',
-        name: `Callout (${calloutObj.type || 'arrow-curve'})`,
-        ...cBox,
-        rotation: layout === 'hero-left' ? 12 : -10,
-        flipX: layout === 'hero-left',
-        shapeType: calloutObj.type || 'arrow-curve',
-        fillColor: calloutObj.color || '#ef4444',
-        fillEnd: '#991b1b',
-        strokeColor: '#090b14',
-        strokeWidth: Math.max(5, Math.round(10 * scale)),
-        label: calloutObj.label || '',
-        glowColor: 'rgba(239, 68, 68, 0.55)',
-        glowBlur: Math.max(10, Math.round(20 * scale)),
+      createDefaultLayer('badge', {
+        id: 'impact-badge',
+        name: 'Impact Badge',
+        ...bBox,
+        text: spec.badge,
+        bgStart: spec.badgeColor || secondary,
+        bgEnd: '#991b1b',
+        fontSize: Math.max(22, Math.round(44 * uScale)),
       })
     );
   }
 
-  // 7. Foreground particles VFX (second item from vfx array)
-  if (vfxList[1]) {
+  // 6. Pro 3D Title ("le scritte")
+  if (spec.title) {
+    const titleSlot =
+      layout === 'hero-left'
+        ? 'title-right'
+        : layout === 'center-icon'
+        ? 'title-bottom'
+        : layout === 'top-headline' || layout === 'vertical-poster'
+        ? 'title-top'
+        : 'title-left';
+    const tBox = resolveSlotBox(titleSlot, W, H);
+    layers.push(
+      createDefaultLayer('text', {
+        id: 'title-main',
+        name: '3D Title',
+        ...tBox,
+        text: spec.title,
+        fontFamily,
+        fontSize: Math.max(58, Math.round((isSquare ? 104 : isVertical ? 148 : 196) * uScale)),
+        fillStart: textStyle.fillStart,
+        fillMid: textStyle.fillMid,
+        fillEnd: textStyle.fillEnd,
+        fillPattern: textStyle.fillPattern,
+        strokeColor: textStyle.strokeColor,
+        strokeWidth: Math.max(10, Math.round(20 * uScale)),
+        outerStrokeWidth: Math.max(2, Math.round(5 * uScale)),
+        outerStrokeColor: textStyle.outerStrokeColor,
+        extrudeDepth: Math.max(8, Math.round(16 * uScale)),
+        extrudeColor: textStyle.extrudeColor,
+        glowColor: textStyle.glowColor,
+        accentColor: textStyle.accentColor,
+      })
+    );
+  }
+
+  // 7. Optional Subtitle
+  if (spec.subtitle) {
+    const subSlot = layout === 'hero-left' ? 'subtitle-right' : 'subtitle-left';
+    const sBox = resolveSlotBox(subSlot, W, H);
+    layers.push(
+      createDefaultLayer('text', {
+        id: 'subtitle-main',
+        name: 'Subtitle',
+        ...sBox,
+        text: spec.subtitle,
+        fontFamily,
+        fontSize: Math.max(42, Math.round(108 * uScale)),
+        fillStart: '#ffffff',
+        fillMid: '#e2e8f0',
+        fillEnd: '#94a3b8',
+        fillPattern: 'gradient',
+        strokeWidth: Math.max(8, Math.round(14 * uScale)),
+        extrudeDepth: Math.max(6, Math.round(10 * uScale)),
+        warpType: 'none',
+        sparkles: false,
+      })
+    );
+  }
+
+  // 8. Optional 2nd foreground VFX
+  if (vfxList[1] && vfxList[1] !== 'none') {
     layers.push(
       createDefaultLayer('vfx', {
         id: 'vfx-front',
-        name: `Foreground VFX (${vfxList[1]})`,
+        name: `VFX · ${vfxList[1]}`,
         x: 0,
         y: 0,
         width: W,
@@ -566,142 +427,94 @@ export function composeRobloxScene(spec = {}) {
         fxType: vfxList[1],
         color: accent,
         secondaryColor: secondary,
-        intensity: vfxList[1] === 'vignette' ? 0.62 : 0.76,
-        count: 52,
-        seed: (Number(spec.seed) || 42) + 33,
-        blendMode: vfxList[1] === 'vignette' || vfxList[1] === 'confetti' ? 'normal' : 'screen',
-      })
-    );
-  }
-
-  // 8. Impact Badge (above headline, top safe zone)
-  if (spec.badge) {
-    const badgeSlot =
-      layout === 'hero-right'
-        ? 'badge-top-left'
-        : layout === 'hero-left'
-        ? 'badge-top-right'
-        : 'badge-top-center';
-    const bBox = resolveSlotBox(badgeSlot, W, H);
-    layers.push(
-      createDefaultLayer('badge', {
-        id: 'badge-top',
-        name: 'Update Badge',
-        ...bBox,
-        rotation: layout === 'hero-right' ? -4 : layout === 'hero-left' ? 4 : -2,
-        text: String(spec.badge).toUpperCase(),
-        badgeStyle: 'slanted',
-        bgStart: spec.badgeColor || '#ff4b5c',
-        bgEnd: '#991b1b',
-        textColor: '#ffffff',
-        borderColor: '#070912',
-        borderWidth: Math.max(3, Math.round(6 * scale)),
-        fontSize: Math.max(18, Math.round(42 * scale)),
-        fontFamily: spec.fontFamily || 'Lilita One',
-      })
-    );
-  }
-
-  // 9. Main 3D Headline Title
-  const titleSlot =
-    layout === 'hero-right'
-      ? 'title-left'
-      : layout === 'hero-left'
-      ? 'title-right'
-      : layout === 'top-headline' || layout === 'vertical-poster'
-      ? 'title-top'
-      : 'title-bottom';
-  const tBox = resolveSlotBox(titleSlot, W, H);
-  const titleText = (spec.title || 'MEGA UPDATE').trim();
-  const titleFontSize = autoFontSize(titleText, tBox.width, tBox.height, Math.round(230 * scale));
-
-  layers.push(
-    createDefaultLayer('text', {
-      id: 'title-main',
-      name: 'Main 3D Title',
-      x: tBox.x,
-      y: tBox.y,
-      width: tBox.width,
-      height: tBox.height,
-      rotation: layout === 'hero-right' ? -4 : layout === 'hero-left' ? 4 : -2,
-      text: titleText,
-      fontFamily: spec.fontFamily || 'Lilita One',
-      fontSize: titleFontSize,
-      align: tBox.align || 'left',
-      uppercase: true,
-      fillStart: textStyle.fillStart,
-      fillMid: textStyle.fillMid,
-      fillEnd: textStyle.fillEnd,
-      strokeColor: textStyle.strokeColor,
-      strokeWidth: Math.max(8, Math.round(22 * scale)),
-      outerStrokeWidth: Math.max(2, Math.round(4 * scale)),
-      outerStrokeColor: 'rgba(255,255,255,0.22)',
-      extrudeDepth: Math.max(6, Math.round(15 * scale)),
-      extrudeColor: textStyle.extrudeColor,
-      skewX: layout === 'hero-left' ? 5 : -6,
-      glowColor: textStyle.glowColor,
-      glowBlur: Math.max(12, Math.round(28 * scale)),
-    })
-  );
-
-  // 10. Optional Subtitle Line
-  if (spec.subtitle) {
-    const subSlot =
-      layout === 'hero-left'
-        ? 'subtitle-right'
-        : layout === 'hero-right'
-        ? 'subtitle-left'
-        : null;
-    const subBox = subSlot
-      ? resolveSlotBox(subSlot, W, H)
-      : {
-          x: tBox.x,
-          y: Math.min(H - Math.round(H * 0.18), tBox.y + tBox.height + Math.round(H * 0.015)),
-          width: tBox.width,
-          height: Math.round(H * 0.14),
-          align: tBox.align || 'center',
-        };
-    const subText = String(spec.subtitle).trim();
-    const subFontSize = autoFontSize(subText, subBox.width, subBox.height, Math.round(118 * scale));
-    layers.push(
-      createDefaultLayer('text', {
-        id: 'title-sub',
-        name: 'Subtitle',
-        x: subBox.x,
-        y: subBox.y,
-        width: subBox.width,
-        height: subBox.height,
-        rotation: layout === 'hero-right' ? -4 : layout === 'hero-left' ? 4 : -2,
-        text: subText,
-        fontFamily: spec.fontFamily || 'Lilita One',
-        fontSize: subFontSize,
-        align: subBox.align || 'left',
-        uppercase: true,
-        fillStart: '#ffffff',
-        fillMid: '#e2e8f0',
-        fillEnd: '#94a3b8',
-        strokeColor: '#070912',
-        strokeWidth: Math.max(6, Math.round(16 * scale)),
-        extrudeDepth: Math.max(4, Math.round(10 * scale)),
-        extrudeColor: '#070912',
-        skewX: layout === 'hero-left' ? 5 : -6,
-        glowColor: 'rgba(255,255,255,0.28)',
-        glowBlur: Math.max(8, Math.round(16 * scale)),
+        intensity: 0.65,
+        blendMode: 'screen',
       })
     );
   }
 
   return normalizeScene({
     version: 2,
-    name: spec.name || titleText.replace(/\s+/g, ' ').slice(0, 42),
+    name: spec.name || spec.title || 'Roblox Thumbnail',
     width: W,
     height: H,
     background: {
       type: 'gradient',
-      color: sky,
-      gradient: `radial-gradient(circle at 60% 45%, ${sky} 0%, #05070e 100%)`,
+      color: bgColor,
+      gradient: `radial-gradient(circle at 65% 45%, ${accent}33 0%, ${bgColor} 78%)`,
     },
     colorGrade,
     layers,
+  });
+}
+
+/**
+ * 1-click "Make it Pop!" studio harmonizer (non-destructive, zero pre-made models).
+ */
+export function autoPolishScene(scene) {
+  if (!scene || !Array.isArray(scene.layers)) return { scene, changes: [] };
+  const next = structuredClone(scene);
+  const changes = [];
+
+  if (!next.colorGrade || next.colorGrade.preset === 'none') {
+    next.colorGrade = resolveColorGrade('vibrant-roblox');
+    changes.push('Applied Roblox Front-Page color grade');
+  }
+
+  for (const l of next.layers) {
+    if (l.visible === false) continue;
+    if (l.type === 'text') {
+      if (!l.glossy) {
+        l.glossy = true;
+        changes.push(`Enabled glossy sheen on "${l.name}"`);
+      }
+      if ((l.extrudeDepth || 0) < 10) {
+        l.extrudeDepth = 14;
+        changes.push(`Boosted 3D extrusion on "${l.name}"`);
+      }
+    } else if (l.type === 'image' && (l.robloxUser || l.robloxAssetId || l.objectFit !== 'cover')) {
+      if (!l.rimLightSize) {
+        l.rimLightColor = l.rimLightColor || '#38e8ff';
+        l.rimLightSize = 26;
+        changes.push(`Added rim-light to "${l.name}"`);
+      }
+    }
+  }
+
+  return { scene: next, changes };
+}
+
+/**
+ * Generates 4 color/typography variations of the current scene (zero pre-made models).
+ */
+export function generateSceneVariations(scene) {
+  if (!scene) return [];
+  const themes = [
+    { label: 'Gold Mythic · Front-Page', textStyle: 'gold-mythic', grade: 'vibrant-roblox', rim: '#facc15' },
+    { label: 'Cyber Ice · Neon Glow', textStyle: 'cyber-ice', grade: 'cyber-neon', rim: '#38e8ff' },
+    { label: 'Inferno Fire · High Impact', textStyle: 'lava-boss', grade: 'lava-inferno', rim: '#ff5500' },
+    { label: 'Royal Anime · HDR Pop', textStyle: 'royal-anime', grade: 'anime-pop', rim: '#e879f9' },
+  ];
+
+  return themes.map((t) => {
+    const copy = structuredClone(scene);
+    const style = resolveTextStyle(t.textStyle);
+    copy.colorGrade = resolveColorGrade(t.grade);
+    for (const l of copy.layers || []) {
+      if (l.type === 'text') {
+        l.fillStart = style.fillStart;
+        l.fillMid = style.fillMid;
+        l.fillEnd = style.fillEnd;
+        l.fillPattern = style.fillPattern;
+        l.strokeColor = style.strokeColor;
+        l.outerStrokeColor = style.outerStrokeColor;
+        l.extrudeColor = style.extrudeColor;
+        l.glowColor = style.glowColor;
+        l.accentColor = style.accentColor;
+      } else if ((l.type === 'image' && l.objectFit !== 'cover') || l.type === 'model3d') {
+        if (l.rimLightSize > 0) l.rimLightColor = t.rim;
+      }
+    }
+    return { label: t.label, scene: copy };
   });
 }

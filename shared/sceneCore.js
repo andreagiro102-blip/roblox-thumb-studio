@@ -3,6 +3,7 @@ export const PRESETS = [
   { id: 'icon-1-1', label: 'Game Icon 1:1', shortLabel: '512×512', width: 512, height: 512 },
   { id: 'banner-hd', label: 'Promo HD 16:9', shortLabel: '1280×720', width: 1280, height: 720 },
   { id: 'vertical-9-16', label: 'Vertical 9:16', shortLabel: '1080×1920', width: 1080, height: 1920 },
+  { id: 'badge-150', label: 'Roblox Badge 1:1', shortLabel: '512×512', width: 512, height: 512 },
 ];
 
 export const FONTS = [
@@ -17,50 +18,47 @@ export const FONTS = [
   'Oswald',
 ];
 
-export const THREE_SCENE_PRESETS = [
-  { id: 'cyber-arena', label: 'Cyber Arena (PvP / Anime)', genre: 'PvP' },
-  { id: 'floating-island', label: 'Sky Island (Simulator / Pets)', genre: 'Simulator' },
-  { id: 'volcano-boss', label: 'Volcano Crater (Boss / Lava)', genre: 'Boss' },
-  { id: 'neon-obby', label: 'Tower Obby (Parkour / Neon)', genre: 'Obby' },
-  { id: 'treasure-vault', label: 'Gold Vault (Tycoon / Cash)', genre: 'Tycoon' },
-  { id: 'haunted-mansion', label: 'Haunted Corridor (Horror / Doors)', genre: 'Horror' },
-  { id: 'space-station', label: 'Orbital Station (Sci-Fi / Mech)', genre: 'Sci-Fi' },
-  { id: 'anime-dojo', label: 'Moonlit Dojo (Anime / Katana)', genre: 'Anime' },
-  { id: 'city-heist', label: 'Neon City Rooftop (Heist / RP)', genre: 'City' },
-  { id: 'tropical-beach', label: 'Tropical Beach (Summer / Island)', genre: 'Summer' },
-  { id: 'ice-fortress', label: 'Frost Citadel (Winter / Ice Boss)', genre: 'Winter' },
-  { id: 'stadium-arena', label: 'Floodlit Stadium (Sports / Ball)', genre: 'Sports' },
-];
-
 export const COLOR_GRADE_PRESETS = [
-  { id: 'none', label: 'Naturale', contrast: 1, saturate: 1, brightness: 1, warmth: 0, vignette: 0 },
-  { id: 'vibrant-roblox', label: 'Roblox Front-Page', contrast: 1.09, saturate: 1.22, brightness: 1.03, warmth: 4, vignette: 0.18 },
-  { id: 'anime-pop', label: 'Anime Impact', contrast: 1.14, saturate: 1.32, brightness: 1.04, warmth: -2, vignette: 0.22 },
-  { id: 'cinematic-teal', label: 'Cinematic Action', contrast: 1.12, saturate: 1.12, brightness: 0.99, warmth: -6, vignette: 0.3 },
-  { id: 'golden-hour', label: 'Golden Glow', contrast: 1.06, saturate: 1.2, brightness: 1.04, warmth: 16, vignette: 0.16 },
-  { id: 'horror-cold', label: 'Horror Cold', contrast: 1.2, saturate: 0.78, brightness: 0.92, warmth: -18, vignette: 0.48 },
+  { id: 'none', label: 'Naturale', contrast: 1, saturate: 1, vibrance: 0, brightness: 1, warmth: 0, vignette: 0, bloom: 0, chromatic: 0, grain: 0, shadowTint: '', highlightTint: '' },
+  { id: 'vibrant-roblox', label: 'Roblox Front-Page', contrast: 1.09, saturate: 1.2, vibrance: 0.16, brightness: 1.03, warmth: 4, vignette: 0.18, bloom: 0.22, chromatic: 0, grain: 0, shadowTint: '#162044', highlightTint: '#fff5d6' },
+  { id: 'anime-pop', label: 'Anime HDR Impact', contrast: 1.15, saturate: 1.28, vibrance: 0.22, brightness: 1.04, warmth: -2, vignette: 0.24, bloom: 0.34, chromatic: 0.28, grain: 0, shadowTint: '#231047', highlightTint: '#ffd6f5' },
+  { id: 'cinematic-teal', label: 'Teal & Orange Pro', contrast: 1.13, saturate: 1.12, vibrance: 0.14, brightness: 1.0, warmth: 4, vignette: 0.3, bloom: 0.2, chromatic: 0.15, grain: 0.08, shadowTint: '#0c3547', highlightTint: '#ffb870' },
+  { id: 'golden-hour', label: 'Golden Tycoon Glow', contrast: 1.08, saturate: 1.22, vibrance: 0.15, brightness: 1.05, warmth: 16, vignette: 0.18, bloom: 0.3, chromatic: 0, grain: 0, shadowTint: '#2b1a06', highlightTint: '#ffe88a' },
+  { id: 'horror-cold', label: 'Horror Noir Cold', contrast: 1.22, saturate: 0.76, vibrance: -0.05, brightness: 0.92, warmth: -18, vignette: 0.52, bloom: 0.18, chromatic: 0.32, grain: 0.24, shadowTint: '#091529', highlightTint: '#94a3b8' },
+  { id: 'cyber-neon', label: 'Cyber Neon Glow', contrast: 1.16, saturate: 1.3, vibrance: 0.2, brightness: 1.02, warmth: -10, vignette: 0.26, bloom: 0.38, chromatic: 0.35, grain: 0.05, shadowTint: '#0b183d', highlightTint: '#67e8f9' },
+  { id: 'lava-inferno', label: 'Lava Boss Inferno', contrast: 1.18, saturate: 1.26, vibrance: 0.18, brightness: 1.01, warmth: 18, vignette: 0.32, bloom: 0.36, chromatic: 0.22, grain: 0.1, shadowTint: '#2d060a', highlightTint: '#fde047' },
+  { id: 'pet-candy', label: 'Pet Sim Candy Pop', contrast: 1.06, saturate: 1.32, vibrance: 0.24, brightness: 1.07, warmth: 6, vignette: 0.1, bloom: 0.24, chromatic: 0, grain: 0, shadowTint: '#3b1554', highlightTint: '#fff5fb' },
+  { id: 'frost-crystal', label: 'Glacial Frost Crisp', contrast: 1.12, saturate: 1.1, vibrance: 0.16, brightness: 1.04, warmth: -16, vignette: 0.24, bloom: 0.28, chromatic: 0.12, grain: 0, shadowTint: '#0a2540', highlightTint: '#e0f2fe' },
+  { id: 'tactical-grit', label: 'Tactical Action Grit', contrast: 1.18, saturate: 0.92, vibrance: 0.08, brightness: 0.98, warmth: 6, vignette: 0.34, bloom: 0.14, chromatic: 0.18, grain: 0.18, shadowTint: '#161f1a', highlightTint: '#fed7aa' },
+  { id: 'retro-arcade', label: 'Vaporwave Arcade', contrast: 1.14, saturate: 1.36, vibrance: 0.22, brightness: 1.02, warmth: -6, vignette: 0.28, bloom: 0.4, chromatic: 0.42, grain: 0.12, shadowTint: '#2b0b42', highlightTint: '#67e8f9' },
 ];
 
 export const LAYOUT_ARCHETYPES = [
   { id: 'hero-right', label: 'Hero Right + Title Left (16:9 Classic)', bestFor: '16:9 action, simulator, tycoon, boss raid' },
   { id: 'hero-left', label: 'Hero Left + Title Right (16:9 Reverse)', bestFor: '16:9 reveal, escape, clickbait pointer' },
-  { id: 'versus-split', label: 'VS Split Battle (2 Avatars)', bestFor: '16:9 PvP, anime duel, battlegrounds' },
+  { id: 'versus-split', label: 'VS Split Battle (2 Subjects)', bestFor: '16:9 PvP, anime duel, battlegrounds' },
   { id: 'center-icon', label: 'Centered Hero Icon (1:1 Game Icon)', bestFor: '512x512 Roblox game icons & badges' },
   { id: 'top-headline', label: 'Top Headline + Bottom Showcase', bestFor: '16:9 obby, map showcase, event updates' },
   { id: 'vertical-poster', label: 'Vertical Poster (9:16 Shorts/TikTok)', bestFor: '1080x1920 vertical promos' },
 ];
 
-export const PROP_3D_PRESETS = [
-  { id: 'mythic-sword', label: 'Mythic Energy Katana', genre: 'Action / Anime' },
-  { id: 'pet-egg', label: 'Simulator Mythic Egg', genre: 'Pet Simulator' },
-  { id: 'pet-dragon', label: 'Blocky Dragon Pet', genre: 'Pet Simulator' },
-  { id: 'pet-cat', label: 'Blocky Cat Pet', genre: 'Pet Simulator' },
-  { id: 'treasure-chest', label: 'Legendary Gold Chest', genre: 'Tycoon / Loot' },
-  { id: 'dominus-crown', label: 'Royal Dominus Crown', genre: 'Boss / VIP' },
-  { id: 'gem-cluster', label: 'Radiant Gem Cluster', genre: 'Gems / Robux' },
-  { id: 'mystery-crate', label: 'Neon Mystery Crate', genre: 'Unboxing / Sci-Fi' },
-  { id: 'trophy-cup', label: 'Gold Championship Trophy', genre: 'Leaderboard / PvP' },
-  { id: 'custom-model', label: 'Custom 3D Model (.GLB/.OBJ)', genre: 'Roblox Studio / Blender' },
+export const TEXT_WARP_PRESETS = [
+  { id: 'none', label: 'Dritto' },
+  { id: 'arch', label: 'Arco Pro' },
+  { id: 'dip', label: 'Curva Giù' },
+  { id: 'wave', label: 'Onda' },
+  { id: 'bulge', label: 'Zoom Centro' },
+  { id: 'slant-up', label: 'Slancio Su' },
+];
+
+export const TEXT_PATTERN_PRESETS = [
+  { id: 'gradient', label: '3-Stop Gradient' },
+  { id: 'metallic-chrome', label: 'Chrome Metallico' },
+  { id: 'gold-foil', label: 'Oro 24K Foil' },
+  { id: 'lava-cracks', label: 'Crepe Magma' },
+  { id: 'ice-crystal', label: 'Cristallo Ghiaccio' },
+  { id: 'halftone-comic', label: 'Comic Halftone' },
+  { id: 'neon-stripe', label: 'Neon Stripes' },
 ];
 
 export const ICONIC_ROBLOX_ASSETS = [
@@ -97,59 +95,164 @@ export const SEMANTIC_SLOTS = [
   'prop-right',
   'prop-center',
   'prop-corner',
+  'hud-bottom-left',
+  'hud-top-right',
 ];
 
 export const LAYER_FIELD_GUIDE = {
-  three3d: {
-    purpose: 'Real Three.js WebGL PBR 3D Roblox Studio backdrop with RoomEnvironment reflections & volumetric atmosphere. Place at z-index 0 (bottom), full canvas size.',
-    keyProps: ['scenePreset (12 worlds)', 'accentColor', 'secondaryColor', 'skyColor', 'cameraAngle (-1.4..1.4)', 'cameraHeight (1.2..9)', 'cameraDistance (7..22)', 'cameraTargetX (-4..4)', 'cameraTargetY (0..6)', 'fov (30..75)', 'exposure (0.6..2.0)', 'seed'],
-  },
-  prop3d: {
-    purpose: 'Transparent-background Three.js PBR 3D Hero Prop (Mythic Sword, Simulator Pet Egg, Blocky Dragon/Cat Pet, Gold Chest, Crown, Gem Cluster, Mystery Crate, Trophy, or custom .GLB/.OBJ exported from Roblox Studio/Blender). Draggable, resizable, and orbitable anywhere on canvas!',
-    keyProps: ['propType (10 presets)', 'primaryColor', 'accentColor', 'secondaryColor', 'yaw (-3.14..3.14)', 'pitch (-1.2..1.2)', 'roll (-1.2..1.2)', 'zoom (0.5..2.2)', 'metalness (0..1)', 'exposure (0.6..2.2)', 'rimLightColor', 'rimLightSize', 'modelUrl (for custom-model .glb/.obj)', 'modelFormat (glb|obj)'],
-  },
   image: {
-    purpose: 'Real 720x720 Roblox 3D Avatar, official Roblox Catalog/UGC Item (Asset ID), official Roblox Game Icon, or uploaded PNG render (supports 1-click Magic Background Cutout).',
-    keyProps: ['robloxUser (username or UserId)', 'robloxType (full|bust|headshot)', 'robloxAssetId (Catalog/UGC Asset ID)', 'robloxGameId (Universe/Place ID)', 'src (data URL or image URL)', 'rimLightColor', 'rimLightSize (0..60)', 'rimLight2Color', 'rimLight2Size (0..60)', 'bottomFade (0..0.6)', 'strokeWidth (0..14)', 'strokeColor', 'brightness', 'contrast', 'saturate', 'hueRotate', 'flipX', 'borderRadius'],
+    purpose:
+      'Background screenshot/AI render, uploaded PNG, official Roblox 3D Avatar (robloxUser), Catalog UGC Item (robloxAssetId), or Game Icon (robloxGameId) with Directional Rim-Light, Sticker Outline, Contact Shadow, and Magic Cutout.',
+    keyProps: [
+      'src (data URL or /api/agent/files/...)',
+      'robloxUser',
+      'robloxType (full|bust|headshot)',
+      'robloxAssetId',
+      'robloxGameId',
+      'objectFit (contain|cover)',
+      'rimLightColor',
+      'rimLightSize (0..60)',
+      'rimLightAngle (-180..180)',
+      'rimLight2Color',
+      'rimLight2Size',
+      'contactShadow (boolean)',
+      'bottomFade (0..0.6)',
+      'strokeWidth (0..18)',
+      'strokeColor',
+      'brightness',
+      'contrast',
+      'saturate',
+      'hueRotate',
+      'flipX',
+      'borderRadius',
+    ],
+  },
+  model3d: {
+    purpose:
+      'External 3D model imported from Roblox Studio or Blender (.GLB / .GLTF / .OBJ) rendered with 4-point HDR studio lighting & transparent background.',
+    keyProps: [
+      'modelUrl (data URL or /api/agent/files/...)',
+      'modelFormat (glb|gltf|obj)',
+      'yaw (-3.14..3.14)',
+      'pitch (-1.2..1.2)',
+      'roll (-1.2..1.2)',
+      'zoom (0.5..2.2)',
+      'exposure (0.6..2.2)',
+      'bloomStrength (0..1.6)',
+      'rimLightColor',
+      'rimLightSize',
+      'primaryColor (OBJ fallback)',
+      'accentColor',
+    ],
+  },
+  rig3d: {
+    purpose:
+      'Articulated 3D Poseable Roblox Character Rig (beveled R15 joints) with 12 dynamic pose presets, per-joint angle controls (head, torso, arms, elbows, legs, knees), 7 facial expressions, 3D hats/eyewear/hand props, outfits, optional live Roblox username color sync, 4-point HDR studio lighting, and sticker outline.',
+    keyProps: [
+      'pose (hero-idle|point-left|point-right|shocked-omg|victory-jump|running|flex-rich|hero-slash|shrug|holding-two-hands|thinking|wave)',
+      'joints ({ headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftArmYaw, leftElbowBend, rightArmPitch, rightArmRoll, rightArmYaw, rightElbowBend, leftLegPitch, leftLegRoll, leftKneeBend, rightLegPitch, rightLegRoll, rightKneeBend, bodyY } in degrees)',
+      'expression (happy|shocked|smug|cool|angry|excited|nervous)',
+      'outfit (jacket|hoodie|suit|engineer|armor|classic)',
+      'hat (none|hard-hat|crown|headphones|cap|hair-spiky|visor)',
+      'eyewear (none|shades|cyber-glasses)',
+      'rightProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy)',
+      'leftProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy)',
+      'robloxUser (optional username to sync Roblox body colors)',
+      'skinColor',
+      'shirtColor',
+      'shirtAccent',
+      'pantsColor',
+      'shoeColor',
+      'hatColor',
+      'propColor',
+      'yaw (-3.14..3.14)',
+      'pitch (-0.9..0.9)',
+      'roll (-0.6..0.6)',
+      'zoom (0.55..2.2)',
+      'exposure (0.7..2.0)',
+      'bloomStrength (0..1.4)',
+      'rimLightColor',
+      'rimLight2Color',
+      'rimLightSize (0..56)',
+      'strokeWidth (0..18)',
+      'strokeColor',
+    ],
   },
   text: {
-    purpose: 'Pro 3D-extruded Roblox GFX headline with 3-stop gradient, thick stroke, optional outer highlight stroke, glossy sheen, and 3D depth.',
-    keyProps: ['text', 'fontFamily (9 bold fonts)', 'fontSize', 'align (left|center|right)', 'uppercase', 'glossy (boolean)', 'fillStart', 'fillMid', 'fillEnd', 'strokeColor', 'strokeWidth', 'outerStrokeWidth (0..10)', 'outerStrokeColor', 'extrudeDepth (0..28)', 'extrudeColor', 'skewX (-20..20)', 'perspectiveTilt (-18..18)', 'glowColor', 'glowBlur'],
+    purpose:
+      'Pro Canvas 2D Roblox GFX Headline with artifact-free round strokes, outer pop-stroke, shaded directional 3D extrusion, Arch/Wave/Bulge warp curves, Metallic/Gold/Lava/Ice/Halftone surface fills, glossy sheen, diamond sparkles, and [ACCENT] word highlighting.',
+    keyProps: [
+      'text (supports [WORD] highlight)',
+      'fontFamily (9 bold fonts)',
+      'fontSize',
+      'align (left|center|right)',
+      'uppercase',
+      'warpType (none|arch|dip|wave|bulge|slant-up)',
+      'warpAmount (0..0.6)',
+      'fillPattern (gradient|metallic-chrome|gold-foil|lava-cracks|ice-crystal|halftone-comic|neon-stripe)',
+      'accentColor',
+      'glossy',
+      'innerBevel',
+      'sparkles',
+      'fillStart',
+      'fillMid',
+      'fillEnd',
+      'strokeColor',
+      'strokeWidth',
+      'outerStrokeWidth',
+      'outerStrokeColor',
+      'extrudeDepth',
+      'extrudeColor',
+      'extrudeAngle',
+      'skewX',
+      'glowColor',
+      'glowBlur',
+    ],
   },
   badge: {
-    purpose: 'High-CTR pill/slanted/ribbon/burst callout tag ("UPDATE 15", "10X LUCK", "NEW BOSS").',
+    purpose: 'High-CTR auto-fit pill/slanted/ribbon/burst callout tag ("UPDATE 15", "10X LUCK", "NEW BOSS").',
     keyProps: ['text', 'badgeStyle (slanted|pill|ribbon|burst)', 'bgStart', 'bgEnd', 'textColor', 'borderColor', 'borderWidth', 'fontSize', 'fontFamily'],
   },
   shape: {
-    purpose: 'Vector GFX callouts & Roblox HUD elements: curved/straight clickbait arrows, starbursts, VS lightning split, stat cards, target rings, speech bubbles, boss-hp-bar, rarity-pill, robux-tag.',
-    keyProps: ['shapeType (10 shapes)', 'fillColor', 'fillEnd', 'strokeColor', 'strokeWidth', 'label', 'textColor', 'glowColor', 'glowBlur', 'flipX'],
+    purpose: 'Vector GFX callouts & Roblox HUD elements: curved/straight clickbait arrows, starbursts, VS split/badge, stat cards, target rings, speech bubbles, boss-hp-bar, level-bar, rarity-pill, tier-badge, robux-tag, countdown-timer.',
+    keyProps: ['shapeType (14 shapes)', 'fillColor', 'fillEnd', 'strokeColor', 'strokeWidth', 'label', 'textColor', 'glowColor', 'glowBlur', 'flipX'],
   },
   frame: {
-    purpose: 'Readability gradient fades (place BEHIND text, ABOVE 3D world) & cinematic borders.',
-    keyProps: ['frameType (bottom-fade|side-fade-left|cinema-bars|neon-border|spotlight)', 'color', 'accentColor', 'intensity (0.1..1)', 'thickness'],
+    purpose: 'Readability gradient fades (place BEHIND text, ABOVE background) & cinematic borders.',
+    keyProps: ['frameType (bottom-fade|side-fade-left|side-fade-right|cinema-bars|neon-border|spotlight)', 'color', 'accentColor', 'intensity (0.1..1)', 'thickness'],
   },
   vfx: {
-    purpose: 'Atmospheric particles, speedlines, lightning arcs, volumetric glows, bokeh, lens flare, vignette.',
-    keyProps: ['fxType (12 effects)', 'color', 'secondaryColor', 'intensity (0.05..1)', 'count (4..160)', 'seed', 'blendMode (screen|normal|overlay)'],
+    purpose: '22 Studio-Grade 2D Procedural VFX overlays (glow-orb, speedlines, embers, lightning, god-rays, money-rain, anime-aura, energy-slash, fire-flames, lens-flare, etc.).',
+    keyProps: ['fxType (22 effects)', 'color', 'secondaryColor', 'intensity (0.05..1.5)', 'count (4..220)', 'seed', 'blendMode (screen|normal|overlay|lighter)'],
   },
   code: {
-    purpose: 'Custom self-contained HTML/CSS/SVG layer for bespoke HUD bars, counters, or custom illustrations.',
+    purpose: 'Custom agent-authored self-contained HTML/CSS/SVG artwork layer (custom illustrations, server racks, diagrams, HUD panels, bespoke backdrops).',
     keyProps: ['html', 'css'],
   },
 };
 
 export const VFX_TYPES = [
+  { id: 'energy-slash', label: 'Anime Sword Energy Slash' },
+  { id: 'anime-aura', label: 'Super Energy Flame Aura' },
+  { id: 'shockwave-ring', label: 'Ground Impact Shockwave' },
+  { id: 'god-rays', label: 'Volumetric Diagonal God-Rays' },
+  { id: 'ground-fog', label: 'Cinematic Rolling Smoke/Fog' },
+  { id: 'money-rain', label: 'Cash Bills & Gold Coins Rain' },
+  { id: 'magic-runes', label: 'Arcane Summoning Rune Circle' },
+  { id: 'fire-flames', label: 'Stylized Anime Fire Flames' },
+  { id: 'comic-burst', label: 'Manga Action Impact Burst' },
+  { id: 'star-sparkles', label: 'Anime 4-Point Star Sparkles' },
   { id: 'glow-orb', label: 'Volumetric Glow Orb' },
-  { id: 'sunburst', label: 'Radial God-Rays / Sunburst' },
-  { id: 'speedlines', label: 'Action Speedlines' },
+  { id: 'sunburst', label: 'Radial Sunburst Rays' },
+  { id: 'speedlines', label: 'Tapered Action Speedlines' },
   { id: 'embers', label: 'Cinematic Embers / Sparks' },
-  { id: 'lightning', label: 'Electric Lightning Arcs' },
-  { id: 'bokeh', label: 'Depth Bokeh Particles' },
-  { id: 'lens-flare', label: 'Anamorphic Lens Flare' },
+  { id: 'lightning', label: 'Fractal Branching Lightning' },
+  { id: 'bokeh', label: 'Depth Hex/Circle Bokeh' },
+  { id: 'lens-flare', label: 'Anamorphic Lens Flare + Ghosts' },
   { id: 'vignette', label: 'Cinematic Vignette' },
-  { id: 'anime-impact', label: 'Anime Impact Burst' },
+  { id: 'anime-impact', label: 'Anime Impact Spikes' },
   { id: 'confetti', label: 'Celebration Confetti' },
-  { id: 'snow-mist', label: 'Frost / Atmospheric Mist' },
+  { id: 'snow-mist', label: 'Frost / Atmospheric Snow' },
   { id: 'halftone', label: 'Comic Halftone Dots' },
 ];
 
@@ -158,21 +261,456 @@ export const SHAPE_TYPES = [
   { id: 'arrow-straight', label: 'Pointer Arrow (Straight)' },
   { id: 'starburst', label: 'Explosion Starburst' },
   { id: 'vs-divider', label: 'VS Lightning Split' },
+  { id: 'vs-badge', label: 'VS Emblem Medallion' },
   { id: 'stat-card', label: 'Glass Stat Panel' },
   { id: 'circle-ring', label: 'Glowing Target Ring' },
   { id: 'speech-bubble', label: 'Comic Speech Bubble' },
   { id: 'boss-hp-bar', label: 'Boss Health Bar HUD' },
-  { id: 'rarity-pill', label: 'Mythic Rarity Pill (0.01%)' },
+  { id: 'level-bar', label: 'XP / Level MAX Bar HUD' },
+  { id: 'rarity-pill', label: 'Mythic Rarity Pill (0.001%)' },
+  { id: 'tier-badge', label: 'S+ Tier Rank Badge' },
   { id: 'robux-tag', label: 'Reward / Robux Tag' },
+  { id: 'countdown-timer', label: 'Live Event Countdown HUD' },
 ];
 
 export const FRAME_TYPES = [
   { id: 'bottom-fade', label: 'Bottom Readability Fade' },
   { id: 'side-fade-left', label: 'Left Text Readability Fade' },
+  { id: 'side-fade-right', label: 'Right Text Readability Fade' },
   { id: 'cinema-bars', label: 'Widescreen Cinema Bars' },
   { id: 'neon-border', label: 'Neon Edge Frame' },
   { id: 'spotlight', label: 'Center Dramatic Spotlight' },
 ];
+
+export const DEFAULT_RIG_JOINTS = {
+  headYaw: 0,
+  headPitch: 0,
+  headRoll: 0,
+  torsoPitch: 0,
+  torsoYaw: 0,
+  torsoRoll: 0,
+  leftArmPitch: 10,
+  leftArmRoll: 12,
+  leftArmYaw: 0,
+  leftElbowBend: 18,
+  rightArmPitch: 10,
+  rightArmRoll: -12,
+  rightArmYaw: 0,
+  rightElbowBend: 18,
+  leftLegPitch: -5,
+  leftLegRoll: 5,
+  leftKneeBend: 8,
+  rightLegPitch: 5,
+  rightLegRoll: -5,
+  rightKneeBend: 8,
+  bodyY: 0,
+};
+
+export const CHARACTER_POSE_PRESETS = [
+  {
+    id: 'hero-idle',
+    label: 'Hero Stance',
+    yaw: -0.34,
+    pitch: 0.06,
+    joints: {
+      headYaw: 14,
+      headPitch: -4,
+      headRoll: -3,
+      torsoPitch: 4,
+      torsoYaw: -10,
+      torsoRoll: 2,
+      leftArmPitch: 18,
+      leftArmRoll: 16,
+      leftArmYaw: 10,
+      leftElbowBend: 28,
+      rightArmPitch: -22,
+      rightArmRoll: -22,
+      rightArmYaw: -14,
+      rightElbowBend: 58,
+      leftLegPitch: -10,
+      leftLegRoll: 8,
+      leftKneeBend: 12,
+      rightLegPitch: 12,
+      rightLegRoll: -8,
+      rightKneeBend: 14,
+      bodyY: 0,
+    },
+  },
+  {
+    id: 'point-left',
+    label: 'Indica Sinistra',
+    yaw: -0.28,
+    pitch: 0.06,
+    joints: {
+      headYaw: -12,
+      headPitch: -4,
+      headRoll: -5,
+      torsoPitch: 8,
+      torsoYaw: -18,
+      torsoRoll: -4,
+      leftArmPitch: -30,
+      leftArmRoll: 26,
+      leftArmYaw: 10,
+      leftElbowBend: 72,
+      rightArmPitch: -88,
+      rightArmRoll: -42,
+      rightArmYaw: 28,
+      rightElbowBend: 10,
+      leftLegPitch: -14,
+      leftLegRoll: 10,
+      leftKneeBend: 16,
+      rightLegPitch: 14,
+      rightLegRoll: -8,
+      rightKneeBend: 18,
+      bodyY: 0,
+    },
+  },
+  {
+    id: 'point-right',
+    label: 'Indica Destra',
+    yaw: 0.28,
+    pitch: 0.06,
+    joints: {
+      headYaw: 12,
+      headPitch: -4,
+      headRoll: 5,
+      torsoPitch: 8,
+      torsoYaw: 18,
+      torsoRoll: 4,
+      leftArmPitch: -88,
+      leftArmRoll: 42,
+      leftArmYaw: -28,
+      leftElbowBend: 10,
+      rightArmPitch: -30,
+      rightArmRoll: -26,
+      rightArmYaw: -10,
+      rightElbowBend: 72,
+      leftLegPitch: 14,
+      leftLegRoll: 8,
+      leftKneeBend: 18,
+      rightLegPitch: -14,
+      rightLegRoll: -10,
+      rightKneeBend: 16,
+      bodyY: 0,
+    },
+  },
+  {
+    id: 'shocked-omg',
+    label: 'Shocked OMG!',
+    yaw: -0.18,
+    pitch: 0.08,
+    joints: {
+      headYaw: 6,
+      headPitch: -12,
+      headRoll: -8,
+      torsoPitch: -12,
+      torsoYaw: -6,
+      torsoRoll: -5,
+      leftArmPitch: -115,
+      leftArmRoll: 22,
+      leftArmYaw: -28,
+      leftElbowBend: 105,
+      rightArmPitch: -118,
+      rightArmRoll: -22,
+      rightArmYaw: 28,
+      rightElbowBend: 105,
+      leftLegPitch: -18,
+      leftLegRoll: 12,
+      leftKneeBend: 26,
+      rightLegPitch: 14,
+      rightLegRoll: -12,
+      rightKneeBend: 22,
+      bodyY: 0.05,
+    },
+  },
+  {
+    id: 'victory-jump',
+    label: 'Salto Vittoria',
+    yaw: -0.22,
+    pitch: 0.05,
+    joints: {
+      headYaw: 8,
+      headPitch: -10,
+      headRoll: 6,
+      torsoPitch: -8,
+      torsoYaw: -8,
+      torsoRoll: 6,
+      leftArmPitch: -152,
+      leftArmRoll: 28,
+      leftArmYaw: 0,
+      leftElbowBend: 24,
+      rightArmPitch: -146,
+      rightArmRoll: -32,
+      rightArmYaw: 0,
+      rightElbowBend: 30,
+      leftLegPitch: -38,
+      leftLegRoll: 12,
+      leftKneeBend: 68,
+      rightLegPitch: 24,
+      rightLegRoll: -10,
+      rightKneeBend: 54,
+      bodyY: 0.38,
+    },
+  },
+  {
+    id: 'running',
+    label: 'Corsa Azione',
+    yaw: -0.52,
+    pitch: 0.08,
+    joints: {
+      headYaw: 18,
+      headPitch: 4,
+      headRoll: -4,
+      torsoPitch: 20,
+      torsoYaw: -14,
+      torsoRoll: -5,
+      leftArmPitch: -68,
+      leftArmRoll: 14,
+      leftArmYaw: 10,
+      leftElbowBend: 82,
+      rightArmPitch: 56,
+      rightArmRoll: -14,
+      rightArmYaw: -10,
+      rightElbowBend: 74,
+      leftLegPitch: 44,
+      leftLegRoll: 4,
+      leftKneeBend: 58,
+      rightLegPitch: -52,
+      rightLegRoll: -4,
+      rightKneeBend: 42,
+      bodyY: 0.14,
+    },
+  },
+  {
+    id: 'flex-rich',
+    label: 'Tycoon Flex',
+    yaw: -0.32,
+    pitch: 0.05,
+    joints: {
+      headYaw: 16,
+      headPitch: -8,
+      headRoll: -6,
+      torsoPitch: -6,
+      torsoYaw: -12,
+      torsoRoll: 4,
+      leftArmPitch: 22,
+      leftArmRoll: 34,
+      leftArmYaw: -22,
+      leftElbowBend: 86,
+      rightArmPitch: -74,
+      rightArmRoll: -18,
+      rightArmYaw: 14,
+      rightElbowBend: 48,
+      leftLegPitch: -12,
+      leftLegRoll: 10,
+      leftKneeBend: 10,
+      rightLegPitch: 14,
+      rightLegRoll: -10,
+      rightKneeBend: 12,
+      bodyY: 0,
+    },
+  },
+  {
+    id: 'hero-slash',
+    label: 'Attacco / Spada',
+    yaw: -0.45,
+    pitch: 0.08,
+    joints: {
+      headYaw: 24,
+      headPitch: 6,
+      headRoll: -6,
+      torsoPitch: 16,
+      torsoYaw: -26,
+      torsoRoll: -6,
+      leftArmPitch: 36,
+      leftArmRoll: 34,
+      leftArmYaw: 14,
+      leftElbowBend: 46,
+      rightArmPitch: -112,
+      rightArmRoll: -42,
+      rightArmYaw: 26,
+      rightElbowBend: 36,
+      leftLegPitch: -26,
+      leftLegRoll: 12,
+      leftKneeBend: 34,
+      rightLegPitch: 30,
+      rightLegRoll: -14,
+      rightKneeBend: 24,
+      bodyY: -0.06,
+    },
+  },
+  {
+    id: 'shrug',
+    label: 'Shrug / Boh?!',
+    yaw: -0.1,
+    pitch: 0.05,
+    joints: {
+      headYaw: 4,
+      headPitch: -4,
+      headRoll: 14,
+      torsoPitch: -4,
+      torsoYaw: 0,
+      torsoRoll: 4,
+      leftArmPitch: -34,
+      leftArmRoll: 58,
+      leftArmYaw: -18,
+      leftElbowBend: 72,
+      rightArmPitch: -34,
+      rightArmRoll: -58,
+      rightArmYaw: 18,
+      rightElbowBend: 72,
+      leftLegPitch: -6,
+      leftLegRoll: 10,
+      leftKneeBend: 10,
+      rightLegPitch: 6,
+      rightLegRoll: -10,
+      rightKneeBend: 10,
+      bodyY: 0,
+    },
+  },
+  {
+    id: 'holding-two-hands',
+    label: 'Regge Oggetto',
+    yaw: -0.34,
+    pitch: 0.08,
+    joints: {
+      headYaw: 14,
+      headPitch: 4,
+      headRoll: -3,
+      torsoPitch: 10,
+      torsoYaw: -10,
+      torsoRoll: 0,
+      leftArmPitch: -68,
+      leftArmRoll: -12,
+      leftArmYaw: -26,
+      leftElbowBend: 62,
+      rightArmPitch: -68,
+      rightArmRoll: 12,
+      rightArmYaw: 26,
+      rightElbowBend: 62,
+      leftLegPitch: -10,
+      leftLegRoll: 8,
+      leftKneeBend: 16,
+      rightLegPitch: 12,
+      rightLegRoll: -8,
+      rightKneeBend: 16,
+      bodyY: -0.04,
+    },
+  },
+  {
+    id: 'thinking',
+    label: 'Pensieroso',
+    yaw: -0.26,
+    pitch: 0.06,
+    joints: {
+      headYaw: 10,
+      headPitch: 8,
+      headRoll: -10,
+      torsoPitch: 4,
+      torsoYaw: -8,
+      torsoRoll: -2,
+      leftArmPitch: -26,
+      leftArmRoll: -10,
+      leftArmYaw: -38,
+      leftElbowBend: 88,
+      rightArmPitch: -96,
+      rightArmRoll: 14,
+      rightArmYaw: 34,
+      rightElbowBend: 112,
+      leftLegPitch: -8,
+      leftLegRoll: 6,
+      leftKneeBend: 10,
+      rightLegPitch: 8,
+      rightLegRoll: -6,
+      rightKneeBend: 12,
+      bodyY: 0,
+    },
+  },
+  {
+    id: 'wave',
+    label: 'Saluto Wave',
+    yaw: -0.22,
+    pitch: 0.05,
+    joints: {
+      headYaw: 10,
+      headPitch: -6,
+      headRoll: 8,
+      torsoPitch: -4,
+      torsoYaw: -8,
+      torsoRoll: 5,
+      leftArmPitch: 14,
+      leftArmRoll: 18,
+      leftArmYaw: 0,
+      leftElbowBend: 24,
+      rightArmPitch: -142,
+      rightArmRoll: -36,
+      rightArmYaw: -10,
+      rightElbowBend: 42,
+      leftLegPitch: -8,
+      leftLegRoll: 7,
+      leftKneeBend: 10,
+      rightLegPitch: 8,
+      rightLegRoll: -7,
+      rightKneeBend: 10,
+      bodyY: 0,
+    },
+  },
+];
+
+export const CHARACTER_EXPRESSIONS = [
+  { id: 'happy', label: 'Sorriso Classico' },
+  { id: 'shocked', label: 'Shocked OMG!' },
+  { id: 'smug', label: 'Smug / Sicuro' },
+  { id: 'cool', label: 'Cool Grin' },
+  { id: 'angry', label: 'Arrabbiato / Boss' },
+  { id: 'excited', label: 'Super Hype' },
+  { id: 'nervous', label: 'Spaventato / Sudore' },
+];
+
+export const CHARACTER_HATS = [
+  { id: 'none', label: 'Nessuno' },
+  { id: 'hard-hat', label: 'Casco Ingegnere' },
+  { id: 'crown', label: 'Corona 24K' },
+  { id: 'headphones', label: 'Cuffie Cyber' },
+  { id: 'cap', label: 'Cappellino' },
+  { id: 'hair-spiky', label: 'Capelli Anime' },
+  { id: 'visor', label: 'Visiera Neon' },
+];
+
+export const CHARACTER_EYEWEAR = [
+  { id: 'none', label: 'Nessuno' },
+  { id: 'shades', label: 'Occhiali da Sole' },
+  { id: 'cyber-glasses', label: 'Occhiali Cyber LED' },
+];
+
+export const CHARACTER_OUTFITS = [
+  { id: 'jacket', label: 'Giacca Zip' },
+  { id: 'hoodie', label: 'Felpa Hoodie' },
+  { id: 'suit', label: 'Abito Tycoon' },
+  { id: 'engineer', label: 'Gilet Tecnico' },
+  { id: 'armor', label: 'Armatura Cyber' },
+  { id: 'classic', label: 'Classico Roblox' },
+];
+
+export const CHARACTER_PROPS = [
+  { id: 'none', label: 'Nessuno' },
+  { id: 'cash-stack', label: 'Mazzetta Soldi' },
+  { id: 'wrench', label: 'Chiave Inglese' },
+  { id: 'server-blade', label: 'Server GPU' },
+  { id: 'sword', label: 'Spada Neon' },
+  { id: 'tablet', label: 'Tablet Holo' },
+  { id: 'hammer', label: 'Ban Hammer' },
+  { id: 'trophy', label: 'Trofeo Oro' },
+];
+
+export function resolveCharacterPoseJoints(poseId = 'hero-idle', customJoints = {}) {
+  const preset = CHARACTER_POSE_PRESETS.find((p) => p.id === poseId) || CHARACTER_POSE_PRESETS[0];
+  return {
+    ...DEFAULT_RIG_JOINTS,
+    ...(preset?.joints || {}),
+    ...(customJoints && typeof customJoints === 'object' ? customJoints : {}),
+  };
+}
 
 export const TEXT_STYLE_PRESETS = [
   {
@@ -182,8 +720,11 @@ export const TEXT_STYLE_PRESETS = [
     fillMid: '#ffcb2b',
     fillEnd: '#ff6b00',
     strokeColor: '#090b14',
-    extrudeColor: '#2d1202',
-    glowColor: 'rgba(255, 174, 0, 0.55)',
+    outerStrokeColor: '#ffffff',
+    extrudeColor: '#3b1502',
+    glowColor: 'rgba(255, 174, 0, 0.58)',
+    accentColor: '#38e8ff',
+    fillPattern: 'gold-foil',
   },
   {
     id: 'cyber-ice',
@@ -192,8 +733,11 @@ export const TEXT_STYLE_PRESETS = [
     fillMid: '#67e8f9',
     fillEnd: '#0284c7',
     strokeColor: '#050814',
-    extrudeColor: '#061a3a',
-    glowColor: 'rgba(0, 216, 255, 0.55)',
+    outerStrokeColor: '#38e8ff',
+    extrudeColor: '#071e42',
+    glowColor: 'rgba(0, 216, 255, 0.6)',
+    accentColor: '#facc15',
+    fillPattern: 'gradient',
   },
   {
     id: 'lava-boss',
@@ -202,8 +746,11 @@ export const TEXT_STYLE_PRESETS = [
     fillMid: '#fb923c',
     fillEnd: '#dc2626',
     strokeColor: '#0c0305',
-    extrudeColor: '#360606',
-    glowColor: 'rgba(255, 72, 0, 0.6)',
+    outerStrokeColor: '#fde047',
+    extrudeColor: '#3b0606',
+    glowColor: 'rgba(255, 72, 0, 0.65)',
+    accentColor: '#fde047',
+    fillPattern: 'lava-cracks',
   },
   {
     id: 'emerald-cash',
@@ -212,8 +759,11 @@ export const TEXT_STYLE_PRESETS = [
     fillMid: '#4ade80',
     fillEnd: '#15803d',
     strokeColor: '#05120a',
-    extrudeColor: '#062c16',
-    glowColor: 'rgba(34, 197, 94, 0.55)',
+    outerStrokeColor: '#bbf7d0',
+    extrudeColor: '#063318',
+    glowColor: 'rgba(34, 197, 94, 0.6)',
+    accentColor: '#facc15',
+    fillPattern: 'gradient',
   },
   {
     id: 'royal-anime',
@@ -222,8 +772,11 @@ export const TEXT_STYLE_PRESETS = [
     fillMid: '#e879f9',
     fillEnd: '#7e22ce',
     strokeColor: '#0c0618',
-    extrudeColor: '#2b094d',
-    glowColor: 'rgba(192, 38, 211, 0.55)',
+    outerStrokeColor: '#f5d0fe',
+    extrudeColor: '#2e0a54',
+    glowColor: 'rgba(192, 38, 211, 0.6)',
+    accentColor: '#facc15',
+    fillPattern: 'gradient',
   },
   {
     id: 'horror-blood',
@@ -232,18 +785,141 @@ export const TEXT_STYLE_PRESETS = [
     fillMid: '#ef4444',
     fillEnd: '#7f1d1d',
     strokeColor: '#050203',
-    extrudeColor: '#1f0306',
-    glowColor: 'rgba(220, 38, 38, 0.6)',
+    outerStrokeColor: '#fca5a5',
+    extrudeColor: '#240307',
+    glowColor: 'rgba(220, 38, 38, 0.65)',
+    accentColor: '#ffffff',
+    fillPattern: 'gradient',
   },
   {
     id: 'clean-white',
-    name: 'Clean Titanium',
+    name: 'Titanium Chrome',
     fillStart: '#ffffff',
-    fillMid: '#e4e4e7',
-    fillEnd: '#94a3b8',
+    fillMid: '#cbd5e1',
+    fillEnd: '#64748b',
     strokeColor: '#09090b',
+    outerStrokeColor: '#38bdf8',
     extrudeColor: '#1e293b',
-    glowColor: 'rgba(255, 255, 255, 0.35)',
+    glowColor: 'rgba(255, 255, 255, 0.42)',
+    accentColor: '#facc15',
+    fillPattern: 'metallic-chrome',
+  },
+  {
+    id: 'bubblegum-pet',
+    name: 'Pet Candy Pink',
+    fillStart: '#fff1f2',
+    fillMid: '#f472b6',
+    fillEnd: '#db2777',
+    strokeColor: '#1f0516',
+    outerStrokeColor: '#ffffff',
+    extrudeColor: '#500724',
+    glowColor: 'rgba(244, 114, 182, 0.6)',
+    accentColor: '#fde047',
+    fillPattern: 'gradient',
+  },
+  {
+    id: 'diamond-frost',
+    name: 'Diamond Frost',
+    fillStart: '#f0f9ff',
+    fillMid: '#7dd3fc',
+    fillEnd: '#0369a1',
+    strokeColor: '#041224',
+    outerStrokeColor: '#e0f2fe',
+    extrudeColor: '#082f49',
+    glowColor: 'rgba(103, 232, 249, 0.65)',
+    accentColor: '#ffffff',
+    fillPattern: 'ice-crystal',
+  },
+  {
+    id: 'toxic-slime',
+    name: 'Radioactive Lime',
+    fillStart: '#f7fee7',
+    fillMid: '#a3e635',
+    fillEnd: '#3f6212',
+    strokeColor: '#091103',
+    outerStrokeColor: '#bef264',
+    extrudeColor: '#1a2e05',
+    glowColor: 'rgba(163, 230, 53, 0.6)',
+    accentColor: '#facc15',
+    fillPattern: 'neon-stripe',
+  },
+  {
+    id: 'comic-yellow',
+    name: 'Comic Pop Yellow',
+    fillStart: '#fef9c3',
+    fillMid: '#facc15',
+    fillEnd: '#ea580c',
+    strokeColor: '#09090b',
+    outerStrokeColor: '#ffffff',
+    extrudeColor: '#431407',
+    glowColor: 'rgba(250, 204, 21, 0.55)',
+    accentColor: '#ef4444',
+    fillPattern: 'halftone-comic',
+  },
+  {
+    id: 'pirate-sunset',
+    name: 'Blox Fruit Sunset',
+    fillStart: '#fef08a',
+    fillMid: '#fb7185',
+    fillEnd: '#7e22ce',
+    strokeColor: '#0c0518',
+    outerStrokeColor: '#fde047',
+    extrudeColor: '#2e1065',
+    glowColor: 'rgba(251, 113, 133, 0.6)',
+    accentColor: '#38bdf8',
+    fillPattern: 'gradient',
+  },
+  {
+    id: 'obsidian-chrome',
+    name: 'Obsidian Chrome',
+    fillStart: '#e2e8f0',
+    fillMid: '#475569',
+    fillEnd: '#0f172a',
+    strokeColor: '#020617',
+    outerStrokeColor: '#facc15',
+    extrudeColor: '#020617',
+    glowColor: 'rgba(250, 204, 21, 0.5)',
+    accentColor: '#facc15',
+    fillPattern: 'metallic-chrome',
+  },
+  {
+    id: 'neon-vapor',
+    name: 'Cyber Vaporwave',
+    fillStart: '#67e8f9',
+    fillMid: '#e879f9',
+    fillEnd: '#ec4899',
+    strokeColor: '#090518',
+    outerStrokeColor: '#67e8f9',
+    extrudeColor: '#3b0764',
+    glowColor: 'rgba(236, 72, 153, 0.65)',
+    accentColor: '#fde047',
+    fillPattern: 'neon-stripe',
+  },
+  {
+    id: 'tactical-steel',
+    name: 'Tactical Steel',
+    fillStart: '#f8fafc',
+    fillMid: '#94a3b8',
+    fillEnd: '#334155',
+    strokeColor: '#090b10',
+    outerStrokeColor: '#f97316',
+    extrudeColor: '#0f172a',
+    glowColor: 'rgba(249, 115, 22, 0.55)',
+    accentColor: '#f97316',
+    fillPattern: 'metallic-chrome',
+  },
+  {
+    id: 'blood-moon',
+    name: 'Demon Blood Moon',
+    fillStart: '#fff1f2',
+    fillMid: '#f43f5e',
+    fillEnd: '#881337',
+    strokeColor: '#0c0206',
+    outerStrokeColor: '#fda4af',
+    extrudeColor: '#2d0410',
+    glowColor: 'rgba(244, 63, 94, 0.65)',
+    accentColor: '#facc15',
+    fillPattern: 'lava-cracks',
   },
 ];
 
@@ -269,27 +945,34 @@ export function createEmptyScene(width = 1920, height = 1080, name = 'Nuova Thum
     width: w,
     height: h,
     background: {
-      type: 'solid',
-      color: '#0c0e14',
-      gradient: 'radial-gradient(circle at 50% 45%, #161925 0%, #090b10 100%)',
+      type: 'gradient',
+      color: '#090b12',
+      gradient: 'radial-gradient(circle at 60% 45%, #161d34 0%, #090b12 100%)',
     },
     colorGrade: {
       preset: 'none',
       contrast: 1,
       saturate: 1,
+      vibrance: 0,
       brightness: 1,
       warmth: 0,
       vignette: 0,
+      bloom: 0,
+      chromatic: 0,
+      grain: 0,
+      shadowTint: '',
+      highlightTint: '',
     },
     layers: [],
   };
 }
 
 export function createDefaultLayer(type, overrides = {}) {
+  const normalizedType = type === 'prop3d' ? 'model3d' : type;
   const base = {
-    id: uid(type),
-    name: type,
-    type,
+    id: uid(normalizedType),
+    name: normalizedType,
+    type: normalizedType,
     x: 200,
     y: 200,
     width: 600,
@@ -310,49 +993,74 @@ export function createDefaultLayer(type, overrides = {}) {
     },
   };
 
-  if (type === 'three3d') {
+  if (normalizedType === 'rig3d') {
+    const poseId = overrides.pose || 'hero-idle';
+    const preset = CHARACTER_POSE_PRESETS.find((p) => p.id === poseId) || CHARACTER_POSE_PRESETS[0];
+    const mergedJoints = resolveCharacterPoseJoints(poseId, overrides.joints);
     return {
       ...base,
-      name: '3D Studio World',
-      x: 0,
-      y: 0,
-      width: 1920,
-      height: 1080,
-      scenePreset: 'cyber-arena',
-      accentColor: '#00d8ff',
-      secondaryColor: '#ff2a85',
-      skyColor: '#090d1c',
-      cameraAngle: 0.35,
-      cameraHeight: 4.2,
-      cameraDistance: 13.5,
-      cameraTargetX: 0,
-      cameraTargetY: 2.2,
-      fov: 46,
-      exposure: 1.25,
-      fogDensity: 0.022,
-      seed: 42,
+      name: 'Personaggio 3D Posabile',
+      x: 1020,
+      y: 90,
+      width: 820,
+      height: 980,
+      pose: poseId,
+      joints: mergedJoints,
+      expression: 'happy',
+      outfit: 'jacket',
+      hat: 'none',
+      eyewear: 'none',
+      rightProp: 'none',
+      leftProp: 'none',
+      robloxUser: '',
+      skinColor: '#f5cd30',
+      shirtColor: '#0ea5e9',
+      shirtAccent: '#38bdf8',
+      pantsColor: '#1e293b',
+      shoeColor: '#0f172a',
+      hatColor: '#facc15',
+      propColor: '#22c55e',
+      yaw: preset?.yaw ?? -0.34,
+      pitch: preset?.pitch ?? 0.06,
+      roll: 0,
+      zoom: 1.05,
+      exposure: 1.06,
+      bloomStrength: 0.16,
+      rimLightColor: '#38e8ff',
+      rimLight2Color: '#facc15',
+      rimLightSize: 18,
+      strokeWidth: 7,
+      strokeColor: '#ffffff',
+      shadow: {
+        enabled: true,
+        color: 'rgba(0,0,0,0.72)',
+        blur: 32,
+        offsetX: 0,
+        offsetY: 18,
+      },
       ...overrides,
+      joints: mergedJoints,
+      type: 'rig3d',
     };
   }
 
-  if (type === 'prop3d') {
+  if (normalizedType === 'model3d') {
     return {
       ...base,
-      name: '3D Roblox Prop',
+      name: '3D Model (.GLB/.OBJ)',
       x: 1080,
-      y: 220,
-      width: 560,
-      height: 560,
-      propType: 'pet-dragon',
-      primaryColor: '#38bdf8',
+      y: 200,
+      width: 620,
+      height: 620,
+      primaryColor: '#cbd5e1',
       accentColor: '#facc15',
-      secondaryColor: '#a855f7',
-      yaw: 0.48,
-      pitch: 0.22,
+      yaw: 0.45,
+      pitch: 0.2,
       roll: 0,
       zoom: 1.05,
-      metalness: 0.35,
-      exposure: 1.32,
+      metalness: 0.25,
+      exposure: 1.3,
+      bloomStrength: 0.45,
       rimLightColor: '#38e8ff',
       rimLightSize: 22,
       modelUrl: '',
@@ -365,32 +1073,35 @@ export function createDefaultLayer(type, overrides = {}) {
         offsetY: 20,
       },
       ...overrides,
+      type: 'model3d',
     };
   }
 
-  if (type === 'image') {
+  if (normalizedType === 'image') {
     return {
       ...base,
-      name: 'Roblox Avatar',
+      name: 'Image / Roblox Asset',
       x: 1040,
       y: 90,
       width: 820,
       height: 920,
       src: '',
-      robloxUser: 'KreekCraft',
+      robloxUser: '',
       robloxType: 'full',
       robloxGameId: '',
       robloxAssetId: '',
       objectFit: 'contain',
       borderRadius: 0,
-      brightness: 1.06,
-      contrast: 1.12,
-      saturate: 1.18,
+      brightness: 1.04,
+      contrast: 1.08,
+      saturate: 1.12,
       hueRotate: 0,
-      rimLightColor: '#38e8ff',
-      rimLightSize: 28,
+      rimLightColor: '',
+      rimLightSize: 0,
+      rimLightAngle: -28,
       rimLight2Color: '',
       rimLight2Size: 0,
+      contactShadow: false,
       bottomFade: 0,
       strokeWidth: 0,
       strokeColor: '#ffffff',
@@ -405,42 +1116,49 @@ export function createDefaultLayer(type, overrides = {}) {
     };
   }
 
-  if (type === 'text') {
+  if (normalizedType === 'text') {
     return {
       ...base,
       name: '3D Title',
-      x: 90,
-      y: 190,
-      width: 980,
-      height: 260,
+      x: 86,
+      y: 220,
+      width: 960,
+      height: 320,
       rotation: -4,
       text: 'NEW UPDATE',
       fontFamily: 'Lilita One',
       fontSize: 168,
       fontWeight: 900,
       letterSpacing: 2,
-      lineHeight: 0.92,
+      lineHeight: 0.94,
       align: 'left',
       uppercase: true,
       fillStart: '#fff8c5',
       fillMid: '#ffcb2b',
       fillEnd: '#ff6b00',
+      fillPattern: 'gradient',
+      accentColor: '#38e8ff',
       strokeColor: '#0a0c14',
       strokeWidth: 18,
-      outerStrokeWidth: 0,
+      outerStrokeWidth: 5,
       outerStrokeColor: '#ffffff',
-      extrudeDepth: 12,
-      extrudeColor: '#0a0c14',
+      extrudeDepth: 14,
+      extrudeColor: '#2d1202',
+      extrudeAngle: 78,
       skewX: -6,
       perspectiveTilt: 0,
+      warpType: 'arch',
+      warpAmount: 0.16,
       glossy: true,
-      glowColor: 'rgba(255, 165, 0, 0.45)',
-      glowBlur: 26,
+      innerBevel: true,
+      sparkles: true,
+      glowColor: 'rgba(255, 165, 0, 0.5)',
+      glowBlur: 28,
       ...overrides,
     };
   }
 
-  if (type === 'badge') {
+  if (normalizedType === 'badge') {
     return {
       ...base,
       name: 'Update Badge',
@@ -449,8 +1167,8 @@ export function createDefaultLayer(type, overrides = {}) {
       width: 440,
       height: 92,
       rotation: -5,
-      text: 'UPDATE 14',
-      badgeStyle: 'slanted', // 'pill' | 'slanted' | 'ribbon' | 'burst'
+      text: 'UPDATE 15',
+      badgeStyle: 'slanted',
       bgStart: '#ff4b5c',
       bgEnd: '#b91c1c',
       textColor: '#ffffff',
@@ -469,7 +1187,7 @@ export function createDefaultLayer(type, overrides = {}) {
     };
   }
 
-  if (type === 'shape') {
+  if (normalizedType === 'shape') {
     return {
       ...base,
       name: 'GFX Callout',
@@ -498,10 +1216,10 @@ export function createDefaultLayer(type, overrides = {}) {
     };
   }
 
-  if (type === 'frame') {
+  if (normalizedType === 'frame') {
     return {
       ...base,
-      name: 'Cinematic Frame',
+      name: 'Readability Fade',
       x: 0,
       y: 0,
       width: 1920,
@@ -516,7 +1234,7 @@ export function createDefaultLayer(type, overrides = {}) {
     };
   }
 
-  if (type === 'vfx') {
+  if (normalizedType === 'vfx') {
     return {
       ...base,
       name: 'Cinematic VFX',
@@ -535,15 +1253,15 @@ export function createDefaultLayer(type, overrides = {}) {
     };
   }
 
-  if (type === 'code') {
+  if (normalizedType === 'code') {
     return {
       ...base,
-      name: 'Custom Code Layer',
+      name: 'Custom Visual Layer',
       x: 240,
       y: 240,
       width: 520,
       height: 220,
-      html: `<div style="width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:linear-gradient(135deg,#1e293b,#0f172a);border:3px solid #38bdf8;border-radius:20px;color:#fff;font-family:'Montserrat',sans-serif;font-weight:900;font-size:42px;letter-spacing:2px;box-shadow:0 16px 40px rgba(0,0,0,.6);">CUSTOM LAYER</div>`,
+      html: `<svg viewBox="0 0 520 220" width="100%" height="100%" xmlns="http://www.w3.org/2000/svg"><rect x="6" y="6" width="508" height="208" rx="22" fill="#0f172a" stroke="#38bdf8" stroke-width="6"/><text x="260" y="124" text-anchor="middle" fill="#ffffff" font-family="Lilita One, Impact, sans-serif" font-size="48">CUSTOM VISUAL</text></svg>`,
       css: '',
       ...overrides,
     };
@@ -556,17 +1274,28 @@ export function normalizeScene(raw, fallbackWidth = 1920, fallbackHeight = 1080)
   if (!raw || typeof raw !== 'object') return null;
   const width = Math.max(256, Math.min(3840, Math.round(Number(raw.width) || fallbackWidth)));
   const height = Math.max(256, Math.min(3840, Math.round(Number(raw.height) || fallbackHeight)));
+
   const layers = Array.isArray(raw.layers)
-    ? raw.layers.map((l, idx) => {
-        const type = l?.type || 'text';
-        const defaults = createDefaultLayer(type);
-        return {
-          ...defaults,
-          ...l,
-          id: l?.id || uid(type || `l${idx}`),
-          shadow: { ...defaults.shadow, ...(l?.shadow || {}) },
-        };
-      })
+    ? raw.layers
+        .filter((l) => {
+          if (!l || typeof l !== 'object') return false;
+          // Drop removed pre-made procedural 3D layers cleanly so legacy scenes never crash
+          if (l.type === 'three3d' || l.type === 'avatar3d') return false;
+          if (l.type === 'prop3d' && !l.modelUrl) return false;
+          return true;
+        })
+        .map((l, idx) => {
+          const type = l.type === 'prop3d' ? 'model3d' : l.type || 'text';
+          const defaults = createDefaultLayer(type, type === 'rig3d' ? { pose: l.pose, joints: l.joints } : {});
+          return {
+            ...defaults,
+            ...l,
+            type,
+            id: l.id || uid(type || `l${idx}`),
+            shadow: { ...defaults.shadow, ...(l.shadow || {}) },
+            ...(type === 'rig3d' ? { joints: resolveCharacterPoseJoints(l.pose || defaults.pose, l.joints) } : {}),
+          };
+        })
     : [];
 
   return {
@@ -585,9 +1314,15 @@ export function normalizeScene(raw, fallbackWidth = 1920, fallbackHeight = 1080)
       preset: raw.colorGrade?.preset || 'none',
       contrast: Number(raw.colorGrade?.contrast ?? 1),
       saturate: Number(raw.colorGrade?.saturate ?? 1),
+      vibrance: Number(raw.colorGrade?.vibrance ?? 0),
       brightness: Number(raw.colorGrade?.brightness ?? 1),
       warmth: Number(raw.colorGrade?.warmth ?? 0),
       vignette: Number(raw.colorGrade?.vignette ?? 0),
+      bloom: Number(raw.colorGrade?.bloom ?? 0),
+      chromatic: Number(raw.colorGrade?.chromatic ?? 0),
+      grain: Number(raw.colorGrade?.grain ?? 0),
+      shadowTint: raw.colorGrade?.shadowTint || '',
+      highlightTint: raw.colorGrade?.highlightTint || '',
     },
     layers,
   };
@@ -604,6 +1339,9 @@ function scaleStyleProps(layer, scale) {
   }
   if (typeof next.strokeWidth === 'number' && next.strokeWidth > 0) {
     next.strokeWidth = Math.max(2, Math.round(next.strokeWidth * scale));
+  }
+  if (typeof next.outerStrokeWidth === 'number' && next.outerStrokeWidth > 0) {
+    next.outerStrokeWidth = Math.max(1, Math.round(next.outerStrokeWidth * scale));
   }
   if (typeof next.extrudeDepth === 'number' && next.extrudeDepth > 0) {
     next.extrudeDepth = Math.max(2, Math.round(next.extrudeDepth * scale));
@@ -628,10 +1366,6 @@ function scaleStyleProps(layer, scale) {
   return next;
 }
 
-/**
- * Smart aspect-ratio reflow so switching between 16:9, 1:1 Game Icon, 1280x720, and 9:16 Vertical
- * preserves composition balance and NEVER pushes elements off-canvas or breaks typography.
- */
 export function reflowSceneToSize(scene, nextWidth, nextHeight) {
   if (!scene) return scene;
   const oldW = Math.max(1, Number(scene.width) || 1920);
@@ -655,17 +1389,17 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
 
     const isOverscanVfx =
       layer.type === 'vfx' &&
-      (layer.fxType === 'speedlines' || layer.fxType === 'sunburst') &&
+      (layer.fxType === 'speedlines' || layer.fxType === 'sunburst' || layer.fxType === 'god-rays') &&
       (lw >= oldW * 0.9 || lh >= oldH * 0.9);
 
     const isFullBleed =
-      layer.type === 'three3d' ||
       layer.type === 'frame' ||
+      (layer.type === 'image' && layer.objectFit === 'cover' && lw >= oldW * 0.85 && lh >= oldH * 0.85) ||
       (layer.type === 'vfx' && lw >= oldW * 0.72 && lh >= oldH * 0.72);
 
     if (isOverscanVfx) {
-      const padX = Math.round(newW * 0.14);
-      const padY = Math.round(newH * 0.14);
+      const padX = Math.round(newW * 0.1);
+      const padY = Math.round(newH * 0.1);
       return {
         ...layer,
         x: -padX,
@@ -685,7 +1419,6 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
       };
     }
 
-    // Same aspect ratio (e.g. 1920x1080 <-> 1280x720): pure crisp proportional scale
     if (sameOrientation) {
       const u = Math.min(scaleX, scaleY);
       const styled = scaleStyleProps(layer, u);
@@ -705,27 +1438,18 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
     const isWideToSquare = oldRatio > 1.2 && newRatio >= 0.75 && newRatio <= 1.25;
 
     let sizeScale = Math.min(scaleX, scaleY);
-    if (isWideToSquare) {
-      sizeScale = Math.min(scaleX, scaleY) * 1.15;
-    } else if (isWideToVertical) {
-      sizeScale = (newW / oldW) * 1.38;
-    } else if (isVerticalToWide) {
-      sizeScale = (newH / oldH) * 0.92;
-    }
+    if (isWideToSquare) sizeScale = Math.min(scaleX, scaleY) * 1.15;
+    else if (isWideToVertical) sizeScale = (newW / oldW) * 1.38;
+    else if (isVerticalToWide) sizeScale = (newH / oldH) * 0.92;
 
     let w = Math.max(36, Math.round(lw * sizeScale));
     let h = Math.max(26, Math.round(lh * sizeScale));
 
-    // Cap dimensions cleanly inside new canvas
     const maxW = Math.round(newW * 0.92);
     const maxH = Math.round(newH * 0.9);
     let extraShrink = 1;
-    if (w > maxW) {
-      extraShrink = Math.min(extraShrink, maxW / w);
-    }
-    if (h > maxH) {
-      extraShrink = Math.min(extraShrink, maxH / h);
-    }
+    if (w > maxW) extraShrink = Math.min(extraShrink, maxW / w);
+    if (h > maxH) extraShrink = Math.min(extraShrink, maxH / h);
     if (extraShrink < 1) {
       w = Math.max(36, Math.round(w * extraShrink));
       h = Math.max(26, Math.round(h * extraShrink));
@@ -737,7 +1461,6 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
     let alignOverride = undefined;
 
     if (isWideToVertical) {
-      // Split-screen horizontal -> stacked vertical composition (Title top, Hero Avatar bottom)
       if (cxNorm < 0.52) {
         nextCx = newW * 0.5;
         nextCy = clamp(cyNorm * 0.52, 0.08, 0.48) * newH;
@@ -747,7 +1470,6 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
         nextCy = clamp(0.5 + cyNorm * 0.44, 0.52, 0.9) * newH;
       }
     } else if (isVerticalToWide) {
-      // Stacked vertical -> split horizontal composition
       if (cyNorm < 0.48) {
         nextCx = newW * 0.28;
         nextCy = clamp(cyNorm * 1.65, 0.14, 0.82) * newH;
@@ -757,8 +1479,7 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
         nextCy = newH * 0.52;
       }
     } else if (isWideToSquare) {
-      // Wide 16:9 -> Square 1:1 icon: pull elements gently toward center so nothing clips
-      if (layer.type === 'image') {
+      if (layer.type === 'image' || layer.type === 'model3d' || layer.type === 'rig3d') {
         nextCx = clamp(cxNorm, 0.28, 0.72) * newW;
         nextCy = clamp(cyNorm, 0.26, 0.72) * newH;
       } else {
@@ -770,28 +1491,16 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
     let x = Math.round(nextCx - w / 2);
     let y = Math.round(nextCy - h / 2);
 
-    // Keep layer safely visible within canvas (allow slight bleed on large images/glows)
-    const allowBleedX = layer.type === 'image' || layer.type === 'vfx' ? Math.round(w * 0.18) : Math.round(newW * 0.02);
-    const allowBleedY = layer.type === 'image' || layer.type === 'vfx' ? Math.round(h * 0.18) : Math.round(newH * 0.02);
+    const allowBleedX = layer.type === 'image' || layer.type === 'model3d' || layer.type === 'rig3d' || layer.type === 'vfx' ? Math.round(w * 0.18) : Math.round(newW * 0.02);
+    const allowBleedY = layer.type === 'image' || layer.type === 'model3d' || layer.type === 'rig3d' || layer.type === 'vfx' ? Math.round(h * 0.18) : Math.round(newH * 0.02);
     x = clamp(x, -allowBleedX, Math.max(-allowBleedX, newW - w + allowBleedX));
     y = clamp(y, -allowBleedY, Math.max(-allowBleedY, newH - h + allowBleedY));
 
     const styled = scaleStyleProps(layer, sizeScale);
     if (alignOverride) styled.align = alignOverride;
 
-    return {
-      ...styled,
-      x,
-      y,
-      width: w,
-      height: h,
-    };
+    return { ...styled, x, y, width: w, height: h };
   });
 
-  return {
-    ...scene,
-    width: newW,
-    height: newH,
-    layers,
-  };
+  return { ...scene, width: newW, height: newH, layers };
 }

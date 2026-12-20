@@ -93,12 +93,14 @@ BLOXTHUMB_BRIDGE_URL = "${effectiveBridge}"`;
   }
 }`;
 
-  const cliExamples = `# Orientamento + composizione 3D con Prop PBR in 1 comando
+  const cliExamples = `# Orientamento + carica screenshot/render o modello .GLB/.OBJ
 node "${cliPath}" guide
-node "${cliPath}" compose --title "MYTHIC PETS" --world floating-island --hero Builderman --prop pet-dragon --badge "10X LUCK"
+node "${cliPath}" image ./backdrop.png --backdrop
+node "${cliPath}" model ./hero.glb --slot hero-right
+node "${cliPath}" avatar TanqR --slot hero-right --add
 
-# Aggiungi Item UGC ufficiale Roblox + Audit ASCII + Guided Vision
-node "${cliPath}" asset dominus --slot prop-corner
+# Allinea testi sui pixel reali (visualBounds!) + Vision guidata
+node "${cliPath}" layer align subtitle-id --rel title-id --relation below --gap 14
 node "${cliPath}" audit
 node "${cliPath}" render --guides --out .bloxthumb/guided.png
 node "${cliPath}" export --name final-thumb`;
@@ -229,21 +231,21 @@ node "${cliPath}" export --name final-thumb`;
         )}
       </div>
 
-      {/* Capabilities summary (v5.0 — 23 MCP tools + Resources + Prompts) */}
+      {/* Capabilities summary (v7.0 Agent-First — Real Visual Bounds) */}
       <div className="agent-tools-grid">
         {[
           'get_guide',
-          'compose_scene',
-          'add_3d_prop',
-          'fetch_roblox_asset',
-          'audit_scene (ASCII)',
+          'add_image_file',
+          'add_model_file (.GLB/.OBJ)',
+          'generate_image',
+          'align_layer (real pixels)',
+          'audit_scene (visualBounds)',
           'autofix_scene',
           'batch_edit',
-          'align_layer',
           'fetch_roblox_avatar',
-          'fetch_roblox_game',
+          'fetch_roblox_asset',
           'snapshot',
-          'render_preview (+guides)',
+          'render_preview (+tight guides)',
           'export_thumbnail',
         ].map((t) => (
           <span key={t} className="tool-chip">

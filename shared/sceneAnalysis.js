@@ -1,10 +1,13 @@
 /**
- * BloxThumb Studio — Spatial Layout Analyzer & Roblox CTR Auditor
+ * BloxThumb Studio v7 — Real-Pixel Spatial Layout Analyzer & Roblox CTR Auditor
  *
- * Gives both AI Agents (MCP/CLI/Chat) and human creators deterministic spatial
- * awareness: bounding-box quadrant mapping, overlap detection, Roblox Discover
- * UI safe-zone checks, text readability estimation, z-order linting, and 1-click auto-fix.
+ * Uses REAL tight `visualBounds` (pixel-alpha bounds measured by the live browser renderer,
+ * with exact mathematical fallback estimation when headless) instead of oversized transparent
+ * container boxes! This gives both external AI agents (MCP/CLI) and human creators
+ * pixel-accurate positioning, collision checks, safe-zone checks, and relative alignment.
  */
+
+import { resolveLayerVisualBounds } from './visualBoundsEstimator.js';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -26,25 +29,31 @@ function classifyZone(cxNorm, cyNorm, isFullBleed) {
   return `${vert}-${horiz}`;
 }
 
+function isFullBleedBackdropImage(layer, sceneW, sceneH) {
+  if (layer.type !== 'image') return false;
+  return (
+    (layer.objectFit === 'cover' || (!layer.robloxUser && !layer.robloxAssetId && !layer.robloxGameId)) &&
+    Number(layer.width) >= sceneW * 0.85 &&
+    Number(layer.height) >= sceneH * 0.85
+  );
+}
+
 function classifyRole(layer, sceneW, sceneH) {
-  const fullBleed =
-    layer.type === 'three3d' ||
-    layer.type === 'frame' ||
-    (layer.type === 'vfx' && layer.width >= sceneW * 0.7 && layer.height >= sceneH * 0.7);
-  if (layer.type === 'three3d') return 'backdrop-3d';
-  if (layer.type === 'prop3d') return 'hero-prop-3d';
+  const fullBleedVfx = layer.type === 'vfx' && layer.width >= sceneW * 0.7 && layer.height >= sceneH * 0.7;
+  if (isFullBleedBackdropImage(layer, sceneW, sceneH)) return 'backdrop-image';
+  if (layer.type === 'rig3d') return 'character-3d';
+  if (layer.type === 'model3d') return 'model-3d';
   if (layer.type === 'frame') return 'readability-frame';
-  if (layer.type === 'vfx') return fullBleed ? 'atmosphere-vfx' : 'focal-vfx';
+  if (layer.type === 'vfx') return fullBleedVfx ? 'atmosphere-vfx' : 'focal-vfx';
   if (layer.type === 'image') return 'subject-hero';
   if (layer.type === 'text') return 'headline-text';
   if (layer.type === 'badge') return 'callout-badge';
   if (layer.type === 'shape') return 'graphic-callout';
-  return 'custom-code';
+  return 'custom-visual';
 }
 
-function buildVisualAsciiGrid(visibleLayers, W, H, cols = 16, rows = 9) {
+function buildVisualAsciiGrid(visibleEntries, W, H, cols = 16, rows = 9) {
   const grid = Array.from({ length: rows }, () => Array(cols).fill('.'));
-  // Mark Roblox Discover UI bottom danger corners with 'r'
   for (let r = 0; r < rows; r++) {
     const cy = ((r + 0.5) / rows) * H;
     if (cy >= H * 0.84) {
@@ -55,44 +64,101 @@ function buildVisualAsciiGrid(visibleLayers, W, H, cols = 16, rows = 9) {
     }
   }
 
-  const symbolFor = (type) => {
-    if (type === 'text') return 'T';
-    if (type === 'badge') return 'B';
-    if (type === 'image') return 'H';
-    if (type === 'prop3d') return 'P';
-    if (type === 'shape') return 'S';
-    if (type === 'code') return 'C';
+  const symbolFor = (entry) => {
+    if (entry.role === 'backdrop-image' || entry.role === 'readability-frame' || entry.role === 'atmosphere-vfx') return null;
+    if (entry.layer.type === 'text') return 'T';
+    if (entry.layer.type === 'badge') return 'B';
+    if (entry.layer.type === 'image' || entry.layer.type === 'rig3d') return 'H';
+    if (entry.layer.type === 'model3d') return 'M';
+    if (entry.layer.type === 'shape') return 'S';
+    if (entry.layer.type === 'code') return 'C';
     return null;
   };
 
-  for (const l of visibleLayers) {
-    const sym = symbolFor(l.type);
+  for (const entry of visibleEntries) {
+    const sym = symbolFor(entry);
     if (!sym) continue;
+    const vb = entry.vb;
     for (let r = 0; r < rows; r++) {
       const cy = ((r + 0.5) / rows) * H;
-      if (cy < l.y || cy > l.y + l.height) continue;
+      if (cy < vb.y || cy > vb.bottom) continue;
       for (let c = 0; c < cols; c++) {
         const cx = ((c + 0.5) / cols) * W;
-        if (cx < l.x || cx > l.x + l.width) continue;
+        if (cx < vb.x || cx > vb.right) continue;
         const cur = grid[r][c];
         if (cur === '.' || cur === 'r') {
           grid[r][c] = cur === 'r' && (sym === 'T' || sym === 'B') ? '!' : sym;
         } else if ((cur === 'T' || cur === 'B') && (sym === 'T' || sym === 'B')) {
           grid[r][c] = '!';
         } else if (sym === 'T' || sym === 'B') {
-          grid[r][c] = cur === 'H' ? '*' : sym;
+          grid[r][c] = cur === 'H' || cur === 'M' ? '*' : sym;
         }
       }
     }
   }
 
   return {
-    legend: '. = backdrop, T = title, B = badge, H = hero/avatar, P = 3D prop, S = shape, r = Roblox UI corner, * = text over hero, ! = collision/danger',
+    legend: '. = backdrop, T = title (ink), B = badge, H = hero/image (ink), M = .GLB/.OBJ 3D, S = shape, C = custom SVG/HTML, r = Roblox UI corner, * = text over subject, ! = collision/danger',
     rows: grid.map((row) => row.join('')),
   };
 }
 
-export function analyzeSceneLayout(scene) {
+/**
+ * Computes new (x, y) for `layer` so its REAL `visualBounds` align cleanly
+ * relative to `targetLayer`'s REAL `visualBounds` with exact pixel `gap`.
+ */
+export function computeRelativeAlignment(layer, targetLayer, relation, gap = 16, liveVisualBounds = null) {
+  const vb = resolveLayerVisualBounds(layer, liveVisualBounds);
+  const tb = resolveLayerVisualBounds(targetLayer, liveVisualBounds);
+  const g = Number(gap) || 0;
+
+  let dx = 0;
+  let dy = 0;
+
+  switch (relation) {
+    case 'below':
+      dy = tb.bottom + g - vb.y;
+      break;
+    case 'above':
+      dy = tb.y - g - vb.bottom;
+      break;
+    case 'right-of':
+      dx = tb.right + g - vb.x;
+      break;
+    case 'left-of':
+      dx = tb.x - g - vb.right;
+      break;
+    case 'align-left':
+      dx = tb.x - vb.x;
+      break;
+    case 'align-right':
+      dx = tb.right - vb.right;
+      break;
+    case 'align-center-x':
+      dx = tb.cx - vb.cx;
+      break;
+    case 'align-top':
+      dy = tb.y - vb.y;
+      break;
+    case 'align-bottom':
+      dy = tb.bottom - vb.bottom;
+      break;
+    case 'align-center-y':
+      dy = tb.cy - vb.cy;
+      break;
+    default:
+      break;
+  }
+
+  return {
+    x: Math.round((Number(layer.x) || 0) + dx),
+    y: Math.round((Number(layer.y) || 0) + dy),
+    dx: Math.round(dx),
+    dy: Math.round(dy),
+  };
+}
+
+export function analyzeSceneLayout(scene, liveVisualBounds = null) {
   if (!scene || typeof scene !== 'object') {
     return {
       score: 0,
@@ -121,7 +187,6 @@ export function analyzeSceneLayout(scene) {
   const safeMarginX = Math.round(W * 0.04);
   const safeMarginY = Math.round(H * 0.05);
 
-  // Roblox Discover bottom-left (players/rating) & bottom-right (badge/icon) danger corners
   const dangerBottomLeft = {
     x: 0,
     y: Math.round(H * 0.84),
@@ -145,17 +210,37 @@ export function analyzeSceneLayout(scene) {
       ? '9:16'
       : `${W}:${H}`;
 
-  const layerMap = layers.map((l, idx) => {
+  const entries = layers.map((l, idx) => {
     const x = Math.round(Number(l.x) || 0);
     const y = Math.round(Number(l.y) || 0);
     const width = Math.max(1, Math.round(Number(l.width) || 100));
     const height = Math.max(1, Math.round(Number(l.height) || 100));
-    const cx = Math.round(x + width / 2);
-    const cy = Math.round(y + height / 2);
     const role = classifyRole(l, W, H);
     const isFullBleed =
-      role === 'backdrop-3d' || role === 'readability-frame' || role === 'atmosphere-vfx';
-    const visibleArea = rectIntersect({ x, y, width, height }, { x: 0, y: 0, width: W, height: H });
+      role === 'backdrop-image' || role === 'readability-frame' || role === 'atmosphere-vfx';
+    const vb = isFullBleed
+      ? {
+          x,
+          y,
+          width,
+          height,
+          right: x + width,
+          bottom: y + height,
+          cx: Math.round(x + width * 0.5),
+          cy: Math.round(y + height * 0.5),
+          padding: { left: 0, top: 0, right: 0, bottom: 0 },
+          wastedPaddingPct: 0,
+          source: 'box',
+        }
+      : resolveLayerVisualBounds(l, liveVisualBounds);
+
+    return { layer: l, idx, role, isFullBleed, box: { x, y, width, height, right: x + width, bottom: y + height }, vb };
+  });
+
+  const visibleEntries = entries.filter((e) => e.layer.visible !== false);
+
+  const layerMap = entries.map(({ layer: l, idx, role, isFullBleed, box, vb }) => {
+    const visibleArea = rectIntersect(vb, { x: 0, y: 0, width: W, height: H });
     return {
       index: idx,
       id: l.id,
@@ -164,12 +249,36 @@ export function analyzeSceneLayout(scene) {
       visible: l.visible !== false,
       locked: Boolean(l.locked),
       role,
-      zone: classifyZone(cx / W, cy / H, isFullBleed),
-      bounds: { x, y, width, height, right: x + width, bottom: y + height, cx, cy },
+      zone: classifyZone(vb.cx / W, vb.cy / H, isFullBleed),
+      // Primary spatial bounds = REAL tight visible pixels (NOT bloated empty container box!)
+      visualBounds: {
+        x: vb.x,
+        y: vb.y,
+        width: vb.width,
+        height: vb.height,
+        right: vb.right,
+        bottom: vb.bottom,
+        cx: vb.cx,
+        cy: vb.cy,
+        source: vb.source,
+      },
+      bounds: {
+        x: vb.x,
+        y: vb.y,
+        width: vb.width,
+        height: vb.height,
+        right: vb.right,
+        bottom: vb.bottom,
+        cx: vb.cx,
+        cy: vb.cy,
+      },
+      box,
+      padding: vb.padding,
+      wastedPaddingPct: vb.wastedPaddingPct,
       coveragePct: Math.round((visibleArea / (W * H)) * 100),
       ...(l.type === 'text' || l.type === 'badge' ? { text: l.text } : {}),
-      ...(l.type === 'three3d' ? { scenePreset: l.scenePreset } : {}),
-      ...(l.type === 'prop3d' ? { propType: l.propType } : {}),
+      ...(l.type === 'model3d' ? { modelFormat: l.modelFormat, hasModel: Boolean(l.modelUrl) } : {}),
+      ...(l.type === 'rig3d' ? { pose: l.pose, expression: l.expression, hat: l.hat, rightProp: l.rightProp, robloxUser: l.robloxUser } : {}),
       ...(l.type === 'image' ? { robloxUser: l.robloxUser, robloxGameId: l.robloxGameId, robloxAssetId: l.robloxAssetId } : {}),
     };
   });
@@ -198,47 +307,41 @@ export function analyzeSceneLayout(scene) {
           message: 'Canvas is blank (0 visible layers).',
           layerIds: [],
           suggestion:
-            'Use bloxthumb_compose_scene (fastest), bloxthumb_apply_template, or add a three3d world + hero image + 3D text.',
+            'Add a backdrop screenshot/image (bloxthumb_add_image_file / bloxthumb_generate_image / code SVG), a Roblox avatar or .GLB/.OBJ model, and a bold 3D title.',
         },
       ],
       checklist: {
-        has3dWorld: false,
+        hasBackdrop: false,
         hasHeroSubject: false,
         hasHeadline: false,
         hasVfx: false,
         hasReadabilityFrame: false,
-        hasColorGrade: scene.colorGrade?.preset && scene.colorGrade.preset !== 'none',
+        hasColorGrade: Boolean(scene.colorGrade?.preset && scene.colorGrade.preset !== 'none'),
       },
     };
   }
 
-  const has3dWorld = visibleLayers.some((l) => l.type === 'three3d');
-  const hasHeroSubject = visibleLayers.some((l) => l.type === 'image' || l.type === 'prop3d' || l.type === 'code');
+  const hasBackdrop =
+    visibleEntries.some((e) => e.role === 'backdrop-image' || (e.layer.type === 'code' && e.box.width >= W * 0.7 && e.box.height >= H * 0.7)) ||
+    Boolean(scene.background?.type === 'gradient' && scene.background?.gradient);
+  const hasHeroSubject = visibleEntries.some(
+    (e) => e.role === 'subject-hero' || e.role === 'character-3d' || e.role === 'model-3d' || e.role === 'custom-visual'
+  );
   const hasHeadline = visibleLayers.some((l) => l.type === 'text' && (l.text || '').trim().length > 0);
   const hasVfx = visibleLayers.some((l) => l.type === 'vfx');
   const hasReadabilityFrame = visibleLayers.some(
-    (l) => l.type === 'frame' && ['side-fade-left', 'bottom-fade', 'spotlight'].includes(l.frameType)
+    (l) => l.type === 'frame' && ['side-fade-left', 'side-fade-right', 'bottom-fade', 'spotlight'].includes(l.frameType)
   );
   const hasColorGrade = Boolean(scene.colorGrade?.preset && scene.colorGrade.preset !== 'none');
 
-  if (!has3dWorld) {
-    score -= 8;
-    issues.push({
-      code: 'NO_3D_WORLD',
-      severity: 'tip',
-      message: 'No Three.js 3D world backdrop detected.',
-      layerIds: [],
-      suggestion: 'Add a three3d layer at z:0 for studio depth and lighting instead of a flat background.',
-    });
-  }
   if (!hasHeroSubject) {
     score -= 10;
     issues.push({
       code: 'NO_HERO_SUBJECT',
       severity: 'warning',
-      message: 'No focal subject (Roblox 3D Avatar, Game Icon, or PNG render) found.',
+      message: 'No focal subject (Roblox avatar, PNG/screenshot cutout, .GLB/.OBJ model, or custom SVG) found.',
       layerIds: [],
-      suggestion: 'Add a Roblox avatar with bloxthumb_fetch_roblox_avatar or import a PNG render.',
+      suggestion: 'Import a Roblox avatar (bloxthumb_fetch_roblox_avatar), local image (bloxthumb_add_image_file), .GLB/.OBJ model, or bespoke SVG code layer.',
     });
   }
   if (!hasHeadline) {
@@ -251,42 +354,30 @@ export function analyzeSceneLayout(scene) {
       suggestion: 'Add a bold 2-4 word 3D text title so the thumbnail communicates the hook at Discover size.',
     });
   }
-  if (has3dWorld && hasHeadline && !hasReadabilityFrame) {
-    score -= 5;
-    issues.push({
-      code: 'NO_READABILITY_FADE',
-      severity: 'tip',
-      message: 'Bright 3D background behind headline has no readability fade frame.',
-      layerIds: [],
-      suggestion:
-        'Add a frame layer (side-fade-left or bottom-fade) directly behind your text layer so typography pops at small Discover card size.',
-    });
-  }
 
-  // Z-order checks
   const firstTextIdx = layers.findIndex((l) => l.visible !== false && (l.type === 'text' || l.type === 'badge'));
-  const firstHeroIdx = layers.findIndex((l) => l.visible !== false && l.type === 'image');
 
-  layers.forEach((l, idx) => {
-    if (l.visible === false) return;
+  for (const entry of visibleEntries) {
+    const { layer: l, idx, vb, role } = entry;
 
-    if (l.type === 'three3d' && idx > 0) {
-      const belowNonBg = layers.slice(0, idx).some((b) => b.visible !== false && b.type !== 'three3d');
+    // Backdrop image should sit at z:0
+    if (role === 'backdrop-image' && idx > 0) {
+      const belowNonBg = visibleEntries.some((other) => other.idx < idx && other.role !== 'backdrop-image');
       if (belowNonBg) {
-        score -= 22;
+        score -= 20;
         issues.push({
-          code: 'WORLD_NOT_AT_BOTTOM',
+          code: 'BACKDROP_NOT_AT_BOTTOM',
           severity: 'error',
-          message: `3D World "${l.name}" (z:${idx}) is covering layers beneath it.`,
+          message: `Backdrop image "${l.name}" (z:${idx}) sits above other layers and covers them.`,
           layerIds: [l.id],
-          suggestion: `Reorder "${l.id}" to bottom (z:0) so avatars, VFX, and text render on top.`,
+          suggestion: `Reorder "${l.id}" to bottom (z:0).`,
         });
       }
     }
 
     if (
       l.type === 'frame' &&
-      ['side-fade-left', 'bottom-fade', 'spotlight'].includes(l.frameType) &&
+      ['side-fade-left', 'side-fade-right', 'bottom-fade', 'spotlight'].includes(l.frameType) &&
       firstTextIdx !== -1 &&
       idx > firstTextIdx
     ) {
@@ -300,12 +391,12 @@ export function analyzeSceneLayout(scene) {
       });
     }
 
-    // Bounds & edge clipping check for readable elements
+    // Bounds & edge clipping check using REAL tight visualBounds!
     if (l.type === 'text' || l.type === 'badge' || l.type === 'shape') {
-      const clippedLeft = l.x < -Math.round(W * 0.01);
-      const clippedTop = l.y < -Math.round(H * 0.01);
-      const clippedRight = l.x + l.width > W + Math.round(W * 0.01);
-      const clippedBottom = l.y + l.height > H + Math.round(H * 0.01);
+      const clippedLeft = vb.x < -Math.round(W * 0.01);
+      const clippedTop = vb.y < -Math.round(H * 0.01);
+      const clippedRight = vb.right > W + Math.round(W * 0.01);
+      const clippedBottom = vb.bottom > H + Math.round(H * 0.01);
       if (clippedLeft || clippedTop || clippedRight || clippedBottom) {
         score -= 14;
         const sides = [
@@ -317,133 +408,112 @@ export function analyzeSceneLayout(scene) {
         issues.push({
           code: 'ELEMENT_CLIPPED',
           severity: 'error',
-          message: `${l.type} "${l.name}" (${l.id}) clips past the ${sides.join('/')} canvas edge.`,
+          message: `${l.type} "${l.name}" (${l.id}) visible pixels clip past the ${sides.join('/')} canvas edge (visualBounds: ${vb.x},${vb.y} ${vb.width}×${vb.height}).`,
           layerIds: [l.id],
-          suggestion: `Move/shrink "${l.id}" inside safe margins (x: ${safeMarginX}..${W - safeMarginX}, y: ${safeMarginY}..${H - safeMarginY}).`,
+          suggestion: `Shift "${l.id}" so its visualBounds sit inside x:${safeMarginX}..${W - safeMarginX}, y:${safeMarginY}..${H - safeMarginY}.`,
         });
       }
 
-      // Roblox Discover UI corner danger zone check
-      const box = { x: l.x, y: l.y, width: l.width, height: l.height };
-      const area = Math.max(1, l.width * l.height);
-      const blHit = rectIntersect(box, dangerBottomLeft) / area;
-      const brHit = rectIntersect(box, dangerBottomRight) / area;
+      const area = Math.max(1, vb.width * vb.height);
+      const blHit = rectIntersect(vb, dangerBottomLeft) / area;
+      const brHit = rectIntersect(vb, dangerBottomRight) / area;
       if (blHit > 0.12 || brHit > 0.12) {
         score -= 8;
         issues.push({
           code: 'ROBLOX_UI_CORNER_OVERLAP',
           severity: 'warning',
-          message: `"${l.name}" (${l.id}) sits in a Roblox Discover UI corner (${blHit > brHit ? 'bottom-left' : 'bottom-right'}), where Roblox overlays icons/ratings.`,
+          message: `"${l.name}" (${l.id}) visible ink sits in a Roblox Discover UI corner (${blHit > brHit ? 'bottom-left' : 'bottom-right'}).`,
           layerIds: [l.id],
-          suggestion: `Shift "${l.id}" upward so bottom <= ${Math.round(H * 0.84)}.`,
+          suggestion: `Shift "${l.id}" upward so visualBounds.bottom <= ${Math.round(H * 0.84)}.`,
         });
       }
     }
 
-    // Text size & fit estimation
     if (l.type === 'text') {
       const rawText = (l.text || '').trim();
-      const lines = rawText.split(/\r?\n/).filter(Boolean);
-      const longestLine = lines.reduce((m, s) => Math.max(m, s.length), 0);
       const fontSize = Number(l.fontSize) || 120;
       const minReadable = Math.round(Math.min(W, H) * 0.065);
-
       if (fontSize < minReadable && rawText.length > 0) {
         score -= 8;
         issues.push({
           code: 'TEXT_TOO_SMALL',
           severity: 'warning',
-          message: `Text "${l.name}" (${l.id}) fontSize ${fontSize}px may be hard to read on mobile Roblox Discover cards.`,
+          message: `Text "${l.name}" (${l.id}) fontSize ${fontSize}px may be hard to read on mobile Discover cards.`,
           layerIds: [l.id],
           suggestion: `Increase fontSize to at least ${Math.round(minReadable * 1.4)}px or shorten the copy.`,
         });
       }
-
-      const estLineWidth = longestLine * fontSize * 0.56;
-      const estLinesWrapped = Math.max(lines.length, Math.ceil(estLineWidth / Math.max(1, l.width)));
-      const estTotalH = estLinesWrapped * fontSize * (l.lineHeight || 0.92);
-      if (estTotalH > l.height * 1.28) {
-        score -= 10;
-        issues.push({
-          code: 'TEXT_BOX_TIGHT',
-          severity: 'warning',
-          message: `Text "${l.name}" (${l.id}, "${rawText.slice(0, 24)}") likely overflows its ${l.width}×${l.height} box at ${fontSize}px.`,
-          layerIds: [l.id],
-          suggestion: `Increase width/height to ~${Math.min(W - safeMarginX * 2, Math.round(Math.max(l.width, estLineWidth * 1.06)))}×${Math.round(estTotalH * 1.1)} or reduce fontSize to ~${Math.round(fontSize * 0.82)}.`,
-        });
-      }
     }
 
-    // Empty image layer warning
     if (l.type === 'image' && !l.src && !l.robloxUser && !l.robloxGameId && !l.robloxAssetId) {
       score -= 10;
       issues.push({
         code: 'EMPTY_IMAGE_LAYER',
         severity: 'warning',
-        message: `Image layer "${l.name}" (${l.id}) has no robloxUser, robloxAssetId, robloxGameId, or src.`,
+        message: `Image layer "${l.name}" (${l.id}) has no src, robloxUser, robloxAssetId, or robloxGameId.`,
         layerIds: [l.id],
-        suggestion: `Set robloxUser (e.g. "TanqR"), robloxAssetId (e.g. "21070012"), robloxGameId, or remove "${l.id}".`,
+        suggestion: `Load an image via bloxthumb_add_image_file / bloxthumb_fetch_roblox_avatar or remove "${l.id}".`,
       });
     }
-  });
 
-  // Check severe overlaps between Text/Badge layers and Hero Image layers (face/body occlusion)
-  const textAndBadge = visibleLayers.filter((l) => l.type === 'text' || l.type === 'badge');
-  const heroImages = visibleLayers.filter((l) => l.type === 'image');
+    if (l.type === 'model3d' && !l.modelUrl) {
+      score -= 10;
+      issues.push({
+        code: 'EMPTY_MODEL3D_LAYER',
+        severity: 'warning',
+        message: `3D Model layer "${l.name}" (${l.id}) has no .GLB/.OBJ file loaded.`,
+        layerIds: [l.id],
+        suggestion: `Load a .GLB/.OBJ via bloxthumb_add_model_file or remove "${l.id}".`,
+      });
+    }
+  }
+
+  // Overlap checks using REAL tight visualBounds!
+  const textAndBadge = visibleEntries.filter((e) => e.layer.type === 'text' || e.layer.type === 'badge');
+  const heroSubjects = visibleEntries.filter((e) => e.role === 'subject-hero' || e.role === 'model-3d');
 
   for (const t of textAndBadge) {
-    const tBox = { x: t.x, y: t.y, width: t.width, height: t.height };
-    const tArea = Math.max(1, t.width * t.height);
-
-    for (const img of heroImages) {
-      // Focus on upper 55% of hero avatar (head/torso) where overlap hurts most
+    const tArea = Math.max(1, t.vb.width * t.vb.height);
+    for (const hero of heroSubjects) {
       const upperHero = {
-        x: img.x + img.width * 0.14,
-        y: img.y + img.height * 0.04,
-        width: img.width * 0.72,
-        height: img.height * 0.56,
+        x: hero.vb.x + hero.vb.width * 0.1,
+        y: hero.vb.y + hero.vb.height * 0.04,
+        width: hero.vb.width * 0.8,
+        height: hero.vb.height * 0.56,
       };
-      const inter = rectIntersect(tBox, upperHero);
+      const inter = rectIntersect(t.vb, upperHero);
       const overlapRatio = inter / Math.min(tArea, Math.max(1, upperHero.width * upperHero.height));
-      if (overlapRatio > 0.28) {
+      if (overlapRatio > 0.25) {
         score -= 12;
         issues.push({
-          code: 'TEXT_OVERLAPS_AVATAR_HEAD',
+          code: 'TEXT_OVERLAPS_SUBJECT',
           severity: 'warning',
-          message: `"${t.name}" (${t.id}) heavily overlaps the upper body/head of "${img.name}" (${img.id}) (${Math.round(overlapRatio * 100)}%).`,
-          layerIds: [t.id, img.id],
-          suggestion: `Separate horizontally (e.g. title on left x <= ${Math.round(W * 0.06)}, hero on right x >= ${Math.round(W * 0.52)}) or move text to bottom-center on 1:1 icons.`,
+          message: `"${t.layer.name}" (${t.layer.id}) overlaps the focal subject "${hero.layer.name}" (${hero.layer.id}) by ${Math.round(overlapRatio * 100)}% (measured on real visible pixels).`,
+          layerIds: [t.layer.id, hero.layer.id],
+          suggestion: `Use bloxthumb_align_layer with relativeTo="${hero.layer.id}" (left-of/right-of) or nudge x/y.`,
         });
       }
     }
   }
 
-  // Check text-on-text collisions
+  // Real pixel text-on-text collision check!
   for (let i = 0; i < textAndBadge.length; i++) {
     for (let j = i + 1; j < textAndBadge.length; j++) {
       const a = textAndBadge[i];
       const b = textAndBadge[j];
-      const inter = rectIntersect(
-        { x: a.x, y: a.y, width: a.width, height: a.height },
-        { x: b.x, y: b.y, width: b.width, height: b.height }
-      );
-      const minArea = Math.max(1, Math.min(a.width * a.height, b.width * b.height));
-      if (inter / minArea > 0.22) {
+      const inter = rectIntersect(a.vb, b.vb);
+      const minArea = Math.max(1, Math.min(a.vb.width * a.vb.height, b.vb.width * b.vb.height));
+      if (inter / minArea > 0.14) {
         score -= 14;
         issues.push({
           code: 'TEXT_COLLISION',
           severity: 'error',
-          message: `"${a.name}" (${a.id}) and "${b.name}" (${b.id}) collide (${Math.round((inter / minArea) * 100)}% overlap).`,
-          layerIds: [a.id, b.id],
-          suggestion: `Adjust y positions so "${b.id}" starts below "${a.id}" (y >= ${a.y + a.height + 16}).`,
+          message: `"${a.layer.name}" (${a.layer.id}) and "${b.layer.name}" (${b.layer.id}) visible pixels collide (${Math.round((inter / minArea) * 100)}% overlap).`,
+          layerIds: [a.layer.id, b.layer.id],
+          suggestion: `Align "${b.layer.id}" relativeTo="${a.layer.id}" relation="below" gap=16.`,
         });
       }
     }
-  }
-
-  // Bonus check: if avatar exists below 3D world (caught above, double check)
-  if (firstHeroIdx !== -1 && firstTextIdx !== -1 && layers.length > 0) {
-    // all good
   }
 
   score = clamp(Math.round(score), 0, 100);
@@ -454,6 +524,7 @@ export function analyzeSceneLayout(scene) {
     score,
     grade,
     readyForExport: !hasBlockingError && score >= 75,
+    boundsMode: visibleEntries.some((e) => e.vb.source === 'pixel') ? 'live-pixel-alpha' : 'estimated-ink',
     canvas: {
       width: W,
       height: H,
@@ -463,7 +534,7 @@ export function analyzeSceneLayout(scene) {
       dangerZones: { bottomLeft: dangerBottomLeft, bottomRight: dangerBottomRight },
     },
     checklist: {
-      has3dWorld,
+      hasBackdrop,
       hasHeroSubject,
       hasHeadline,
       hasVfx,
@@ -471,33 +542,33 @@ export function analyzeSceneLayout(scene) {
       hasColorGrade,
     },
     layerMap,
-    visualGrid: buildVisualAsciiGrid(visibleLayers, W, H),
+    visualGrid: buildVisualAsciiGrid(visibleEntries, W, H),
     issues,
   };
 }
 
 /**
- * Deterministic mechanical Auto-Fixer for common layout/z-order errors:
- * - Moves 3D worlds to z:0
- * - Moves darkening readability frames directly behind text layers
- * - Clamps clipped text/badge/shape layers inside safe canvas bounds
- * - Nudges colliding stacked text/badge layers apart cleanly
+ * Deterministic mechanical Auto-Fixer operating on REAL tight `visualBounds`:
+ * - Moves full-bleed backdrop images to z:0
+ * - Moves darkening readability frames behind text layers
+ * - Shifts clipped text/badge/shape layers using visualBounds delta (not oversized box!)
+ * - Separates colliding text/badge layers using visualBounds bottom + gap!
  */
-export function autoFixSceneIssues(scene) {
+export function autoFixSceneIssues(scene, liveVisualBounds = null) {
   if (!scene || !Array.isArray(scene.layers)) return { scene, fixes: [] };
   const next = structuredClone(scene);
   const W = next.width || 1920;
   const H = next.height || 1080;
-  const padX = Math.round(W * 0.035);
-  const padY = Math.round(H * 0.04);
+  const padX = Math.round(W * 0.038);
+  const padY = Math.round(H * 0.045);
   const fixes = [];
 
-  // 1. Ensure three3d layers are at bottom
-  const worlds = next.layers.filter((l) => l.type === 'three3d');
-  if (worlds.length > 0 && next.layers[0]?.type !== 'three3d') {
-    const others = next.layers.filter((l) => l.type !== 'three3d');
-    next.layers = [...worlds, ...others];
-    fixes.push('Moved 3D world layer(s) to bottom (z:0)');
+  // 1. Ensure full-bleed backdrop images are at bottom (z:0)
+  const backdrops = next.layers.filter((l) => isFullBleedBackdropImage(l, W, H));
+  if (backdrops.length > 0 && !isFullBleedBackdropImage(next.layers[0], W, H)) {
+    const others = next.layers.filter((l) => !isFullBleedBackdropImage(l, W, H));
+    next.layers = [...backdrops, ...others];
+    fixes.push('Moved backdrop image(s) to bottom (z:0)');
   }
 
   // 2. Ensure darkening readability frames sit below the first text/badge layer
@@ -509,7 +580,7 @@ export function autoFixSceneIssues(scene) {
       if (
         idx > firstTextIdx &&
         l.type === 'frame' &&
-        ['side-fade-left', 'bottom-fade', 'spotlight'].includes(l.frameType)
+        ['side-fade-left', 'side-fade-right', 'bottom-fade', 'spotlight'].includes(l.frameType)
       ) {
         misorderedFrames.push(l);
       } else {
@@ -524,52 +595,58 @@ export function autoFixSceneIssues(scene) {
     }
   }
 
-  // 3. Clamp clipped text/badge/shape layers into safe bounds & avoid Roblox bottom UI corners
+  // 3. Clamp clipped text/badge/shape layers into safe bounds based on REAL visualBounds!
   for (const l of next.layers) {
     if (l.visible === false || l.locked) continue;
     if (l.type === 'text' || l.type === 'badge' || l.type === 'shape') {
-      const origX = l.x;
-      const origY = l.y;
-      const origW = l.width;
-      const origH = l.height;
+      const vb = resolveLayerVisualBounds(l, liveVisualBounds);
+      let dx = 0;
+      let dy = 0;
 
-      if (l.width > W - padX * 2) l.width = W - padX * 2;
-      if (l.height > H - padY * 2) l.height = H - padY * 2;
-      l.x = clamp(l.x, padX, Math.max(padX, W - l.width - padX));
-      l.y = clamp(l.y, padY, Math.max(padY, H - l.height - padY));
+      if (vb.x < padX) dx = padX - vb.x;
+      else if (vb.right > W - padX) dx = W - padX - vb.right;
 
-      // Keep text/badge out of bottom-left/right Roblox Discover corner overlays
-      if ((l.type === 'text' || l.type === 'badge') && l.y + l.height > H * 0.86) {
-        const hitsCorner = l.x < W * 0.2 || l.x + l.width > W * 0.78;
+      if (vb.y < padY) dy = padY - vb.y;
+      else if (vb.bottom > H - padY) dy = H - padY - vb.bottom;
+
+      // Avoid Roblox Discover bottom danger corners on visual ink
+      const nextVisX = vb.x + dx;
+      const nextVisRight = vb.right + dx;
+      const nextVisBottom = vb.bottom + dy;
+      if ((l.type === 'text' || l.type === 'badge') && nextVisBottom > H * 0.85) {
+        const hitsCorner = nextVisX < W * 0.2 || nextVisRight > W * 0.78;
         if (hitsCorner) {
-          l.y = Math.max(padY, Math.round(H * 0.84 - l.height));
+          dy += Math.round(H * 0.835 - nextVisBottom);
         }
       }
 
-      if (l.x !== origX || l.y !== origY || l.width !== origW || l.height !== origH) {
-        fixes.push(`Clamped "${l.name}" inside Roblox safe bounds`);
+      if (dx !== 0 || dy !== 0) {
+        l.x = Math.round((Number(l.x) || 0) + dx);
+        l.y = Math.round((Number(l.y) || 0) + dy);
+        fixes.push(`Shifted "${l.name}" visual bounds into Roblox safe zone (${dx >= 0 ? '+' : ''}${Math.round(dx)}, ${dy >= 0 ? '+' : ''}${Math.round(dy)})`);
       }
     }
   }
 
-  // 4. Separate colliding text/badge layers vertically
+  // 4. Separate colliding text/badge layers vertically using REAL visualBounds!
   const textLayers = next.layers.filter(
     (l) => l.visible !== false && !l.locked && (l.type === 'text' || l.type === 'badge')
   );
-  textLayers.sort((a, b) => a.y - b.y);
+  textLayers.sort((a, b) => resolveLayerVisualBounds(a, liveVisualBounds).y - resolveLayerVisualBounds(b, liveVisualBounds).y);
   for (let i = 1; i < textLayers.length; i++) {
     const prev = textLayers[i - 1];
     const cur = textLayers[i];
-    const inter = rectIntersect(
-      { x: prev.x, y: prev.y, width: prev.width, height: prev.height },
-      { x: cur.x, y: cur.y, width: cur.width, height: cur.height }
-    );
-    const minArea = Math.max(1, Math.min(prev.width * prev.height, cur.width * cur.height));
-    if (inter / minArea > 0.22) {
-      const desiredY = Math.min(H - padY - cur.height, prev.y + prev.height + Math.round(H * 0.02));
-      if (desiredY > cur.y) {
-        cur.y = desiredY;
-        fixes.push(`Separated colliding layer "${cur.name}" below "${prev.name}"`);
+    const prevVb = resolveLayerVisualBounds(prev, liveVisualBounds);
+    const curVb = resolveLayerVisualBounds(cur, liveVisualBounds);
+    const inter = rectIntersect(prevVb, curVb);
+    const minArea = Math.max(1, Math.min(prevVb.width * prevVb.height, curVb.width * curVb.height));
+    if (inter / minArea > 0.14) {
+      const gap = Math.round(H * 0.018);
+      const desiredVisY = Math.min(H - padY - curVb.height, prevVb.bottom + gap);
+      const dy = Math.round(desiredVisY - curVb.y);
+      if (dy > 0) {
+        cur.y = Math.round((Number(cur.y) || 0) + dy);
+        fixes.push(`Separated colliding "${cur.name}" ${gap}px below "${prev.name}" (visual bounds)`);
       }
     }
   }

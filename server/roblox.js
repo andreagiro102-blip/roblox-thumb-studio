@@ -179,3 +179,55 @@ export async function proxyImageResponse(imageUrl, res) {
   res.setHeader('Cross-Origin-Resource-Policy', 'cross-origin');
   res.send(Buffer.from(arrayBuffer));
 }
+
+
+// Official Roblox BrickColor ID -> Hex lookup for common Roblox skin & clothing colors
+const ROBLOX_BRICK_COLORS = {
+  1: '#f2f3f3', 5: '#d7c59a', 9: '#e8bac8', 11: '#80bbdb', 18: '#cc8e69',
+  21: '#c4281c', 23: '#0d69ac', 24: '#f5cd30', 26: '#1b2a35', 28: '#287f47',
+  37: '#4b974b', 38: '#a05f35', 45: '#b4d2e4', 101: '#da867a', 102: '#6e99ca',
+  104: '#6b327c', 105: '#e29b40', 106: '#da8541', 107: '#008f9c', 119: '#a4bd47',
+  125: '#eab892', 135: '#74869d', 141: '#27462d', 151: '#789082', 153: '#957977',
+  192: '#694028', 194: '#a3a2a5', 199: '#635f62', 208: '#e5e4df', 217: '#7c5c46',
+  226: '#fdea8d', 301: '#506d54', 305: '#527cae', 317: '#7c9c6b', 327: '#970000',
+  330: '#ff98dc', 331: '#ff5959', 332: '#750000', 333: '#efb838', 334: '#f8d96d',
+  335: '#e7e7ec', 347: '#e2f99a', 351: '#bc9b5d', 364: '#5a4c42', 1001: '#f8f8f8',
+  1002: '#cdcdcd', 1003: '#111111', 1004: '#ff0000', 1005: '#ffb000', 1006: '#b480ff',
+  1007: '#a34b4b', 1008: '#c1be42', 1009: '#ffff00', 1010: '#0000ff', 1011: '#002060',
+  1012: '#2154b9', 1013: '#04afec', 1014: '#aa5500', 1015: '#aa00aa', 1016: '#ff66cc',
+  1017: '#ffaf00', 1018: '#12eed4', 1019: '#00ffff', 1020: '#00ff00', 1021: '#3a7d15',
+  1022: '#7f8e64', 1023: '#8c5b9f', 1024: '#afddff', 1025: '#ffc9c9', 1026: '#b1a7ff',
+  1027: '#9ff3e9', 1028: '#ccffcc', 1029: '#ffffcc', 1030: '#ffcc99', 1031: '#6225d1',
+  1032: '#ff00bf',
+};
+
+function brickColorToHex(id, fallback = '#fcd5b5') {
+  return ROBLOX_BRICK_COLORS[Number(id)] || fallback;
+}
+
+/**
+ * Fetches official Roblox user avatar body colors via avatar.roblox.com/v1/users/{id}/avatar
+ * so our 3D Poseable Roblox Character Rig can match any real player's color scheme!
+ */
+export async function getRobloxAvatarColors(usernameOrId) {
+  const user = await resolveRobloxUserId(usernameOrId);
+  const res = await fetch(`https://avatar.roblox.com/v1/users/${user.id}/avatar`, {
+    headers: { Accept: 'application/json' },
+  });
+  if (!res.ok) {
+    throw new Error(`Roblox Avatar API returned ${res.status}`);
+  }
+  const data = await res.json();
+  const bc = data?.bodyColors || {};
+  return {
+    user,
+    colors: {
+      head: brickColorToHex(bc.headColorId, '#fcd5b5'),
+      torso: brickColorToHex(bc.torsoColorId, '#2563eb'),
+      leftArm: brickColorToHex(bc.leftArmColorId, '#fcd5b5'),
+      rightArm: brickColorToHex(bc.rightArmColorId, '#fcd5b5'),
+      leftLeg: brickColorToHex(bc.leftLegColorId, '#1e293b'),
+      rightLeg: brickColorToHex(bc.rightLegColorId, '#1e293b'),
+    },
+  };
+}
