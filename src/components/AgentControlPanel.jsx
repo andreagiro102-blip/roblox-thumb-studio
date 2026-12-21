@@ -93,9 +93,10 @@ BLOXTHUMB_BRIDGE_URL = "${effectiveBridge}"`;
   }
 }`;
 
-  const cliExamples = `# Orientamento + carica screenshot/render o modello .GLB/.OBJ
+  const cliExamples = `# Orientamento + carica screenshot/render, personaggio 3D posabile o modello .GLB/.OBJ
 node "${cliPath}" guide
 node "${cliPath}" image ./backdrop.png --backdrop
+node "${cliPath}" character --pose victory-jump --hat crown --prop sword --user TanqR
 node "${cliPath}" model ./hero.glb --slot hero-right
 node "${cliPath}" avatar TanqR --slot hero-right --add
 
@@ -231,10 +232,12 @@ node "${cliPath}" export --name final-thumb`;
         )}
       </div>
 
-      {/* Capabilities summary (v7.0 Agent-First — Real Visual Bounds) */}
+      {/* Capabilities summary (v7.1 Agent-First — Poseable 3D Rig + Real Visual Bounds) */}
       <div className="agent-tools-grid">
         {[
           'get_guide',
+          'add_character (rig3d)',
+          'pose_character',
           'add_image_file',
           'add_model_file (.GLB/.OBJ)',
           'generate_image',

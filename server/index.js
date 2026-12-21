@@ -342,7 +342,7 @@ app.get('/api/health', async (_req, res) => {
   res.json({
     ok: true,
     service: 'bloxthumb-bridge',
-    version: '5.0.0',
+    version: '7.1.0',
     port: PORT,
     workspaceFile: 'thumbnails/active.scene.json',
     readyCount,
@@ -524,9 +524,9 @@ app.get('/api/agent/guide', (_req, res) => {
   const audit = analyzeSceneLayout(scene, latestVisualBounds);
   res.json({
     ok: true,
-    version: '7.0.0',
+    version: '7.1.0',
     mission:
-      'BloxThumb Studio v7 is an Agent-First Roblox Thumbnail & Game Icon Studio. Zero pre-made 3D procedural worlds/props/avatars: combine real screenshots/PNGs, AI-generated artwork, custom SVG/HTML layers, official Roblox Avatars/UGC Assets/Game Icons, external .GLB/.OBJ models from Roblox Studio/Blender, and Pro 3D Extruded Roblox Typography with REAL tight pixel visualBounds.',
+      'BloxThumb Studio v7.1 is an Agent-First Roblox Thumbnail & Game Icon Studio. Combine real screenshots/PNGs, AI-generated artwork, custom SVG/HTML layers, an articulated 3D Poseable Roblox Character Rig (rig3d with 12 poses, per-joint angles, expressions, outfits, hats, props & Roblox username color sync), official Roblox Avatars/UGC Assets/Game Icons, external .GLB/.OBJ models from Roblox Studio/Blender, and Pro 3D Extruded Roblox Typography with REAL tight pixel visualBounds.',
     liveState: {
       bridgeUrl: `http://127.0.0.1:${PORT}`,
       rendererConnected: watcherClients.size > 0,
@@ -540,12 +540,12 @@ app.get('/api/agent/guide', (_req, res) => {
     coordinateSystem: {
       origin: 'Top-left (0, 0). X increases right, Y increases down, in native canvas pixels.',
       visualBoundsRule:
-        'IMPORTANT: Layers (especially text & cutouts) have an outer resizable container box (x, y, width, height) that may include transparent padding. ALWAYS read visualBounds (real rendered pixels!) in audit_scene / get_scene, and use bloxthumb_align_layer (with relativeTo + gap) to position elements by their TRUE visible pixel edges!',
+        'IMPORTANT: Layers (especially text, cutouts & 3D rigs) have an outer resizable container box (x, y, width, height) that may include transparent padding. ALWAYS read visualBounds (real rendered pixels!) in audit_scene / get_scene, and use bloxthumb_align_layer (with relativeTo + gap) to position elements by their TRUE visible pixel edges!',
       zOrder: 'layers[0] is BOTTOM (backdrop image/SVG). layers[last] is TOP (3D headline text & badges).',
       recommendedStackOrder: [
         '0: image (full-bleed backdrop screenshot / AI render with objectFit: "cover") or code (bespoke SVG backdrop)',
         '1: background glow-orb / speedlines / sunburst VFX',
-        '2: image (Roblox 3D Avatar / Catalog Asset / PNG cutout) or model3d (external .GLB/.OBJ) or code (bespoke SVG subject)',
+        '2: rig3d (Poseable 3D Roblox Character Rig) OR image (Roblox 3D Avatar / Catalog Asset / PNG cutout) OR model3d (external .GLB/.OBJ) OR code (bespoke SVG subject)',
         '3: frame (side-fade-left or bottom-fade readability backing — ALWAYS BEHIND text!)',
         '4: foreground embers / lightning / HUD callout shapes',
         '5-6: badge + main 3D extruded text headline (topmost)',
@@ -555,7 +555,7 @@ app.get('/api/agent/guide', (_req, res) => {
     },
     recommendedWorkflow: [
       '1. ORIENT: Call bloxthumb_get_guide or bloxthumb_get_scene to check canvas size, existing user screenshots/layers, and real visualBounds.',
-      '2. STAGE VISUALS (NO PRE-MADE MODELS): Load local PNGs/AI renders via bloxthumb_add_image_file (or bloxthumb_generate_image), external .GLB/.OBJ via bloxthumb_add_model_file, official Roblox avatars/assets via bloxthumb_fetch_roblox_avatar / bloxthumb_fetch_roblox_asset, or author custom SVG/HTML via bloxthumb_add_layer(type="code").',
+      '2. STAGE VISUALS: Load local PNGs/AI renders via bloxthumb_add_image_file (or bloxthumb_generate_image), add & pose articulated 3D Roblox characters via bloxthumb_add_character / bloxthumb_pose_character, load external .GLB/.OBJ via bloxthumb_add_model_file, fetch official Roblox avatars/assets via bloxthumb_fetch_roblox_avatar / bloxthumb_fetch_roblox_asset, or author custom SVG/HTML via bloxthumb_add_layer(type="code").',
       '3. ADD TYPOGRAPHY & GFX: Add Pro 3D extruded text, badges, readability fade frames, HUD callouts, and 2D VFX via bloxthumb_batch_edit or bloxthumb_compose_scene.',
       '4. ALIGN BY REAL PIXELS: Call bloxthumb_audit_scene + bloxthumb_render_preview({ withGuides: true }) — guided overlays draw SOLID tight boxes around ACTUAL visible pixels! Use bloxthumb_align_layer with relativeTo/relation/gap to stack text & badges cleanly without container-box overlap.',
       '5. FINAL CHECK & EXPORT: Verify clean artwork with bloxthumb_render_preview({ withGuides: false }), save A/B variants via bloxthumb_snapshot, and export full-res PNG/JPG via bloxthumb_export_thumbnail.',
@@ -813,7 +813,7 @@ app.get('/api/agent/status', (_req, res) => {
   const scene = readCurrentScene();
   res.json({
     ok: true,
-    version: '7.0.0',
+    version: '7.1.0',
     bridgeUrl: `http://127.0.0.1:${PORT}`,
     rendererConnected: watcherClients.size > 0,
     rendererClients: watcherClients.size,
@@ -1999,7 +1999,7 @@ if (SERVE_DIST && fs.existsSync(distDir)) {
 
 app.listen(PORT, '127.0.0.1', async () => {
   const providers = await detectProviders();
-  console.log(`\n  BloxThumb Studio v6.0 (HDR 3D Worlds + 3D Posed Avatars + Pro GFX Engine) on http://127.0.0.1:${PORT}`);
+  console.log(`\n  BloxThumb Studio v7.1 (Agent-First · Poseable 3D Rig · Real Pixel VisualBounds · Pro GFX) on http://127.0.0.1:${PORT}`);
   console.log(`  Live Scene Sync: thumbnails/active.scene.json`);
   console.log(`  MCP Server:      node server/mcp.js`);
   console.log(`  Agent CLI:       node cli.js status`);

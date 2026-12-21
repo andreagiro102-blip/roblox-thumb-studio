@@ -85,7 +85,7 @@ Usage:
       Starts the official stdio MCP server (server/mcp.js).
 
   bloxthumb cli <command...>
-      Runs the direct Agent CLI (status, catalog, clear, template, format, layer, render, export).
+      Runs the direct Agent CLI (guide, status, catalog, character, pose, image, model, avatar, asset, clear, format, layer, audit, autofix, render, export).
 `);
 }
 

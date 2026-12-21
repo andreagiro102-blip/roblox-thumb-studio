@@ -472,7 +472,7 @@ export function autoPolishScene(scene) {
         l.extrudeDepth = 14;
         changes.push(`Boosted 3D extrusion on "${l.name}"`);
       }
-    } else if (l.type === 'image' && (l.robloxUser || l.robloxAssetId || l.objectFit !== 'cover')) {
+    } else if (l.type === 'rig3d' || (l.type === 'image' && (l.robloxUser || l.robloxAssetId || l.objectFit !== 'cover'))) {
       if (!l.rimLightSize) {
         l.rimLightColor = l.rimLightColor || '#38e8ff';
         l.rimLightSize = 26;
@@ -511,7 +511,7 @@ export function generateSceneVariations(scene) {
         l.extrudeColor = style.extrudeColor;
         l.glowColor = style.glowColor;
         l.accentColor = style.accentColor;
-      } else if ((l.type === 'image' && l.objectFit !== 'cover') || l.type === 'model3d') {
+      } else if ((l.type === 'image' && l.objectFit !== 'cover') || l.type === 'model3d' || l.type === 'rig3d') {
         if (l.rimLightSize > 0) l.rimLightColor = t.rim;
       }
     }

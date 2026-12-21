@@ -48,16 +48,18 @@ async function api(endpoint, { method = 'GET', body } = {}) {
 }
 
 function printHelp() {
-  console.log(`BloxThumb Studio Agent-First CLI v7.0 (Bridge: ${BRIDGE_URL})
+  console.log(`BloxThumb Studio Agent-First CLI v7.1 (Bridge: ${BRIDGE_URL})
 
 Orientation & Real Visual Bounds Audit:
   guide                                   Full agent manual, visualBounds rules, slots & live state
   status                                  Bridge status, renderer connection, active scene & CTR score
-  catalog                                 List fonts, 3D text styles, VFX, shapes, frames, color grades, Roblox UGC
+  catalog                                 List fonts, 3D text styles, VFX, shapes, frames, color grades, character poses, Roblox UGC
   audit                                   Run spatial & CTR audit using REAL tight pixel visualBounds + 16x9 ASCII map
   autofix                                 Auto-fix z-order, clipping & collisions using real visualBounds
 
-Visual Assets (Zero Pre-Made Procedural Models):
+Visual Assets & Poseable 3D Roblox Character Rig:
+  character [--pose hero-idle] [--expression happy] [--outfit jacket] [--hat crown] [--prop sword] [--user TanqR] [--slot hero-right]
+  pose <layerId> [--pose victory-jump] [--mirror] [--reset] [--expression excited] [--hat ...] [--prop ...] [--joints '{...}']
   image <path.png> [--backdrop] [--slot hero-right] [--name ...]   Load local screenshot/PNG/AI render onto canvas
   model <path.glb|obj> [--slot hero-right] [--yaw 0.4] [--zoom 1]  Load external .GLB/.GLTF/.OBJ from Roblox Studio/Blender
   generate-image --prompt "..." [--backdrop] [--ratio 16:9]        Optional AI image generation (GEMINI_API_KEY / OPENAI_API_KEY)
@@ -113,6 +115,58 @@ async function main() {
   }
   if (cmd === 'autofix') {
     console.log(JSON.stringify(await api('/api/agent/autofix', { method: 'POST', body: { agentName: AGENT_NAME } }), null, 2));
+    return;
+  }
+
+  if (cmd === 'character') {
+    const data = await api('/api/agent/character', {
+      method: 'POST',
+      body: {
+        name: flags.name || undefined,
+        pose: flags.pose || 'hero-idle',
+        joints: flags.joints ? JSON.parse(flags.joints) : undefined,
+        expression: flags.expression || 'happy',
+        outfit: flags.outfit || 'jacket',
+        hat: flags.hat || 'none',
+        eyewear: flags.eyewear || 'none',
+        rightProp: flags.prop || flags['right-prop'] || 'none',
+        leftProp: flags['left-prop'] || 'none',
+        robloxUser: flags.user || '',
+        slot: flags.slot || 'hero-right',
+        layerProps: flags.json ? JSON.parse(flags.json) : {},
+        agentName: AGENT_NAME,
+      },
+    });
+    console.log(JSON.stringify(data, null, 2));
+    return;
+  }
+
+  if (cmd === 'pose') {
+    if (!sub) {
+      console.error('Usage: node cli.js pose <layerId> [--pose victory-jump] [--mirror] [--joints \'{...}\']');
+      process.exit(1);
+    }
+    const data = await api(`/api/agent/character/${encodeURIComponent(sub)}/pose`, {
+      method: 'POST',
+      body: {
+        pose: flags.pose || undefined,
+        joints: flags.joints ? JSON.parse(flags.joints) : undefined,
+        mirror: Boolean(flags.mirror),
+        reset: Boolean(flags.reset),
+        expression: flags.expression || undefined,
+        outfit: flags.outfit || undefined,
+        hat: flags.hat || undefined,
+        eyewear: flags.eyewear || undefined,
+        rightProp: flags.prop || flags['right-prop'] || undefined,
+        leftProp: flags['left-prop'] || undefined,
+        yaw: flags.yaw !== undefined ? Number(flags.yaw) : undefined,
+        pitch: flags.pitch !== undefined ? Number(flags.pitch) : undefined,
+        roll: flags.roll !== undefined ? Number(flags.roll) : undefined,
+        zoom: flags.zoom !== undefined ? Number(flags.zoom) : undefined,
+        agentName: AGENT_NAME,
+      },
+    });
+    console.log(JSON.stringify(data, null, 2));
     return;
   }
 

@@ -1,6 +1,6 @@
 {
   "name": "bloxthumb-studio",
-  "version": "7.0.0",
+  "version": "7.1.0",
   "private": true,
   "type": "module",
   "bin": {
@@ -8,7 +8,7 @@
     "bloxthumb-mcp": "./server/mcp.js",
     "bloxthumb-cli": "./cli.js"
   },
-  "description": "Agent-First Roblox Thumbnail Studio with Real Pixel Visual Bounds, Pro 3D Typography, External .GLB/.OBJ Import, Roblox Assets, and MCP/CLI Control.",
+  "description": "Agent-First Roblox Thumbnail Studio with Articulated 3D Poseable Roblox Character Rig (rig3d), Real Pixel Visual Bounds, Pro 3D Typography, External .GLB/.OBJ Import, Official Roblox Assets, and MCP/CLI Control.",
   "scripts": {
     "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js\" \"vite\"",
     "dev:web": "vite",

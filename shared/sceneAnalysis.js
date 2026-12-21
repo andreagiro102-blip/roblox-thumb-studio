@@ -341,7 +341,7 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       severity: 'warning',
       message: 'No focal subject (Roblox avatar, PNG/screenshot cutout, .GLB/.OBJ model, or custom SVG) found.',
       layerIds: [],
-      suggestion: 'Import a Roblox avatar (bloxthumb_fetch_roblox_avatar), local image (bloxthumb_add_image_file), .GLB/.OBJ model, or bespoke SVG code layer.',
+      suggestion: 'Add a poseable 3D Roblox character (bloxthumb_add_character), import a Roblox avatar (bloxthumb_fetch_roblox_avatar), local image (bloxthumb_add_image_file), .GLB/.OBJ model, or bespoke SVG code layer.',
     });
   }
   if (!hasHeadline) {
@@ -470,7 +470,7 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
 
   // Overlap checks using REAL tight visualBounds!
   const textAndBadge = visibleEntries.filter((e) => e.layer.type === 'text' || e.layer.type === 'badge');
-  const heroSubjects = visibleEntries.filter((e) => e.role === 'subject-hero' || e.role === 'model-3d');
+  const heroSubjects = visibleEntries.filter((e) => e.role === 'subject-hero' || e.role === 'model-3d' || e.role === 'character-3d');
 
   for (const t of textAndBadge) {
     const tArea = Math.max(1, t.vb.width * t.vb.height);

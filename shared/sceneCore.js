@@ -1005,7 +1005,6 @@ export function createDefaultLayer(type, overrides = {}) {
       width: 820,
       height: 980,
       pose: poseId,
-      joints: mergedJoints,
       expression: 'happy',
       outfit: 'jacket',
       hat: 'none',

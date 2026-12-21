@@ -701,10 +701,12 @@ export function buildRobloxCharacterRig(layer) {
 
   const character = new THREE.Group();
   character.position.y = Number(joints.bodyY || 0) - 0.12;
+  const bones = { character };
 
   // Pelvis / Waist anchor
   const hipsGroup = new THREE.Group();
   character.add(hipsGroup);
+  bones.hips = hipsGroup;
 
   const belt = new THREE.Mesh(createBeveledBoxGeometry(1.94, 0.34, 1.0, 0.08, 0.04), pantsMat);
   belt.position.set(0, 0.02, 0);
@@ -722,6 +724,7 @@ export function buildRobloxCharacterRig(layer) {
     Number(joints.torsoRoll || 0) * DEG
   );
   hipsGroup.add(torsoGroup);
+  bones.torso = torsoGroup;
 
   const torsoMesh = new THREE.Mesh(createBeveledBoxGeometry(1.96, 1.66, 1.02, 0.1, 0.05), shirtMat);
   torsoMesh.position.set(0, 0.92, 0);
@@ -741,6 +744,7 @@ export function buildRobloxCharacterRig(layer) {
     Number(joints.headRoll || 0) * DEG
   );
   torsoGroup.add(headGroup);
+  bones.head = headGroup;
 
   const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.28, 16), skinMat);
   neck.position.set(0, 0.08, 0);
@@ -793,6 +797,7 @@ export function buildRobloxCharacterRig(layer) {
     shoulder.rotation.order = 'XYZ';
     shoulder.rotation.set(pitch * DEG, yaw * DEG, roll * DEG);
     torsoGroup.add(shoulder);
+    bones[isLeft ? 'leftShoulder' : 'rightShoulder'] = shoulder;
 
     // Smooth shoulder cap
     const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.41, 16, 14), sleeveMat);
@@ -810,6 +815,7 @@ export function buildRobloxCharacterRig(layer) {
     elbow.position.set(0, -0.94, 0);
     elbow.rotation.x = -elbowBend * DEG;
     shoulder.add(elbow);
+    bones[isLeft ? 'leftElbow' : 'rightElbow'] = elbow;
 
     const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), sleeveMat);
     elbow.add(elbowCap);
@@ -853,6 +859,7 @@ export function buildRobloxCharacterRig(layer) {
     hip.rotation.order = 'XYZ';
     hip.rotation.set(pitch * DEG, 0, roll * DEG);
     hipsGroup.add(hip);
+    bones[isLeft ? 'leftHip' : 'rightHip'] = hip;
 
     const hipCap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), pantsMat);
     hip.add(hipCap);
@@ -868,6 +875,7 @@ export function buildRobloxCharacterRig(layer) {
     knee.position.set(0, -0.98, 0);
     knee.rotation.x = kneeBend * DEG;
     hip.add(knee);
+    bones[isLeft ? 'leftKnee' : 'rightKnee'] = knee;
 
     const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), pantsMat);
     knee.add(kneeCap);
@@ -892,5 +900,6 @@ export function buildRobloxCharacterRig(layer) {
   buildLeg('left');
   buildLeg('right');
 
+  character.userData.bones = bones;
   return character;
 }

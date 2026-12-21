@@ -59,15 +59,16 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const ACTIVE_SCENE_FILE = path.join(ROOT_DIR, 'thumbnails', 'active.scene.json');
 const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
 
-const SERVER_INSTRUCTIONS = `BloxThumb Studio v7 is an Agent-First Roblox Thumbnail & Game Icon Studio.
-NO pre-made procedural 3D worlds, props, or rigged avatars exist — YOU bring real visuals and compose front-page Roblox GFX typography, VFX, and lighting around them!
+const SERVER_INSTRUCTIONS = `BloxThumb Studio v7.1 is an Agent-First Roblox Thumbnail & Game Icon Studio.
+Combine real visuals (screenshots, AI renders, .GLB/.OBJ models, official Roblox avatars/assets, custom SVG/HTML) with our Articulated 3D Poseable Roblox Character Rig (rig3d), Pro 3D Extruded Roblox Typography, 22 VFX, and Color Grading — aligned by REAL pixel visualBounds!
 
 QUICK ORIENTATION (READ BEFORE ACTING):
 1. REAL VISUAL BOUNDS (CRITICAL!):
-   - Resizable container boxes (x, y, width, height) around text and cutouts contain transparent padding.
+   - Resizable container boxes (x, y, width, height) around text, cutouts, and 3D rigs contain transparent padding.
    - ALWAYS inspect \`visualBounds\` (actual non-transparent rendered pixels!) in \`bloxthumb_audit_scene\`, \`bloxthumb_get_scene\`, and \`bloxthumb_render_preview\`.
    - Use \`bloxthumb_align_layer\` with \`relativeTo\`, \`relation\` ("below"|"above"|"left-of"|"right-of"|"align-left"|"align-right"|"align-center-x"|"align-top"|"align-bottom"|"align-center-y"), and \`gap\` (px) to position elements by their TRUE visible pixel edges!
-2. VISUAL SOURCES (NO FAKE PROCEDURAL MODELS):
+2. VISUAL SOURCES & POSEABLE 3D RIG:
+   - Articulated 3D Poseable Roblox Character (rig3d): \`bloxthumb_add_character\` & \`bloxthumb_pose_character\` (12 action poses, per-joint degree control, 7 expressions, 6 outfits, 7 hats, eyewear, 8 hand props, live Roblox username color sync).
    - Local screenshots / AI-generated PNGs from disk: \`bloxthumb_add_image_file\` (set \`asBackdrop: true\` for full-bleed background).
    - Optional built-in AI image gen (if GEMINI_API_KEY/OPENAI_API_KEY configured): \`bloxthumb_generate_image\`.
    - External 3D models from Roblox Studio / Blender (.GLB/.GLTF/.OBJ): \`bloxthumb_add_model_file\`.
@@ -76,7 +77,7 @@ QUICK ORIENTATION (READ BEFORE ACTING):
    - Pro 3D Extruded Roblox Typography ("le scritte"), Badges, HUD callouts, 2D VFX, Readability Fades, Color Grading: \`bloxthumb_add_layer\` / \`bloxthumb_batch_edit\` / \`bloxthumb_compose_scene\`.
 3. VISUAL VERIFICATION LOOP:
    - Call \`bloxthumb_audit_scene\` + \`bloxthumb_render_preview({ withGuides: true })\` — guided vision draws SOLID tight boxes around REAL visible pixels and returns exact \`visualBounds\`.
-   - Refine surgically with \`bloxthumb_align_layer\` / \`bloxthumb_batch_edit\`, verify clean preview (\`withGuides: false\`), then export via \`bloxthumb_export_thumbnail\`.`;
+   - Refine surgically with \`bloxthumb_align_layer\` / \`bloxthumb_pose_character\` / \`bloxthumb_batch_edit\`, verify clean preview (\`withGuides: false\`), then export via \`bloxthumb_export_thumbnail\`.`;
 
 async function bridgeRequest(endpoint, { method = 'GET', body } = {}) {
   const res = await fetch(`${BRIDGE_URL}${endpoint}`, {
@@ -122,7 +123,8 @@ function buildMarkdownGuide(liveGuide) {
 - **ALWAYS read \`visualBounds\`** (real non-transparent pixel bounds) rather than raw \`box\`.
 - Use \`bloxthumb_align_layer({ id, relativeTo, relation, gap })\` to stack titles, badges, and subjects cleanly by their real visible pixel edges!
 
-## Visual Sources (Zero Pre-Made Procedural Models)
+## Visual Sources & Poseable 3D Character Rig
+- **Poseable 3D Roblox Character (\`rig3d\`)**: \`bloxthumb_add_character\` + \`bloxthumb_pose_character\` (12 action poses, per-joint angles, 7 expressions, 6 outfits, 7 hats, eyewear, 8 hand props, live Roblox username color sync)
 - **Local PNG / Screenshot / AI Render**: \`bloxthumb_add_image_file\` (with \`asBackdrop: true\` for full-bleed background)
 - **Built-in AI Image Gen (Optional)**: \`bloxthumb_generate_image\` (uses \`GEMINI_API_KEY\` or \`OPENAI_API_KEY\` if set)
 - **External 3D Models (.GLB / .GLTF / .OBJ)**: \`bloxthumb_add_model_file\` (from Roblox Studio / Blender)
@@ -559,7 +561,7 @@ const PROMPTS = [
 ];
 
 const server = new Server(
-  { name: 'bloxthumb-studio', version: '7.0.0' },
+  { name: 'bloxthumb-studio', version: '7.1.0' },
   {
     capabilities: { tools: {}, resources: {}, prompts: {} },
     instructions: SERVER_INSTRUCTIONS,
@@ -605,6 +607,12 @@ server.setRequestHandler(ReadResourceRequestSchema, async (request) => {
         vfxTypes: VFX_TYPES,
         shapeTypes: SHAPE_TYPES,
         frameTypes: FRAME_TYPES,
+        characterPoses: CHARACTER_POSE_PRESETS,
+        characterExpressions: CHARACTER_EXPRESSIONS,
+        characterOutfits: CHARACTER_OUTFITS,
+        characterHats: CHARACTER_HATS,
+        characterEyewear: CHARACTER_EYEWEAR,
+        characterProps: CHARACTER_PROPS,
         textStylePresets: TEXT_STYLE_PRESETS,
         popularAvatars: POPULAR_AVATARS,
         iconicRobloxAssets: ICONIC_ROBLOX_ASSETS,
