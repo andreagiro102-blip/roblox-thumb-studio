@@ -177,14 +177,14 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   // Continuously measure REAL tight pixel visualBounds for snapping, UI ink-box preview, & Bridge sync!
   useEffect(() => {
     let cancelled = false;
-    const measure = () => {
+    const measure = (settled = false) => {
       if (cancelled || !stageRef.current) return;
       const bounds = measureStageVisualBounds(scene, stageRef.current);
       setLiveVisualBounds(bounds);
-      onVisualBoundsChange?.(bounds);
+      onVisualBoundsChange?.(bounds, settled);
     };
     const t1 = setTimeout(measure, 90);
-    const t2 = setTimeout(measure, 420);
+    const t2 = setTimeout(() => measure(true), 420);
     if (document.fonts?.ready) {
       document.fonts.ready.then(() => {
         if (!cancelled) measure();

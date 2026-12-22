@@ -52,6 +52,12 @@ export default function App() {
   // Right Rail: Agent-First (External MCP/CLI primary + optional Quick AI Chat)
   const [leftTab, setLeftTab] = useState('layers'); // 'layers' | 'assets' | 'inspector'
   const bundleImportRef = useRef(null);
+  // Agent revision of the scene on screen: committed only when React has really applied it
+  const receivedRevisionRef = useRef(0);
+  const committedRevisionRef = useRef(0);
+  useEffect(() => {
+    committedRevisionRef.current = receivedRevisionRef.current;
+  }, [scene]);
   const [rightTab, setRightTab] = useState('agents'); // 'agents' | 'ai'
   const [liveVisualBounds, setLiveVisualBounds] = useState({});
   const liveVisualBoundsRef = useRef({});
@@ -177,6 +183,12 @@ export default function App() {
 
     const unsub = subscribeWorkspaceWatch(bridgeUrl, {
       onConnected: (info) => {
+        // The scene on screen was loaded over HTTP: tell the bridge its pixels are measured too
+        receivedRevisionRef.current = Number(info?.revision) || 0;
+        committedRevisionRef.current = receivedRevisionRef.current;
+        setTimeout(() => {
+          if (!cancelled) postVisualBounds(bridgeUrl, liveVisualBoundsRef.current || {}, committedRevisionRef.current);
+        }, 900);
         if (Array.isArray(info?.recentActivity)) {
           setAgentActivity(info.recentActivity);
         }
@@ -184,6 +196,7 @@ export default function App() {
       onSceneUpdate: (evt) => {
         const normalized = normalizeScene(evt?.scene);
         if (normalized) {
+          receivedRevisionRef.current = Number(evt.revision) || 0;
           commitScene(normalized, { saveDisk: false });
           const who = evt?.agentName || (evt?.source === 'external_file' ? 'active.scene.json' : 'AI Agent');
           showToast(`Canvas aggiornato live da ${who}`);
@@ -320,10 +333,14 @@ export default function App() {
   );
 
   const handleVisualBoundsChange = useCallback(
-    (bounds) => {
+    (bounds, settled) => {
       setLiveVisualBounds(bounds || {});
       if (!bridgeOnline) return;
       clearTimeout(vbSyncTimerRef.current);
+      if (settled) {
+        postVisualBounds(bridgeUrl, bounds || {}, committedRevisionRef.current);
+        return;
+      }
       vbSyncTimerRef.current = setTimeout(() => {
         postVisualBounds(bridgeUrl, bounds || {});
       }, 220);

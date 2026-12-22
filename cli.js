@@ -507,6 +507,7 @@ async function main() {
 }
 
 main().catch((err) => {
-  console.error(err.message || err);
+  const offline = err.cause?.code === 'ECONNREFUSED';
+  console.error(offline ? `BloxThumb is not running at ${BRIDGE_URL}. Start it with: npm start` : err.message || err);
   process.exit(1);
 });

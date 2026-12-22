@@ -3,7 +3,6 @@ import cors from 'cors';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
-import { fileURLToPath } from 'node:url';
 import { detectProviders, runProviderStream } from './providers.js';
 import { runDirectApiStream } from './apiProviders.js';
 import { SCENE_SYSTEM_PROMPT, buildScenePrompt, extractSceneJson } from './prompts.js';
@@ -49,16 +48,20 @@ import { insertLayer } from '../shared/layerOrder.js';
 import { resolveLayerVisualBounds } from '../shared/visualBoundsEstimator.js';
 import { autoPolishScene, composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
 import { configureMcpTarget, getMcpSetupStatus } from './setupMcp.js';
+import { createBoundsSync } from './boundsSync.js';
+import { isAllowedOrigin, originGuard, parseAllowedOrigins } from './originGuard.js';
+import {
+  ACTIVE_SCENE_FILE,
+  ASSETS_DIR,
+  CACHE_DIR,
+  EXPORTS_DIR,
+  PROJECTS_DIR,
+  ROOT_DIR,
+  THUMB_DIR,
+  isImageFile,
+  isImagePath,
+} from './paths.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
-const THUMB_DIR = path.join(ROOT_DIR, 'thumbnails');
-const PROJECTS_DIR = path.join(THUMB_DIR, 'projects');
-const EXPORTS_DIR = path.join(ROOT_DIR, 'exports');
-const ACTIVE_SCENE_FILE = path.join(THUMB_DIR, 'active.scene.json');
-const CACHE_DIR = path.join(ROOT_DIR, '.bloxthumb');
-const ASSETS_DIR = path.join(CACHE_DIR, 'assets');
 const PREVIEW_IMAGE_PATH = path.join(CACHE_DIR, 'last-preview.png');
 const AGENT_PREVIEW_PATH = path.join(CACHE_DIR, 'agent-preview.png');
 
@@ -69,6 +72,8 @@ fs.mkdirSync(CACHE_DIR, { recursive: true });
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
 const PORT = Number(process.env.PORT || 3847);
+// Only containers need another address (HOST=0.0.0.0): the port stays closed to the local network
+const HOST = process.env.HOST || '127.0.0.1';
 const SERVE_DIST = process.argv.includes('--serve-dist') || process.env.SERVE_DIST === '1';
 
 const app = express();
@@ -77,7 +82,9 @@ app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
   next();
 });
-app.use(cors({ origin: true, credentials: false }));
+const allowedOrigins = parseAllowedOrigins();
+app.use(cors({ origin: (origin, done) => done(null, isAllowedOrigin(origin, allowedOrigins)), credentials: false }));
+app.use('/api', originGuard(allowedOrigins));
 app.use(express.json({ limit: '35mb' }));
 app.use('/api/agent/files', express.static(ASSETS_DIR));
 
@@ -89,6 +96,8 @@ const undoStack = [];
 const redoStack = [];
 let lastSavedText = '';
 let latestVisualBounds = {};
+const boundsSync = createBoundsSync();
+const boundsSettled = () => boundsSync.settled(watcherClients.size > 0);
 
 function pushUndoSnapshot(scene) {
   if (!scene) return;
@@ -181,7 +190,7 @@ function recordActivity(agent, action, detail = '') {
 }
 
 function broadcastScene(scene, source = 'disk', meta = {}) {
-  const payload = JSON.stringify({ scene, source, ...meta, updatedAt: Date.now() });
+  const payload = JSON.stringify({ scene, source, ...meta, revision: boundsSync.next(), updatedAt: Date.now() });
   for (const res of watcherClients) {
     try {
       res.write(`event: scene_updated\ndata: ${payload}\n\n`);
@@ -419,6 +428,7 @@ app.get('/api/workspace/watch', (req, res) => {
   res.write(
     `event: connected\ndata: ${JSON.stringify({
       path: 'thumbnails/active.scene.json',
+      revision: boundsSync.current(),
       recentActivity: agentActivity.slice(0, 15),
     })}\n\n`
   );
@@ -587,17 +597,20 @@ app.post('/api/agent/visual-bounds', (req, res) => {
   const vb = req.body?.visualBounds;
   if (vb && typeof vb === 'object') {
     latestVisualBounds = vb;
+    boundsSync.report(Number(req.body.revision));
   }
   res.json({ ok: true, count: Object.keys(latestVisualBounds).length });
 });
 
-app.get('/api/agent/audit', (_req, res) => {
+app.get('/api/agent/audit', async (_req, res) => {
+  await boundsSettled();
   const scene = readCurrentScene();
   res.json({ ok: true, audit: analyzeSceneLayout(scene, latestVisualBounds) });
 });
 
-app.post('/api/agent/autofix', (req, res) => {
+app.post('/api/agent/autofix', async (req, res) => {
   try {
+    await boundsSettled();
     const agentName = req.body?.agentName || 'External AI Agent';
     const cur = readCurrentScene();
     const { scene: fixed, fixes } = autoFixSceneIssues(cur, latestVisualBounds);
@@ -682,12 +695,13 @@ app.get('/api/roblox/avatar-colors/:user', async (req, res) => {
   }
 });
 
-app.post('/api/agent/batch', (req, res) => {
+app.post('/api/agent/batch', async (req, res) => {
   try {
     const { ops = [], agentName = 'External AI Agent' } = req.body || {};
     if (!Array.isArray(ops) || ops.length === 0) {
       return res.status(400).json({ ok: false, error: 'ops[] array is required' });
     }
+    if (ops.some((o) => o?.op === 'align')) await boundsSettled();
     const scene = structuredClone(readCurrentScene());
     const results = [];
 
@@ -998,8 +1012,9 @@ app.post('/api/agent/layers', (req, res) => {
   }
 });
 
-app.post('/api/agent/layers/:id/align', (req, res) => {
+app.post('/api/agent/layers/:id/align', async (req, res) => {
   try {
+    await boundsSettled();
     const { id } = req.params;
     const { slot, align, relativeTo, relation, gap = 16, agentName = 'External AI Agent' } = req.body || {};
     const scene = readCurrentScene();
@@ -1474,6 +1489,9 @@ app.post('/api/agent/image-file', (req, res) => {
     if (!fs.existsSync(resolved)) {
       return res.status(404).json({ ok: false, error: `Image file not found: ${resolved}` });
     }
+    if (!fs.statSync(resolved).isFile() || !isImageFile(resolved)) {
+      return res.status(400).json({ ok: false, error: `Not an image (PNG, JPG, WebP, GIF, AVIF, BMP or SVG): ${resolved}` });
+    }
     const ext = path.extname(resolved).toLowerCase() || '.png';
     const safeName = `${Date.now()}-${path.basename(resolved).replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
     const dest = path.join(ASSETS_DIR, safeName);
@@ -1689,7 +1707,12 @@ app.post('/api/agent/render', async (req, res) => {
       outPath = '',
       agentName = 'External AI Agent',
     } = req.body || {};
+    if (outPath && !isImagePath(outPath)) {
+      return res.status(400).json({ ok: false, error: 'outPath must end with .png, .jpg, .jpeg or .webp' });
+    }
 
+    // Images and models added a moment ago must be on the canvas before the picture is taken
+    await boundsSettled();
     const result = await requestBrowserRender({ format, pixelRatio, withGuides: Boolean(withGuides) });
     const match = String(result.dataUrl || '').match(/^data:image\/([a-zA-Z0-9.+-]+);base64,(.+)$/);
     if (!match) {
@@ -1742,6 +1765,7 @@ app.post('/api/agent/export', async (req, res) => {
       .replace(/[^a-zA-Z0-9_-]+/g, '-');
     const targetPath = path.join(EXPORTS_DIR, `${safeName}.${ext}`);
 
+    await boundsSettled();
     const result = await requestBrowserRender({ format: ext, pixelRatio: 1 });
     const match = String(result.dataUrl || '').match(/^data:image\/([a-zA-Z0-9.+-]+);base64,(.+)$/);
     if (!match) {
@@ -1998,7 +2022,7 @@ if (SERVE_DIST && fs.existsSync(distDir)) {
   });
 }
 
-app.listen(PORT, '127.0.0.1', async () => {
+app.listen(PORT, HOST, async () => {
   const providers = await detectProviders();
   console.log(`\n  BloxThumb Studio v7.1 (Agent-First · Poseable 3D Rig · Real Pixel VisualBounds · Pro GFX) on http://127.0.0.1:${PORT}`);
   console.log(`  Live Scene Sync: thumbnails/active.scene.json`);

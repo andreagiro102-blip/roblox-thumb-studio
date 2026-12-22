@@ -3,7 +3,7 @@ services:
     build: .
     container_name: bloxthumb-studio
     ports:
-      - "3847:3847"
+      - "127.0.0.1:3847:3847"
     environment:
       - PORT=3847
       - SERVE_DIST=1

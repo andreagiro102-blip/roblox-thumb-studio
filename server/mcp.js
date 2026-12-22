@@ -14,7 +14,6 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { Server } from '@modelcontextprotocol/sdk/server/index.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import {
@@ -51,13 +50,10 @@ import {
 } from '../shared/sceneCore.js';
 import { analyzeSceneLayout, autoFixSceneIssues } from '../shared/sceneAnalysis.js';
 import { insertLayer } from '../shared/layerOrder.js';
+import { ACTIVE_SCENE_FILE } from './paths.js';
 import { composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
 import { getRobloxAssetThumbnailUrl, getRobloxAvatarUrl, getRobloxGameIconUrl } from './roblox.js';
 
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = path.dirname(__filename);
-const ROOT_DIR = path.resolve(__dirname, '..');
-const ACTIVE_SCENE_FILE = path.join(ROOT_DIR, 'thumbnails', 'active.scene.json');
 const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
 
 const SERVER_INSTRUCTIONS = `BloxThumb Studio v7.1 is an Agent-First Roblox Thumbnail & Game Icon Studio.
