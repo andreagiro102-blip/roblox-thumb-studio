@@ -10,7 +10,7 @@
  * Supports native 1080p, 1:1 Icon, 9:16 Vertical, and 4K (3840x2160) PNG/JPG/WebP output!
  */
 
-import { fitLabelFontSize, labelStroke } from './labelFit.js';
+import { badgeTextPadding, fitLabelFontSize, labelStroke } from './labelFit.js';
 import { applyProColorGradingToCanvas } from './ColorGradingEngine.js';
 import { renderProTextToCanvas } from './ProTextEngine.js';
 import { renderProVfxToCanvas } from './ProVfxEngine.js';
@@ -163,7 +163,7 @@ function drawBadgeNative(ctx, layer) {
 
   const maxByH = Math.round((h - borderW * 2 - 14) * 0.62);
   const badgeStack = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
-  const fontSize = fitLabelFontSize(txt, Math.max(8, Math.min(layer.fontSize || 42, maxByH)), w - borderW * 2 - Math.min(48, w * 0.14), badgeStack);
+  const fontSize = fitLabelFontSize(txt, Math.max(8, Math.min(layer.fontSize || 42, maxByH)), w - borderW * 2 - badgeTextPadding(layer), badgeStack);
   ctx.font = `900 ${fontSize}px '${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';

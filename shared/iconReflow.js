@@ -21,7 +21,9 @@ export function planSquareIcon(layers, oldW, oldH, newW, newH) {
   };
 
   const hero = subjects[0];
-  const heroScale = Math.min((newH * 0.94) / hero.height, (newW * 0.98) / hero.width);
+  // "zoom" enlarges the character inside its box: count it, or the head leaves the icon
+  const zoom = Math.max(1, (Number(hero.zoom) || 1) / 1.05);
+  const heroScale = Math.min((newH * 0.94) / hero.height, (newW * 0.98) / hero.width) / zoom;
   const heroCx = (hero.x + hero.width / 2) / oldW;
   place(hero, heroScale, newW * (heroCx >= 0.5 ? 0.55 : 0.45), newH * 0.47);
 

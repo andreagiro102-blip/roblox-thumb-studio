@@ -209,6 +209,8 @@ export function resolveLayerVisualBounds(layer, liveVisualBoundsMap = null) {
         source: 'pixel',
         cutSides: Array.isArray(live.cutSides) ? live.cutSides : [],
         ...(Number.isFinite(live.faceVisible) ? { faceVisible: live.faceVisible } : {}),
+        ...(live.face ? { face: { ...live.face, x: Math.round(live.face.x + dx), y: Math.round(live.face.y + dy) } } : {}),
+        ...(live.props ? { props: live.props.map((ends) => ends.map((p) => ({ x: Math.round(p.x + dx), y: Math.round(p.y + dy) }))) } : {}),
       };
     }
   }

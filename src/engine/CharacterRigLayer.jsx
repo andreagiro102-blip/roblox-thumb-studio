@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { disposeSceneGraph, webglStudio } from './three/WebGLStudioRenderer.js';
 import { buildRobloxCharacterRig } from './three/RobloxRigBuilder.js';
-import { clearHeadFromProps, measureFaceVisibility, measureProjectedRect } from './three/projectedRect.js';
+import { clearHeadFromProps, measureFaceVisibility, measureHandProps, measureProjectedRect } from './three/projectedRect.js';
 import { bleedCssStyle, bleedDrawRect, computeBleed, finishMargin, NO_BLEED, setCanvasBleed, setCanvasFacts } from '../../shared/layerBleed.js';
 
 /**
@@ -138,6 +138,8 @@ export function CharacterRigLayer({ layer }) {
     // Grow the canvas (never the character) when the pose, prop or outline exceeds the layer box
     const nextBleed = computeBleed(measureProjectedRect(root, camera, w, h), w, h, finishMargin(layer));
     const faceVisible = measureFaceVisibility(rig.userData.face, root, camera);
+    const faceRect = rig.userData.face ? measureProjectedRect(rig.userData.face, camera, w, h) : null;
+    const propLines = measureHandProps(root, camera, w, h);
     const full = bleedDrawRect(nextBleed, w, h);
     camera.setViewOffset(w, h, full.x, full.y, full.width, full.height);
 
@@ -165,7 +167,7 @@ export function CharacterRigLayer({ layer }) {
     }
     compositeStickerFinish(canvas, raw, layer);
     setCanvasBleed(canvas, nextBleed);
-    setCanvasFacts(canvas, { faceVisible });
+    setCanvasFacts(canvas, { faceVisible, faceRect, propLines });
     setBleed((prev) => (['left', 'top', 'right', 'bottom'].every((k) => prev[k] === nextBleed[k]) ? prev : nextBleed));
   }, [
     layer.width,

@@ -894,6 +894,7 @@ export function buildRobloxCharacterRig(layer) {
     propAnchor.position.set(0, -0.28, 0.14);
     wrist.add(propAnchor);
     addHandPropMesh(propAnchor, isLeft ? layer.leftProp : layer.rightProp, propColor, shirtAccent);
+    propAnchor.userData.isHandProp = true;
   };
 
   buildArm('left');

@@ -565,6 +565,25 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       });
     }
 
+    for (const [from, to] of vb.props || []) {
+      const samples = Array.from({ length: 11 }, (_, i) => ({ x: from.x + ((to.x - from.x) * i) / 10, y: from.y + ((to.y - from.y) * i) / 10 }));
+      const label = visibleEntries.find(
+        (e) =>
+          e.idx > idx &&
+          isLabelLayer(e.layer) &&
+          samples.filter((s) => s.x >= e.vb.x && s.x <= e.vb.right && s.y >= e.vb.y && s.y <= e.vb.bottom).length >= 3
+      );
+      if (!label) continue;
+      score -= 5;
+      issues.push({
+        code: 'PROP_COVERED',
+        severity: 'info',
+        message: `"${label.layer.name}" (${label.layer.id}) covers part of the object held by "${l.name}" (${l.id}).`,
+        layerIds: [label.layer.id, l.id],
+        suggestion: `Move "${label.layer.id}" to a free corner, or change the pose of "${l.id}".`,
+      });
+    }
+
     if (role === 'atmosphere-vfx' && PARTICLE_VFX.has(l.fxType) && Number(l.intensity ?? 0.8) * Number(l.opacity ?? 1) > 0.3) {
       const covered = visibleEntries.filter((e) => e.idx < idx && isLabelLayer(e.layer));
       const subjects = visibleEntries.filter((e) => e.idx < idx && isSubjectLayer(e.layer) && e.role !== 'backdrop');
@@ -622,14 +641,17 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
   for (const t of textAndBadge) {
     const tArea = Math.max(1, t.vb.width * t.vb.height);
     for (const hero of heroSubjects) {
-      const upperHero = {
+      // Letters over legs or torso are normal, over the face they are not. The 3D rig tells where the
+      // face is; for images the upper part of the subject is the best guess.
+      const upperHero = hero.vb.face || {
         x: hero.vb.x + hero.vb.width * 0.1,
         y: hero.vb.y + hero.vb.height * 0.04,
         width: hero.vb.width * 0.8,
         height: hero.vb.height * 0.56,
       };
       const inter = rectIntersect(t.vb, upperHero);
-      const overlapRatio = inter / Math.min(tArea, Math.max(1, upperHero.width * upperHero.height));
+      const heroArea = Math.max(1, upperHero.width * upperHero.height);
+      const overlapRatio = inter / (hero.vb.face ? heroArea : Math.min(tArea, heroArea));
       if (overlapRatio > 0.25) {
         score -= 12;
         issues.push({

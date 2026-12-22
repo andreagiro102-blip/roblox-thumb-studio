@@ -133,3 +133,36 @@ export function clearHeadFromProps(root, camera) {
     prop.updateWorldMatrix(false, true);
   }
 }
+
+/** Each held object as the 2D segment along its longest side: enough to tell whether a label sits on it. */
+export function measureHandProps(root, camera, width, height) {
+  const lines = [];
+  const inverse = new THREE.Matrix4();
+  const toAnchor = new THREE.Matrix4();
+  const bounds = new THREE.Box3();
+  const part = new THREE.Box3();
+  root.updateWorldMatrix(true, true);
+  root.traverse((anchor) => {
+    if (!anchor.userData?.isHandProp) return;
+    // The prop is tilted inside the hand: measure it in its own axes, or a diagonal sword looks square
+    const frame = anchor.children.length === 1 ? anchor.children[0] : anchor;
+    inverse.copy(frame.matrixWorld).invert();
+    bounds.makeEmpty();
+    anchor.traverse((obj) => {
+      if (!obj.isMesh || !obj.visible) return;
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      bounds.union(part.copy(obj.geometry.boundingBox).applyMatrix4(toAnchor.multiplyMatrices(inverse, obj.matrixWorld)));
+    });
+    if (bounds.isEmpty()) return;
+    const size = bounds.getSize(new THREE.Vector3());
+    const axis = size.x >= size.y && size.x >= size.z ? 'x' : size.y >= size.z ? 'y' : 'z';
+    const ends = ['min', 'max'].map((side) => {
+      const v = bounds.getCenter(new THREE.Vector3());
+      v[axis] = bounds[side][axis];
+      v.applyMatrix4(frame.matrixWorld).project(camera);
+      return { x: (v.x * 0.5 + 0.5) * width, y: (0.5 - v.y * 0.5) * height };
+    });
+    lines.push(ends);
+  });
+  return lines;
+}

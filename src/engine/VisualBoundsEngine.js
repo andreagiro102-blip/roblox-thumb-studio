@@ -17,14 +17,19 @@ import { canvasRectToBoxRect, getCanvasBleed, getCanvasFacts } from '../../share
  * Returns local tight bounding box { left, top, right, bottom, width, height }
  * in canvas pixel coordinates, or null if completely transparent / unreadable.
  */
-export function scanCanvasAlphaBounds(canvas, alphaThreshold = 16) {
+// Letters and bodies are opaque, their shadow and glow are not. Counting the shadow as ink made "16px
+// below the title" mean 16px below its shadow.
+const INK_ALPHA = 110;
+const FAINT_ALPHA = 16; // layers that are all glow (orbs, fades)
+
+export function scanCanvasAlphaBounds(canvas) {
   if (!canvas || canvas.width <= 0 || canvas.height <= 0) return null;
   const w = canvas.width;
   const h = canvas.height;
 
-  // Downsample large canvases into a lightweight scratch canvas (<= 320px max side)
-  // so scanning stays < 0.4ms even for 1920x1080 layers and works on WebGL canvases too!
-  const maxDim = 320;
+  // Downsample large canvases into a lightweight scratch canvas (<= 640px max side)
+  // so scanning stays cheap even for 1920x1080 layers and works on WebGL canvases too!
+  const maxDim = 640;
   const scale = Math.min(1, maxDim / Math.max(w, h));
   const sw = Math.max(4, Math.round(w * scale));
   const sh = Math.max(4, Math.round(h * scale));
@@ -49,17 +54,19 @@ export function scanCanvasAlphaBounds(canvas, alphaThreshold = 16) {
   let maxX = -1;
   let maxY = -1;
 
-  for (let y = 0; y < sh; y++) {
-    const rowOff = y * sw * 4;
-    for (let x = 0; x < sw; x++) {
-      const a = data[rowOff + x * 4 + 3];
-      if (a >= alphaThreshold) {
-        if (x < minX) minX = x;
-        if (x > maxX) maxX = x;
-        if (y < minY) minY = y;
-        if (y > maxY) maxY = y;
+  for (const threshold of [INK_ALPHA, FAINT_ALPHA]) {
+    for (let y = 0; y < sh; y++) {
+      const rowOff = y * sw * 4;
+      for (let x = 0; x < sw; x++) {
+        if (data[rowOff + x * 4 + 3] >= threshold) {
+          if (x < minX) minX = x;
+          if (x > maxX) maxX = x;
+          if (y < minY) minY = y;
+          if (y > maxY) maxY = y;
+        }
       }
     }
+    if (maxX >= minX) break;
   }
 
   if (maxX < minX || maxY < minY) return null;
@@ -222,13 +229,19 @@ export function measureStageVisualBounds(scene, stageEl) {
     const canvas = host?.querySelector?.('canvas');
 
     if (canvas && canvas.width > 0 && canvas.height > 0) {
-      // Slightly higher threshold for text/images so ultra-faint shadow halos don't bloat the tight box
-      const thresh = layer.type === 'text' ? 28 : 18;
-      const local = scanCanvasAlphaBounds(canvas, thresh);
+      const local = scanCanvasAlphaBounds(canvas);
       if (local) {
+        const { faceVisible, faceRect, propLines } = getCanvasFacts(canvas);
+        const toScene = ({ x, y }) => {
+          const b = localRectToSceneBounds(layer, { left: x, right: x, top: y, bottom: y });
+          return { x: b.x, y: b.y };
+        };
+        const face = faceRect && localRectToSceneBounds(layer, faceRect);
         map[layer.id] = {
           ...localRectToSceneBounds(layer, canvasRectToBoxRect(local, getCanvasBleed(canvas))),
-          ...getCanvasFacts(canvas),
+          ...(Number.isFinite(faceVisible) ? { faceVisible } : {}),
+          ...(face ? { face: { x: face.x, y: face.y, width: face.width, height: face.height } } : {}),
+          ...(propLines?.length ? { props: propLines.map((ends) => ends.map(toScene)) } : {}),
           // Photos legitimately fill their box edge to edge
           cutSides: layer.type === 'image' ? [] : local.cutSides,
         };

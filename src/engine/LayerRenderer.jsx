@@ -5,7 +5,7 @@ import { ProTextLayer } from './ProTextLayer';
 import { VfxLayer } from './VfxLayer';
 import { renderLitSubjectToCanvas } from './ProCutoutEngine';
 import { resolveApiUrl } from '../services/bridgeApi';
-import { fitLabelFontSize, labelStroke } from './labelFit.js';
+import { badgeTextPadding, fitLabelFontSize, labelStroke } from './labelFit.js';
 import { bleedCssStyle, getCanvasBleed, NO_BLEED } from '../../shared/layerBleed.js';
 
 function renderShapeSvg(layer) {
@@ -646,7 +646,7 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
     const safeFontSize = fitLabelFontSize(
       txt.toUpperCase(),
       Math.max(8, Math.min(layer.fontSize || 42, maxByH)),
-      badgeW - borderW * 2 - Math.min(48, badgeW * 0.14),
+      badgeW - borderW * 2 - badgeTextPadding(layer),
       `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`,
       { letterSpacing: 0.02 }
     );

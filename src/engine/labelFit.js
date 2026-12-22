@@ -18,3 +18,10 @@ export function fitLabelFontSize(text, desired, maxWidth, fontStack, { letterSpa
 export function labelStroke(fontSize, full) {
   return Math.max(1.5, Math.min(full, fontSize * 0.2));
 }
+
+/** Total side padding of a badge label. Pills need more: their round ends eat into the text line. */
+export function badgeTextPadding(layer) {
+  const w = layer.width || 440;
+  const square = ['slanted', 'ribbon', 'burst'].includes(layer.badgeStyle);
+  return Math.max(Math.min(48, w * 0.14), square ? 0 : (layer.height || 92) * 0.7);
+}

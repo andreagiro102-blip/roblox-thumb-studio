@@ -116,3 +116,23 @@ test('auto-fix leaves a clean scene alone and never lowers the score', () => {
   const { scene: fixed } = autoFixSceneIssues(scene, live);
   assert.ok(analyzeSceneLayout(fixed, live).score >= before);
 });
+
+test('letters may cover the legs of a 3D character but not its face', () => {
+  const { scene, live, hero, title } = goodScene();
+  live.hero = measured(hero, { x: 1100, y: 90, width: 640, height: 900 }, { faceVisible: 1, face: { x: 1320, y: 200, width: 200, height: 160 } });
+  live.title = measured(title, { x: 1000, y: 560, width: 780, height: 190 });
+  assert.ok(!codes(analyzeSceneLayout(scene, live)).includes('TEXT_OVERLAPS_SUBJECT'));
+  live.title = measured(title, { x: 1000, y: 220, width: 780, height: 190 });
+  assert.ok(codes(analyzeSceneLayout(scene, live)).includes('TEXT_OVERLAPS_SUBJECT'));
+});
+
+test('a label sitting on the sword is reported, one beside it is not', () => {
+  const { scene, live, hero } = goodScene();
+  const badge = createDefaultLayer('badge', { id: 'badge', text: 'BOSS', x: 1100, y: 100, width: 300, height: 90, rotation: 0 });
+  scene.layers.push(badge);
+  const ink = { x: 1100, y: 90, width: 640, height: 900 };
+  live.hero = measured(hero, ink, { faceVisible: 1, props: [[{ x: 1130, y: 120 }, { x: 1380, y: 200 }]] });
+  assert.ok(codes(analyzeSceneLayout(scene, live)).includes('PROP_COVERED'));
+  live.hero = measured(hero, ink, { faceVisible: 1, props: [[{ x: 1130, y: 420 }, { x: 1380, y: 500 }]] });
+  assert.ok(!codes(analyzeSceneLayout(scene, live)).includes('PROP_COVERED'));
+});
