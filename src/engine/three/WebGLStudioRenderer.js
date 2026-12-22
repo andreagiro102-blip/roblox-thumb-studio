@@ -302,7 +302,7 @@ class SharedWebGLStudio {
     const targetW = Math.max(64, Math.round(options.width || targetCanvas.width || 600));
     const targetH = Math.max(64, Math.round(options.height || targetCanvas.height || 600));
 
-    const maxDim = options.highRes ? 1280 : 960;
+    const maxDim = options.maxDim || (options.highRes ? 1280 : 960);
     const scale = Math.min(1, maxDim / Math.max(targetW, targetH));
     const renderW = Math.max(64, Math.round(targetW * scale));
     const renderH = Math.max(64, Math.round(targetH * scale));

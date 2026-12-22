@@ -10,6 +10,7 @@
  */
 import * as THREE from 'three';
 import { resolveCharacterPoseJoints } from '../../../shared/sceneCore.js';
+import { createBendableLimbGeometry, createLimbCurve } from './limbGeometry.js';
 
 const DEG = Math.PI / 180;
 
@@ -77,6 +78,18 @@ function createRobloxHeadGeometry(radius = 0.58, height = 1.14) {
   const geo = new THREE.LatheGeometry(pts, 32);
   geo.computeVertexNormals();
   return geo;
+}
+
+/**
+ * Near-black clothes render as flat silhouettes: no light can show the folds and bevels of a colour
+ * that reflects nothing. Lift only the darkest tones to a minimum luminance, keeping their hue.
+ */
+export function liftDarkColor(color, minLuminance = 0.034) {
+  const c = new THREE.Color(color || '#ffffff');
+  const lum = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b;
+  if (lum >= minLuminance) return c;
+  if (lum < 0.0005) return c.setRGB(minLuminance, minLuminance, minLuminance * 1.25);
+  return c.multiplyScalar(minLuminance / lum);
 }
 
 function makePlasticMat(color, { roughness = 0.28, metalness = 0.04, clearcoat = 0.42, emissive = null, emissiveIntensity = 0 } = {}) {
@@ -530,12 +543,9 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
   } else if (propType === 'sword') {
     const hiltMat = makePlasticMat('#1e293b', { roughness: 0.25, metalness: 0.7 });
     const guardMat = makePlasticMat('#facc15', { roughness: 0.2, metalness: 0.85 });
-    const bladeMat = makePlasticMat(propColor || accentColor || '#38e8ff', {
-      roughness: 0.1,
-      metalness: 0.4,
-      emissive: propColor || accentColor || '#38e8ff',
-      emissiveIntensity: 1.2,
-    });
+    const bladeColor = propColor || accentColor || '#38e8ff';
+    const bladeMat = makePlasticMat(bladeColor, { roughness: 0.16, metalness: 0.2, emissive: bladeColor, emissiveIntensity: 0.55 });
+    const coreMat = makePlasticMat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.7 });
     const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.58, 12), hiltMat);
     hilt.rotation.x = Math.PI / 2;
     hilt.position.set(0, 0, 0.05);
@@ -543,9 +553,28 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
     const guard = new THREE.Mesh(createBeveledBoxGeometry(0.62, 0.16, 0.14, 0.04, 0.02), guardMat);
     guard.position.set(0, 0, 0.36);
     g.add(guard);
-    const blade = new THREE.Mesh(createBeveledBoxGeometry(0.2, 0.07, 2.35, 0.03, 0.02), bladeMat);
-    blade.position.set(0, 0, 1.56);
+    // Tapered blade with a bright core line. It lies flat towards the camera side so it never
+    // collapses into a thin laser when the wrist turns.
+    const outline = new THREE.Shape();
+    outline.moveTo(-0.17, 0.42);
+    outline.lineTo(-0.2, 2.3);
+    outline.lineTo(0, 2.86);
+    outline.lineTo(0.2, 2.3);
+    outline.lineTo(0.17, 0.42);
+    outline.closePath();
+    const bladeGeo = new THREE.ExtrudeGeometry(outline, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.05, bevelSegments: 2 });
+    bladeGeo.translate(0, 0, -0.035);
+    bladeGeo.rotateX(Math.PI / 2);
+    const blade = new THREE.Mesh(bladeGeo, bladeMat);
+    blade.castShadow = true;
     g.add(blade);
+    const core = new THREE.Mesh(createBeveledBoxGeometry(0.07, 0.2, 1.9, 0.02, 0.015), coreMat);
+    core.position.set(0, 0, 1.42);
+    g.add(core);
+    const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), guardMat);
+    pommel.position.set(0, 0, -0.28);
+    g.add(pommel);
+    g.rotation.z = Math.PI / 4;
   } else if (propType === 'tablet') {
     const frameMat = makePlasticMat('#1e293b', { roughness: 0.24, metalness: 0.5 });
     const screenMat = makePlasticMat(accentColor || '#38e8ff', {
@@ -654,7 +683,8 @@ function addOutfitDetails(torsoGroup, outfit, shirtColor, shirtAccent) {
     badge.position.set(0.46, 1.32, 0.54);
     torsoGroup.add(badge);
   } else if (outfit === 'armor') {
-    const plateMat = makePlasticMat(shirtColor || '#1e293b', { roughness: 0.18, metalness: 0.78, clearcoat: 0.85 });
+    // Fully metallic dark plates only mirror the dark studio: keep enough diffuse to read the shape
+    const plateMat = makePlasticMat(liftDarkColor(shirtColor || '#1e293b', 0.06), { roughness: 0.26, metalness: 0.45, clearcoat: 0.85 });
     const coreMat = makePlasticMat(shirtAccent || '#38e8ff', {
       emissive: shirtAccent || '#38e8ff',
       emissiveIntensity: 1.5,
@@ -692,11 +722,11 @@ export function buildRobloxCharacterRig(layer) {
   const outfit = layer.outfit || 'jacket';
 
   const skinMat = makePlasticMat(skinColor, { roughness: 0.24, clearcoat: 0.55 });
-  const shirtMat = makePlasticMat(shirtColor, { roughness: 0.3, clearcoat: 0.38 });
-  const sleeveMat = makePlasticMat(outfit === 'classic' ? skinColor : shirtColor, { roughness: 0.3, clearcoat: 0.38 });
+  const shirtMat = makePlasticMat(liftDarkColor(shirtColor), { roughness: 0.3, clearcoat: 0.38 });
+  const sleeveMat = makePlasticMat(outfit === 'classic' ? skinColor : liftDarkColor(shirtColor), { roughness: 0.3, clearcoat: 0.38 });
   const cuffMat = makePlasticMat(shirtAccent, { roughness: 0.28, clearcoat: 0.42 });
-  const pantsMat = makePlasticMat(pantsColor, { roughness: 0.38, clearcoat: 0.22 });
-  const shoeMat = makePlasticMat(shoeColor, { roughness: 0.25, clearcoat: 0.5 });
+  const pantsMat = makePlasticMat(liftDarkColor(pantsColor), { roughness: 0.55, clearcoat: 0.16 });
+  const shoeMat = makePlasticMat(liftDarkColor(shoeColor, 0.024), { roughness: 0.25, clearcoat: 0.5 });
   const soleMat = makePlasticMat('#f8fafc', { roughness: 0.35, clearcoat: 0.2 });
 
   const character = new THREE.Group();
@@ -786,60 +816,60 @@ export function buildRobloxCharacterRig(layer) {
   // ---- ARMS (Left = +X, Right = -X when character faces +Z) ----
   const buildArm = (side) => {
     const isLeft = side === 'left';
-    const sx = isLeft ? 1.43 : -1.43;
+    const sx = isLeft ? 1.41 : -1.41;
     const pitch = Number(isLeft ? joints.leftArmPitch : joints.rightArmPitch) || 0;
     const roll = Number(isLeft ? joints.leftArmRoll : joints.rightArmRoll) || 0;
     const yaw = Number(isLeft ? joints.leftArmYaw : joints.rightArmYaw) || 0;
     const elbowBend = Math.max(0, Math.min(145, Number(isLeft ? joints.leftElbowBend : joints.rightElbowBend) || 0));
 
+    // The pivot sits inside the block (like a real R15 shoulder), so a raised arm stays against the torso
     const shoulder = new THREE.Group();
-    shoulder.position.set(sx, 1.56, 0);
+    shoulder.position.set(sx, 1.34, 0);
     shoulder.rotation.order = 'XYZ';
     shoulder.rotation.set(pitch * DEG, yaw * DEG, roll * DEG);
     torsoGroup.add(shoulder);
     bones[isLeft ? 'leftShoulder' : 'rightShoulder'] = shoulder;
 
-    // Smooth shoulder cap
-    const shoulderCap = new THREE.Mesh(new THREE.SphereGeometry(0.41, 16, 14), sleeveMat);
-    shoulderCap.position.set(0, -0.02, 0);
-    shoulder.add(shoulderCap);
+    const top = 0.4;
+    const sleeveLength = 1.84;
+    const curve = createLimbCurve({ length: sleeveLength, bendAt: 1.0, bend: -elbowBend * DEG, zone: 0.62 });
+    const sleeve = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.84, depth: 0.88, radius: 0.1 }), sleeveMat);
+    sleeve.position.y = top;
+    sleeve.castShadow = true;
+    sleeve.receiveShadow = true;
+    shoulder.add(sleeve);
 
-    const upperArm = new THREE.Mesh(createBeveledBoxGeometry(0.84, 1.0, 0.86, 0.1, 0.045), sleeveMat);
-    upperArm.position.set(0, -0.46, 0);
-    upperArm.castShadow = true;
-    upperArm.receiveShadow = true;
-    shoulder.add(upperArm);
-
-    // Elbow pivot
-    const elbow = new THREE.Group();
-    elbow.position.set(0, -0.94, 0);
-    elbow.rotation.x = -elbowBend * DEG;
-    shoulder.add(elbow);
-    bones[isLeft ? 'leftElbow' : 'rightElbow'] = elbow;
-
-    const elbowCap = new THREE.Mesh(new THREE.SphereGeometry(0.37, 14, 12), sleeveMat);
-    elbow.add(elbowCap);
-
-    const forearm = new THREE.Mesh(createBeveledBoxGeometry(0.8, 0.82, 0.82, 0.1, 0.04), sleeveMat);
-    forearm.position.set(0, -0.38, 0);
-    forearm.castShadow = true;
-    forearm.receiveShadow = true;
-    elbow.add(forearm);
+    // Everything past the elbow hangs from the end of the curved sleeve
+    const wrist = new THREE.Group();
+    const end = curve.pointAt(sleeveLength);
+    wrist.position.set(0, top + end.y, end.z);
+    wrist.rotation.x = -elbowBend * DEG;
+    shoulder.add(wrist);
+    bones[isLeft ? 'leftWrist' : 'rightWrist'] = wrist;
 
     if (outfit !== 'classic') {
-      const cuff = new THREE.Mesh(createBeveledBoxGeometry(0.84, 0.14, 0.86, 0.06, 0.025), cuffMat);
-      cuff.position.set(0, -0.74, 0);
-      elbow.add(cuff);
+      const cuff = new THREE.Mesh(createBeveledBoxGeometry(0.9, 0.17, 0.94, 0.07, 0.03), cuffMat);
+      cuff.position.set(0, 0.03, 0);
+      cuff.castShadow = true;
+      wrist.add(cuff);
     }
 
-    const hand = new THREE.Mesh(createBeveledBoxGeometry(0.74, 0.42, 0.76, 0.12, 0.045), skinMat);
-    hand.position.set(0, -0.96, 0);
-    hand.castShadow = true;
-    elbow.add(hand);
+    const palm = new THREE.Mesh(createBeveledBoxGeometry(0.72, 0.46, 0.76, 0.14, 0.07), skinMat);
+    palm.position.set(0, -0.24, 0);
+    palm.castShadow = true;
+    palm.receiveShadow = true;
+    wrist.add(palm);
+
+    // Thumb on the inner side: enough to read as a hand and to close around a prop
+    const thumb = new THREE.Mesh(createBeveledBoxGeometry(0.22, 0.34, 0.26, 0.08, 0.05), skinMat);
+    thumb.position.set(isLeft ? -0.36 : 0.36, -0.2, 0.26);
+    thumb.rotation.z = isLeft ? -0.22 : 0.22;
+    thumb.castShadow = true;
+    wrist.add(thumb);
 
     const propAnchor = new THREE.Group();
-    propAnchor.position.set(0, -1.04, 0.12);
-    elbow.add(propAnchor);
+    propAnchor.position.set(0, -0.28, 0.14);
+    wrist.add(propAnchor);
     addHandPropMesh(propAnchor, isLeft ? layer.leftProp : layer.rightProp, propColor, shirtAccent);
   };
 
@@ -861,40 +891,32 @@ export function buildRobloxCharacterRig(layer) {
     hipsGroup.add(hip);
     bones[isLeft ? 'leftHip' : 'rightHip'] = hip;
 
-    const hipCap = new THREE.Mesh(new THREE.SphereGeometry(0.42, 14, 12), pantsMat);
-    hip.add(hipCap);
+    const top = 0.2;
+    const legLength = 2.0;
+    const curve = createLimbCurve({ length: legLength, bendAt: 1.16, bend: kneeBend * DEG, zone: 0.66 });
+    const leg = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.92, depth: 0.94, radius: 0.1 }), pantsMat);
+    leg.position.y = top;
+    leg.castShadow = true;
+    leg.receiveShadow = true;
+    hip.add(leg);
 
-    const upperLeg = new THREE.Mesh(createBeveledBoxGeometry(0.88, 1.04, 0.92, 0.09, 0.045), pantsMat);
-    upperLeg.position.set(0, -0.5, 0);
-    upperLeg.castShadow = true;
-    upperLeg.receiveShadow = true;
-    hip.add(upperLeg);
-
-    // Knee pivot
-    const knee = new THREE.Group();
-    knee.position.set(0, -0.98, 0);
-    knee.rotation.x = kneeBend * DEG;
-    hip.add(knee);
-    bones[isLeft ? 'leftKnee' : 'rightKnee'] = knee;
-
-    const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.4, 14, 12), pantsMat);
-    knee.add(kneeCap);
-
-    const lowerLeg = new THREE.Mesh(createBeveledBoxGeometry(0.86, 0.86, 0.9, 0.09, 0.045), pantsMat);
-    lowerLeg.position.set(0, -0.42, 0);
-    lowerLeg.castShadow = true;
-    lowerLeg.receiveShadow = true;
-    knee.add(lowerLeg);
+    const ankle = new THREE.Group();
+    const end = curve.pointAt(legLength);
+    ankle.position.set(0, top + end.y, end.z);
+    ankle.rotation.x = kneeBend * DEG;
+    hip.add(ankle);
+    bones[isLeft ? 'leftAnkle' : 'rightAnkle'] = ankle;
 
     // Stylized sneaker / boot
-    const shoe = new THREE.Mesh(createBeveledBoxGeometry(0.9, 0.34, 1.08, 0.1, 0.045), shoeMat);
-    shoe.position.set(0, -0.92, 0.08);
+    const shoe = new THREE.Mesh(createBeveledBoxGeometry(0.98, 0.36, 1.16, 0.12, 0.06), shoeMat);
+    shoe.position.set(0, -0.08, 0.1);
     shoe.castShadow = true;
-    knee.add(shoe);
+    shoe.receiveShadow = true;
+    ankle.add(shoe);
 
-    const sole = new THREE.Mesh(createBeveledBoxGeometry(0.92, 0.12, 1.12, 0.06, 0.025), soleMat);
-    sole.position.set(0, -1.07, 0.08);
-    knee.add(sole);
+    const sole = new THREE.Mesh(createBeveledBoxGeometry(1.0, 0.13, 1.2, 0.06, 0.03), soleMat);
+    sole.position.set(0, -0.27, 0.1);
+    ankle.add(sole);
   };
 
   buildLeg('left');

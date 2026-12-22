@@ -18,6 +18,7 @@
     "setup": "node bin/bloxthumb.js setup",
     "launch": "node bin/bloxthumb.js start",
     "build": "vite build",
+    "test": "node --test tests/",
     "start": "node bin/bloxthumb.js start",
     "preview": "vite preview"
   },

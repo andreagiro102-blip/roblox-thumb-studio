@@ -14,6 +14,7 @@ import { applyProColorGradingToCanvas } from './ColorGradingEngine.js';
 import { renderProTextToCanvas } from './ProTextEngine.js';
 import { renderProVfxToCanvas } from './ProVfxEngine.js';
 import { measureStageVisualBounds } from './VisualBoundsEngine.js';
+import { bleedDrawRect, getCanvasBleed } from '../../shared/layerBleed.js';
 
 const BLEND_MAP = {
   normal: 'source-over',
@@ -562,7 +563,8 @@ export async function compositeSceneToDataUrl(
             ctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);
           }
         }
-        ctx.drawImage(liveCanvas, 0, 0, layer.width, layer.height);
+        const dest = bleedDrawRect(getCanvasBleed(liveCanvas), Number(layer.width) || 0, Number(layer.height) || 0);
+        ctx.drawImage(liveCanvas, dest.x, dest.y, dest.width, dest.height);
         ctx.filter = 'none';
       } else if (layer.type === 'text') {
         const tmp = document.createElement('canvas');

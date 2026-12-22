@@ -10,6 +10,7 @@
  */
 
 import { estimateLayerVisualBounds } from '../../shared/visualBoundsEstimator.js';
+import { canvasRectToBoxRect, getCanvasBleed } from '../../shared/layerBleed.js';
 
 /**
  * Fast 2-pass alpha scanner on a 2D/WebGL canvas.
@@ -209,7 +210,7 @@ export function measureStageVisualBounds(scene, stageEl) {
       const thresh = layer.type === 'text' ? 28 : 18;
       const local = scanCanvasAlphaBounds(canvas, thresh);
       if (local) {
-        map[layer.id] = localRectToSceneBounds(layer, local);
+        map[layer.id] = localRectToSceneBounds(layer, canvasRectToBoxRect(local, getCanvasBleed(canvas)));
         continue;
       }
     }

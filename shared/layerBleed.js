@@ -1,0 +1,95 @@
+/**
+ * Layer bleed: extra canvas pixels drawn OUTSIDE a layer's logical box.
+ *
+ * A posed character (raised sword, wide arms) plus its outline and glow can be larger than the
+ * layer box. Shrinking it would change saved scenes, so the canvas grows instead: the box, the
+ * camera and the on-screen size stay identical and nothing is cut at the box edge anymore.
+ *
+ * Pure math only, shared by the browser renderer, the exporter and the Node tests.
+ */
+
+export const NO_BLEED = Object.freeze({ left: 0, top: 0, right: 0, bottom: 0 });
+
+function side(value, limit) {
+  const v = Math.ceil(Number(value) || 0);
+  return Math.max(0, Math.min(Math.round(limit), v));
+}
+
+/**
+ * How far content (in box pixels) plus a finish margin (outline, glow, shadow) exceeds the box.
+ * Each side is capped at `maxFactor` times the box dimension to bound canvas memory.
+ */
+export function computeBleed(contentRect, width, height, margin = 0, maxFactor = 1) {
+  if (!contentRect) return { ...NO_BLEED };
+  const m = typeof margin === 'number' ? { left: margin, top: margin, right: margin, bottom: margin } : { ...NO_BLEED, ...margin };
+  return {
+    left: side(m.left - contentRect.left, width * maxFactor),
+    top: side(m.top - contentRect.top, height * maxFactor),
+    right: side(contentRect.right + m.right - width, width * maxFactor),
+    bottom: side(contentRect.bottom + m.bottom - height, height * maxFactor),
+  };
+}
+
+/** Space needed around a silhouette for its sticker outline, rim glow and drop shadow. */
+export function finishMargin(layer = {}) {
+  const stroke = Math.max(0, Math.min(20, Number(layer.strokeWidth ?? 0)));
+  const rim = layer.rimLightColor ? Math.max(0, Math.min(60, Number(layer.rimLightSize ?? 0))) : 0;
+  const base = stroke + rim + 4;
+  const m = { left: base, top: base, right: base, bottom: base };
+  // The glow replaces the drop shadow when both are set (see compositeStickerFinish)
+  if (!rim && layer.shadow?.enabled) {
+    const blur = Number(layer.shadow.blur) || 32;
+    const dx = Number(layer.shadow.offsetX) || 0;
+    const dy = Number(layer.shadow.offsetY) || 18;
+    m.left = stroke + Math.max(4, blur - dx);
+    m.right = stroke + Math.max(4, blur + dx);
+    m.top = stroke + Math.max(4, blur - dy);
+    m.bottom = stroke + Math.max(4, blur + dy);
+  }
+  return m;
+}
+
+/** Destination rectangle, in layer-local pixels, for a canvas that carries bleed. */
+export function bleedDrawRect(bleed, width, height) {
+  const b = bleed || NO_BLEED;
+  return { x: -b.left, y: -b.top, width: width + b.left + b.right, height: height + b.top + b.bottom };
+}
+
+/** Inline CSS that places a bleeding canvas over its box, flipping around the BOX centre. */
+export function bleedCssStyle(bleed, width, height, flipX = false, flipY = false) {
+  const b = bleed || NO_BLEED;
+  const r = bleedDrawRect(b, width, height);
+  const pct = (v, total) => `${(v / Math.max(1, total)) * 100}%`;
+  return {
+    position: 'absolute',
+    left: pct(r.x, width),
+    top: pct(r.y, height),
+    width: pct(r.width, width),
+    height: pct(r.height, height),
+    maxWidth: 'none',
+    transform: `${flipX ? 'scaleX(-1)' : ''} ${flipY ? 'scaleY(-1)' : ''}`.trim() || undefined,
+    transformOrigin: `${pct(b.left + width * 0.5, r.width)} ${pct(b.top + height * 0.5, r.height)}`,
+  };
+}
+
+/** Converts a rect measured on a bleeding canvas into box coordinates (may be negative). */
+export function canvasRectToBoxRect(rect, bleed) {
+  const b = bleed || NO_BLEED;
+  return {
+    ...rect,
+    left: rect.left - b.left,
+    right: rect.right - b.left,
+    top: rect.top - b.top,
+    bottom: rect.bottom - b.top,
+    canvasWidth: rect.canvasWidth - b.left - b.right,
+    canvasHeight: rect.canvasHeight - b.top - b.bottom,
+  };
+}
+
+const canvasBleed = new WeakMap();
+export function setCanvasBleed(canvas, bleed) {
+  if (canvas) canvasBleed.set(canvas, { ...NO_BLEED, ...bleed });
+}
+export function getCanvasBleed(canvas) {
+  return (canvas && canvasBleed.get(canvas)) || NO_BLEED;
+}

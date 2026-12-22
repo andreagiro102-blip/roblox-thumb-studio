@@ -1,7 +1,9 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { disposeSceneGraph, webglStudio } from './three/WebGLStudioRenderer.js';
 import { buildRobloxCharacterRig } from './three/RobloxRigBuilder.js';
+import { measureProjectedRect } from './three/projectedRect.js';
+import { bleedCssStyle, bleedDrawRect, computeBleed, finishMargin, NO_BLEED, setCanvasBleed } from '../../shared/layerBleed.js';
 
 /**
  * Applies optional crisp sticker outline & studio drop-shadow around the rendered
@@ -74,6 +76,7 @@ function compositeStickerFinish(targetCanvas, rawCanvas, layer) {
 export function CharacterRigLayer({ layer }) {
   const canvasRef = useRef(null);
   const rawCanvasRef = useRef(null);
+  const [bleed, setBleed] = useState(NO_BLEED);
   const jointsKey = JSON.stringify(layer.joints || {});
 
   useEffect(() => {
@@ -90,9 +93,9 @@ export function CharacterRigLayer({ layer }) {
     camera.lookAt(0, 0.38, 0);
 
     // 4-Point Studio Softbox Lighting (balanced for rich sculptural Roblox GFX shading)
-    scene.add(new THREE.HemisphereLight('#f8fafc', '#0f172a', 0.68));
+    scene.add(new THREE.HemisphereLight('#f8fafc', '#475569', 0.78));
 
-    const key = new THREE.DirectionalLight('#fff8ec', 1.92);
+    const key = new THREE.DirectionalLight('#fff8ec', 1.6);
     key.position.set(5.2, 7.6, 6.8);
     key.castShadow = true;
     key.shadow.mapSize.set(1024, 1024);
@@ -107,8 +110,8 @@ export function CharacterRigLayer({ layer }) {
     key.shadow.normalBias = 0.025;
     scene.add(key);
 
-    const fill = new THREE.DirectionalLight('#bfdbfe', 0.62);
-    fill.position.set(-5.0, 1.0, 5.2);
+    const fill = new THREE.DirectionalLight('#dbeafe', 0.95);
+    fill.position.set(-5.0, 0.4, 6.4);
     scene.add(fill);
 
     const rim1 = new THREE.PointLight(layer.rimLightColor || '#38e8ff', 40, 26, 1.35);
@@ -131,14 +134,20 @@ export function CharacterRigLayer({ layer }) {
     const rig = buildRobloxCharacterRig(layer);
     root.add(rig);
 
+    // Grow the canvas (never the character) when the pose, prop or outline exceeds the layer box
+    const nextBleed = computeBleed(measureProjectedRect(root, camera, w, h), w, h, finishMargin(layer));
+    const full = bleedDrawRect(nextBleed, w, h);
+    camera.setViewOffset(w, h, full.x, full.y, full.width, full.height);
+
     if (!rawCanvasRef.current) rawCanvasRef.current = document.createElement('canvas');
     const raw = rawCanvasRef.current;
-    raw.width = w;
-    raw.height = h;
+    raw.width = full.width;
+    raw.height = full.height;
 
     webglStudio.renderSubjectToCanvas(raw, scene, camera, {
-      width: w,
-      height: h,
+      width: full.width,
+      height: full.height,
+      maxDim: 2048,
       exposure: Number(layer.exposure ?? 1.06),
       bloomStrength: Number(layer.bloomStrength ?? 0.16),
       envMode: 'studio',
@@ -146,11 +155,13 @@ export function CharacterRigLayer({ layer }) {
     });
     disposeSceneGraph(scene);
 
-    if (canvas.width !== w || canvas.height !== h) {
-      canvas.width = w;
-      canvas.height = h;
+    if (canvas.width !== full.width || canvas.height !== full.height) {
+      canvas.width = full.width;
+      canvas.height = full.height;
     }
     compositeStickerFinish(canvas, raw, layer);
+    setCanvasBleed(canvas, nextBleed);
+    setBleed((prev) => (['left', 'top', 'right', 'bottom'].every((k) => prev[k] === nextBleed[k]) ? prev : nextBleed));
   }, [
     layer.width,
     layer.height,
@@ -192,11 +203,9 @@ export function CharacterRigLayer({ layer }) {
       ref={canvasRef}
       data-layer-canvas="rig3d"
       style={{
-        width: '100%',
-        height: '100%',
+        ...bleedCssStyle(bleed, Math.max(64, Math.round(layer.width || 820)), Math.max(64, Math.round(layer.height || 980)), layer.flipX, layer.flipY),
         display: 'block',
         pointerEvents: 'none',
-        transform: `${layer.flipX ? 'scaleX(-1)' : ''} ${layer.flipY ? 'scaleY(-1)' : ''}`.trim() || undefined,
       }}
     />
   );
