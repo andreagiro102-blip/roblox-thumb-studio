@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { OBJLoader } from 'three/examples/jsm/loaders/OBJLoader.js';
+import { bleedCssStyle, bleedDrawRect, bloomReach, computeBleed, NO_BLEED, setCanvasBleed } from '../../shared/layerBleed.js';
+import { measureProjectedRect } from './three/projectedRect.js';
 import { disposeSceneGraph, webglStudio } from './three/WebGLStudioRenderer.js';
 
 function fitObjectToStudio(object, targetSize = 3.1) {
@@ -33,6 +35,7 @@ function createFallbackMaterial(color = '#cbd5e1', metalness = 0.25) {
 export function ThreePropLayer({ layer }) {
   const canvasRef = useRef(null);
   const [loadErr, setLoadErr] = useState('');
+  const [bleed, setBleed] = useState(NO_BLEED);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -89,15 +92,25 @@ export function ThreePropLayer({ layer }) {
     let disposed = false;
     const renderAndCleanup = () => {
       if (disposed) return;
+      // A zoomed model and its light halo may exceed the layer box: grow the canvas, not the model
+      const bloomStrength = Number(layer.bloomStrength ?? 0.45);
+      const bloomScale = Math.min(1, h / 560);
+      const nextBleed = computeBleed(measureProjectedRect(root, camera, w, h), w, h, bloomReach(bloomStrength, bloomScale) + 2);
+      const full = bleedDrawRect(nextBleed, w, h);
+      camera.setViewOffset(w, h, full.x, full.y, full.width, full.height);
       webglStudio.renderSubjectToCanvas(canvas, scene, camera, {
-        width: w,
-        height: h,
+        width: full.width,
+        height: full.height,
+        maxDim: 1600,
         exposure: Number(layer.exposure ?? 1.3),
-        bloomStrength: Number(layer.bloomStrength ?? 0.45),
+        bloomStrength,
+        bloomScale,
         envMode: 'studio',
         envIntensity: 0.92,
       });
       disposeSceneGraph(scene);
+      setCanvasBleed(canvas, nextBleed);
+      setBleed(nextBleed);
     };
 
     const fmt = (layer.modelFormat || (layer.modelUrl.toLowerCase().endsWith('.obj') ? 'obj' : 'glb')).toLowerCase();
@@ -211,11 +224,9 @@ export function ThreePropLayer({ layer }) {
       ref={canvasRef}
       data-layer-canvas="model3d"
       style={{
-        width: '100%',
-        height: '100%',
+        ...bleedCssStyle(bleed, Math.max(64, Math.round(layer.width || 560)), Math.max(64, Math.round(layer.height || 560)), layer.flipX, layer.flipY),
         display: 'block',
         pointerEvents: 'none',
-        transform: `${layer.flipX ? 'scaleX(-1)' : ''} ${layer.flipY ? 'scaleY(-1)' : ''}`.trim() || undefined,
         filter: filters.length ? filters.join(' ') : undefined,
       }}
     />

@@ -10,7 +10,7 @@
  *    (paints real studio lighting directly onto the avatar/PNG silhouette edge — no muddy blobs!)
  */
 
-import { bleedDrawRect, computeBleed, finishMargin, NO_BLEED, setCanvasBleed } from '../../shared/layerBleed.js';
+import { bleedDrawRect, computeBleed, filterMargin, NO_BLEED, setCanvasBleed } from '../../shared/layerBleed.js';
 
 function colorDist(r1, g1, b1, r2, g2, b2) {
   const dr = r1 - r2;
@@ -309,6 +309,26 @@ export async function autoCropTransparentImage(imgSrc) {
   return { dataUrl: out.toDataURL('image/png'), width: b.w, height: b.h };
 }
 
+/** Glows and drop shadow around a cutout, in drawing order. */
+function cutoutShadows(layer) {
+  const list = [];
+  const rim1 = Number(layer.rimLightSize || 0);
+  const rim2 = Number(layer.rimLight2Size || 0);
+  if (layer.rimLightColor && rim1 > 0) list.push({ x: -4, y: 0, blur: Math.round(rim1 * 0.85), color: layer.rimLightColor });
+  if (layer.rimLight2Color && rim2 > 0) list.push({ x: 6, y: -2, blur: Math.round(rim2 * 0.85), color: layer.rimLight2Color });
+  if (layer.shadow?.enabled) {
+    list.push({ x: Number(layer.shadow.offsetX) || 0, y: Number(layer.shadow.offsetY) || 18, blur: Number(layer.shadow.blur) || 30, color: layer.shadow.color || 'rgba(0,0,0,0.72)' });
+  }
+  return list;
+}
+
+/** Glows, shadow and outline all live outside the silhouette; the outline is drawn without shadows. */
+function cutoutMargin(layer, shadows) {
+  const stroke = layer.strokeColor ? Math.max(0, Number(layer.strokeWidth || 0)) + 2 : 0;
+  const m = filterMargin(shadows);
+  return { left: Math.max(stroke, m.left), top: Math.max(stroke, m.top), right: Math.max(stroke, m.right), bottom: Math.max(stroke, m.bottom) };
+}
+
 /**
  * Renders a 2D subject image with TRUE directional studio rim-lighting painted along
  * its alpha silhouette edge + optional smooth circular sticker outline + ground contact shadow!
@@ -320,20 +340,11 @@ export function renderLitSubjectToCanvas(targetCanvas, img, layer) {
   const h = Math.max(32, Math.round(layer.height || 600));
   // Outline and glow of a cutout live outside its silhouette: give them canvas beyond the layer box.
   // Full-frame photos ("cover") keep their exact crop.
-  const rimReach = Math.max(
-    layer.rimLightColor ? Number(layer.rimLightSize || 0) : 0,
-    layer.rimLight2Color ? Number(layer.rimLight2Size || 0) : 0
-  );
+  const shadows = cutoutShadows(layer);
   const bleed =
     layer.objectFit === 'cover'
       ? NO_BLEED
-      : computeBleed(
-          { left: 0, top: 0, right: w, bottom: h },
-          w,
-          h,
-          finishMargin({ ...layer, strokeWidth: layer.strokeColor ? layer.strokeWidth : 0, rimLightSize: Math.min(60, rimReach * 1.7), rimLightColor: rimReach ? '#fff' : '' }),
-          0.5
-        );
+      : computeBleed({ left: 0, top: 0, right: w, bottom: h }, w, h, cutoutMargin(layer, shadows));
   const full = bleedDrawRect(bleed, w, h);
   if (targetCanvas.width !== full.width || targetCanvas.height !== full.height) {
     targetCanvas.width = full.width;
@@ -490,21 +501,7 @@ export function renderLitSubjectToCanvas(targetCanvas, img, layer) {
 
   // Draw outer soft ambient glow & drop shadow behind subject
   ctx.save();
-  const outerFilters = [];
-  if (layer.rimLightColor && rim1Size > 0) {
-    outerFilters.push(`drop-shadow(-4px 0 ${Math.round(rim1Size * 0.85)}px ${layer.rimLightColor})`);
-  }
-  if (layer.rimLight2Color && rim2Size > 0) {
-    outerFilters.push(`drop-shadow(6px -2px ${Math.round(rim2Size * 0.85)}px ${layer.rimLight2Color})`);
-  }
-  if (layer.shadow?.enabled) {
-    outerFilters.push(
-      `drop-shadow(${layer.shadow.offsetX || 0}px ${layer.shadow.offsetY || 18}px ${
-        layer.shadow.blur || 30
-      }px ${layer.shadow.color || 'rgba(0,0,0,0.72)'})`
-    );
-  }
-  if (outerFilters.length) ctx.filter = outerFilters.join(' ');
+  if (shadows.length) ctx.filter = shadows.map((s) => `drop-shadow(${s.x}px ${s.y}px ${s.blur}px ${s.color})`).join(' ');
   ctx.drawImage(sub, 0, 0);
   ctx.filter = 'none';
   ctx.restore();

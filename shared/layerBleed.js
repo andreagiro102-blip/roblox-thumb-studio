@@ -30,23 +30,45 @@ export function computeBleed(contentRect, width, height, margin = 0, maxFactor =
   };
 }
 
-/** Space needed around a silhouette for its sticker outline, rim glow and drop shadow. */
+/**
+ * A blur fades out at 3 sigma, not at its nominal size. Canvas `shadowBlur` has sigma = blur / 2, while the
+ * `drop-shadow()` and `blur()` filters have sigma = blur. Anything shorter leaves a straight edge, which the
+ * stacked outline copies then make plainly visible.
+ */
+export function shadowReach(shadowBlur) {
+  return shadowBlur > 0 ? Math.ceil(shadowBlur * 1.5) + 2 : 0;
+}
+
+/** Margin of chained drop-shadow() filters [{ x, y, blur }]: each one also blurs the shadows before it. */
+export function filterMargin(shadows = []) {
+  if (shadows.length === 0) return { ...NO_BLEED };
+  const reach = Math.ceil(3 * Math.hypot(...shadows.map((s) => s.blur))) + 2;
+  const sum = (pick) => shadows.reduce((total, s) => total + Math.max(0, pick(s)), 0);
+  return { left: reach + sum((s) => -s.x), right: reach + sum((s) => s.x), top: reach + sum((s) => -s.y), bottom: reach + sum((s) => s.y) };
+}
+
+/** Space needed around a 3D character for its sticker outline, rim glow and drop shadow. */
 export function finishMargin(layer = {}) {
   const stroke = Math.max(0, Math.min(20, Number(layer.strokeWidth ?? 0)));
   const rim = layer.rimLightColor ? Math.max(0, Math.min(60, Number(layer.rimLightSize ?? 0))) : 0;
-  const base = stroke + rim + 4;
-  const m = { left: base, top: base, right: base, bottom: base };
+  const base = stroke + shadowReach(rim) + 4;
   // The glow replaces the drop shadow when both are set (see compositeStickerFinish)
-  if (!rim && layer.shadow?.enabled) {
-    const blur = Number(layer.shadow.blur) || 32;
-    const dx = Number(layer.shadow.offsetX) || 0;
-    const dy = Number(layer.shadow.offsetY) || 18;
-    m.left = stroke + Math.max(4, blur - dx);
-    m.right = stroke + Math.max(4, blur + dx);
-    m.top = stroke + Math.max(4, blur - dy);
-    m.bottom = stroke + Math.max(4, blur + dy);
-  }
-  return m;
+  if (rim || !layer.shadow?.enabled) return { left: base, top: base, right: base, bottom: base };
+  const reach = stroke + shadowReach(Number(layer.shadow.blur) || 32);
+  const dx = Number(layer.shadow.offsetX) || 0;
+  const dy = Number(layer.shadow.offsetY) || 18;
+  const at = (offset) => Math.max(base, reach + offset);
+  return { left: at(-dx), right: at(dx), top: at(-dy), bottom: at(dy) };
+}
+
+/** Radius of the light halo around bright 3D surfaces. It shrinks with the layer, like everything else. */
+export function bloomBlur(strength, scale = 1) {
+  return Math.max(1, Math.round((8 + Number(strength) * 14) * scale));
+}
+
+/** The halo is blurred on a half-size canvas, so on the layer it reaches twice as far. */
+export function bloomReach(strength, scale = 1) {
+  return strength > 0.04 ? bloomBlur(strength, scale) * 6 + 2 : 0;
 }
 
 /** Destination rectangle, in layer-local pixels, for a canvas that carries bleed. */

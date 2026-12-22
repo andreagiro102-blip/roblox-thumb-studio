@@ -21,6 +21,7 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { bloomBlur } from '../../../shared/layerBleed.js';
 
 const CINEMATIC_POST_SHADER = {
   uniforms: {
@@ -348,9 +349,16 @@ class SharedWebGLStudio {
       const bctx = this.tempCanvasA.getContext('2d');
       bctx.clearRect(0, 0, bw, bh);
       // Threshold high-luminance specular & emissive peaks via high contrast/brightness filter
-      bctx.filter = `contrast(220%) brightness(115%) saturate(165%) blur(${Math.round(8 + bloomStrength * 14)}px)`;
+      bctx.filter = `contrast(220%) brightness(115%) saturate(165%) blur(${bloomBlur(bloomStrength, options.bloomScale ?? 1)}px)`;
       bctx.drawImage(this.canvas, 0, 0, bw, bh);
       bctx.filter = 'none';
+      // Keep the light on the subject when its alpha is about to be outlined: the outline would turn the
+      // faint halo into a solid fog
+      if (options.bloomInside) {
+        bctx.globalCompositeOperation = 'destination-in';
+        bctx.drawImage(this.canvas, 0, 0, bw, bh);
+        bctx.globalCompositeOperation = 'source-over';
+      }
 
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';

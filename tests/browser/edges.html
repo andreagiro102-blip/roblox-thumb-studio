@@ -1,0 +1,80 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Layer edges</title>
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }
+</script>
+<pre id="out">running</pre>
+<!-- Draws each layer type with the real engine and reports the strongest alpha found on every canvas edge. -->
+<script type="module">
+  import { renderCharacterToCanvas } from '/src/engine/characterCanvas.js';
+  import { renderLitSubjectToCanvas } from '/src/engine/ProCutoutEngine.js';
+  import { renderProTextToCanvas } from '/src/engine/ProTextEngine.js';
+  import { createDefaultLayer } from '/shared/sceneCore.js';
+
+  const newCanvas = (w = 64, h = 64) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+  function edges(canvas) {
+    const { width: w, height: h } = canvas;
+    const copy = newCanvas(w, h).getContext('2d');
+    copy.drawImage(canvas, 0, 0);
+    const strongest = (x, y, cw, ch) => copy.getImageData(x, y, cw, ch).data.reduce((max, v, i) => (i % 4 === 3 && v > max ? v : max), 0);
+    return {
+      left: strongest(0, 0, 1, h),
+      right: strongest(w - 1, 0, 1, h),
+      top: strongest(0, 0, w, 1),
+      bottom: strongest(0, h - 1, w, 1),
+      drawn: strongest(0, 0, w, h),
+    };
+  }
+
+  const shadow = { enabled: true, blur: 40, offsetX: 24, offsetY: 18, color: 'rgba(255,60,60,0.9)' };
+  const small = { ...shadow, blur: 12, offsetX: 7, offsetY: 6 };
+  const results = {};
+
+  // The box is tight on purpose: sword, outline and glow all exceed it
+  const hero = { pose: 'hero-slash', hat: 'crown', rightProp: 'sword', rimLightColor: '#22e6ff', strokeColor: '#ffffff' };
+  const cover = { ...hero, width: 845, height: 1004, strokeWidth: 7, rimLightSize: 18 };
+  const icon = { ...hero, width: 259, height: 308, strokeWidth: 2, rimLightSize: 6 };
+  const characters = {
+    'cover glow': cover,
+    'cover glow 60': { ...cover, rimLightSize: 60 },
+    'cover glow, no outline': { ...cover, strokeWidth: 0 },
+    'cover shadow': { ...cover, rimLightColor: '', rimLightSize: 0, shadow },
+    'icon glow': icon,
+    'icon glow 60': { ...icon, rimLightSize: 60 },
+    'icon glow, no outline': { ...icon, strokeWidth: 0 },
+    'icon shadow': { ...icon, rimLightColor: '', rimLightSize: 0, shadow: small },
+  };
+  try {
+    for (const [name, props] of Object.entries(characters)) {
+      const canvas = newCanvas();
+      renderCharacterToCanvas(canvas, newCanvas(), createDefaultLayer('rig3d', props));
+      results[`character: ${name}`] = edges(canvas);
+    }
+
+    const square = newCanvas(400, 400);
+    square.getContext('2d').fillRect(0, 0, 400, 400);
+    const cutout = { width: 400, height: 400, objectFit: 'contain', strokeColor: '#ffffff', strokeWidth: 8, rimLightColor: '#22e6ff', rimLightSize: 30 };
+    const cutouts = {
+      glow: cutout,
+      'two glows and shadow': { ...cutout, rimLight2Color: '#ff6a00', rimLight2Size: 30, shadow },
+      shadow: { ...cutout, strokeWidth: 0, rimLightSize: 0, shadow },
+    };
+    for (const [name, props] of Object.entries(cutouts)) {
+      const canvas = newCanvas();
+      renderLitSubjectToCanvas(canvas, square, { type: 'image', ...props });
+      results[`cutout: ${name}`] = edges(canvas);
+    }
+
+    const title = { text: 'BOSS\nRAID', width: 800, height: 400, fontSize: 190 };
+    for (const [name, props] of Object.entries({ plain: title, glow: { ...title, glowColor: '#22e6ff', glowBlur: 60 }, small: { ...title, width: 245, height: 123, fontSize: 58 } })) {
+      const canvas = newCanvas();
+      renderProTextToCanvas(canvas, createDefaultLayer('text', props));
+      results[`text: ${name}`] = edges(canvas);
+    }
+    document.getElementById('out').textContent = JSON.stringify({ results });
+  } catch (error) {
+    document.getElementById('out').textContent = JSON.stringify({ error: String(error?.stack || error) });
+  }
+</script>

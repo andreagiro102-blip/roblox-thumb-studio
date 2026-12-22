@@ -10,6 +10,8 @@
  * - Studio glossy curved specular highlight + 4-point diamond sparkle glints
  * - Inline [ACCENT] word highlighting (e.g. "NEW [MYTHIC] UPDATE")
  */
+import { computeBleed, NO_BLEED, setCanvasBleed, shadowReach } from '../../shared/layerBleed.js';
+
 
 function seededRand(seed = 77) {
   let s = Math.abs(Math.floor(seed)) || 77;
@@ -205,6 +207,19 @@ function drawSparkleStar(ctx, x, y, r, color = '#ffffff') {
   ctx.restore();
 }
 
+function textBleed(w, h, shadow, glowBlur, skew) {
+  const reach = shadowReach(shadow.blur);
+  const glow = shadowReach(glowBlur);
+  const lean = Math.ceil(Math.abs(skew) * h * 0.5);
+  const at = (offset) => Math.max(glow, reach + offset);
+  return computeBleed({ left: 0, top: 0, right: w, bottom: h }, w, h, {
+    left: at(-shadow.x) + lean,
+    right: at(shadow.x) + lean,
+    top: at(-shadow.y),
+    bottom: at(shadow.y),
+  });
+}
+
 /**
  * Renders a Pro Roblox GFX Text layer directly onto `canvas` with zero stroke artifacts,
  * true 3D shaded extrusion, parametric warping, glossy studio bevel, and optional sparkles.
@@ -214,18 +229,16 @@ export function renderProTextToCanvas(canvas, layer) {
   const w = Math.max(64, Math.round(layer.width || 900));
   const h = Math.max(48, Math.round(layer.height || 260));
 
-  // Add generous bleed padding around the canvas bounds via internal offset? No: keep exact w x h
-  // so bounding boxes match InteractiveCanvas & Compositor 1:1, and auto-fit if text slightly overflows!
-  if (canvas.width !== w || canvas.height !== h) {
-    canvas.width = w;
-    canvas.height = h;
-  }
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  ctx.clearRect(0, 0, w, h);
 
   const rawText = layer.text || '';
-  if (!rawText.trim()) return;
+  if (!rawText.trim()) {
+    canvas.width = w;
+    canvas.height = h;
+    setCanvasBleed(canvas, NO_BLEED);
+    return;
+  }
 
   const fontFamily = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
   const fontWeight = layer.fontWeight || 900;
@@ -274,6 +287,20 @@ export function renderProTextToCanvas(canvas, layer) {
     totalBlockH > maxAvailH ? maxAvailH / totalBlockH : 1
   );
   fontSize = Math.max(18, Math.round(fontSize * fitScale));
+
+  // The letters are laid out inside the box; their shadow and glow get extra canvas around it
+  const groundShadow = {
+    blur: Math.max(18, Math.round(fontSize * 0.22)),
+    x: Math.round(exDx * (extrudeDepth + 6)),
+    y: Math.round(exDy * (extrudeDepth + 12)),
+  };
+  const skew = Math.tan((Number(layer.skewX ?? -6) * Math.PI) / 180);
+  const bleed = textBleed(w, h, groundShadow, layer.glowColor ? Number(layer.glowBlur || 0) : 0, skew);
+  // Assigning the size also clears the canvas and resets its state
+  canvas.width = w + bleed.left + bleed.right;
+  canvas.height = h + bleed.top + bleed.bottom;
+  setCanvasBleed(canvas, bleed);
+  ctx.translate(bleed.left, bleed.top);
 
   ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
   ctx.textBaseline = 'middle';
@@ -349,10 +376,9 @@ export function renderProTextToCanvas(canvas, layer) {
 
   // Apply skewX / perspective tilt cleanly around canvas center
   ctx.save();
-  const skewXDeg = Number(layer.skewX ?? -6);
-  if (Math.abs(skewXDeg) > 0.1) {
+  if (Math.abs(skew) > 0.002) {
     ctx.translate(w * 0.5, h * 0.5);
-    ctx.transform(1, 0, Math.tan((skewXDeg * Math.PI) / 180), 1, 0, 0);
+    ctx.transform(1, 0, skew, 1, 0, 0);
     ctx.translate(-w * 0.5, -h * 0.5);
   }
 
@@ -375,9 +401,9 @@ export function renderProTextToCanvas(canvas, layer) {
   // ---- PASS 1: Ambient Glow & Soft Ground Drop Shadow ----
   ctx.save();
   ctx.shadowColor = 'rgba(0,0,0,0.78)';
-  ctx.shadowBlur = Math.max(18, Math.round(fontSize * 0.22));
-  ctx.shadowOffsetX = Math.round(exDx * (extrudeDepth + 6));
-  ctx.shadowOffsetY = Math.round(exDy * (extrudeDepth + 12));
+  ctx.shadowBlur = groundShadow.blur;
+  ctx.shadowOffsetX = groundShadow.x;
+  ctx.shadowOffsetY = groundShadow.y;
   ctx.fillStyle = primaryStrokeColor;
   ctx.strokeStyle = primaryStrokeColor;
   ctx.lineWidth = strokeW + outerStrokeW * 2;

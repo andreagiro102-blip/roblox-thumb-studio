@@ -156,7 +156,7 @@ roblox-thumb-studio/
 ├── shared/                   # Schema condiviso, controllo composizione, Smart Reflow Composer
 ├── bin/bloxthumb.js          # Unified Zero-Friction Launcher & 1-Click MCP Auto-Setup
 ├── cli.js                    # Direct Shell Agent CLI
-├── tests/                    # npm test: scena, controllo, icone, server, MCP e CLI
+├── tests/                    # npm test: scena, controllo, icone, server, MCP, CLI e pixel veri in Chrome (CHROME_PATH se non è nel posto solito)
 ├── .agents/ & .claude/       # Agent Skills pronte per Antigravity, Claude Code & Codex
 └── AGENTS.md / CLAUDE.md     # Playbook operativi per agenti esterni
 ```

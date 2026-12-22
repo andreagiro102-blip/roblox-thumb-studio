@@ -85,3 +85,11 @@ test('the icon badge stays away from the hand holding an object', () => {
   assert.ok(badgeCx({ rightProp: 'sword', flipX: true }) < 256);
   assert.ok(badgeCx({ leftProp: 'sword' }) < 256);
 });
+
+test('both glows of a cutout shrink with the icon', () => {
+  const scene = cover();
+  scene.layers[1] = createDefaultLayer('image', { id: 'hero', x: 1030, y: 40, width: 840, height: 1000, objectFit: 'contain', src: 'data:image/png;base64,AA', rimLightSize: 40, rimLight2Size: 40 });
+  const hero = reflowSceneToSize(scene, 512, 512).layers.find((x) => x.id === 'hero');
+  assert.ok(hero.rimLightSize < 25);
+  assert.equal(hero.rimLight2Size, hero.rimLightSize);
+});

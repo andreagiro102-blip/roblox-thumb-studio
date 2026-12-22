@@ -1355,6 +1355,9 @@ function scaleStyleProps(layer, scale) {
   if (typeof next.rimLightSize === 'number' && next.rimLightSize > 0) {
     next.rimLightSize = Math.max(4, Math.round(next.rimLightSize * scale));
   }
+  if (typeof next.rimLight2Size === 'number' && next.rimLight2Size > 0) {
+    next.rimLight2Size = Math.max(4, Math.round(next.rimLight2Size * scale));
+  }
   if (typeof next.glowBlur === 'number' && next.glowBlur > 0) {
     next.glowBlur = Math.max(4, Math.round(next.glowBlur * scale));
   }

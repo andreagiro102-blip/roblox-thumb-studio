@@ -1,8 +1,10 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
+import { bleedCssStyle, getCanvasBleed, NO_BLEED } from '../../shared/layerBleed.js';
 import { renderProTextToCanvas } from './ProTextEngine.js';
 
 export function ProTextLayer({ layer, isEditingText, onCommitText }) {
   const canvasRef = useRef(null);
+  const [bleed, setBleed] = useState(NO_BLEED);
   const fontFamily = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
 
   useEffect(() => {
@@ -12,7 +14,10 @@ export function ProTextLayer({ layer, isEditingText, onCommitText }) {
 
     let cancelled = false;
     const paint = () => {
-      if (!cancelled) renderProTextToCanvas(canvas, layer);
+      if (cancelled) return;
+      renderProTextToCanvas(canvas, layer);
+      const next = getCanvasBleed(canvas);
+      setBleed((prev) => (['left', 'top', 'right', 'bottom'].every((k) => prev[k] === next[k]) ? prev : next));
     };
 
     paint();
@@ -100,8 +105,7 @@ export function ProTextLayer({ layer, isEditingText, onCommitText }) {
       ref={canvasRef}
       data-layer-canvas="text"
       style={{
-        width: '100%',
-        height: '100%',
+        ...bleedCssStyle(bleed, Math.max(64, Math.round(layer.width || 900)), Math.max(48, Math.round(layer.height || 260))),
         display: 'block',
         pointerEvents: 'none',
         transform: perspectiveStyle,

@@ -574,7 +574,8 @@ export async function compositeSceneToDataUrl(
       } else if (layer.type === 'text') {
         const tmp = document.createElement('canvas');
         renderProTextToCanvas(tmp, layer);
-        ctx.drawImage(tmp, 0, 0, layer.width, layer.height);
+        const dest = bleedDrawRect(getCanvasBleed(tmp), Number(layer.width) || 0, Number(layer.height) || 0);
+        ctx.drawImage(tmp, dest.x, dest.y, dest.width, dest.height);
       } else if (layer.type === 'vfx') {
         const tmp = document.createElement('canvas');
         renderProVfxToCanvas(tmp, layer);
