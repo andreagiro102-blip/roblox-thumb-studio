@@ -765,14 +765,15 @@ textarea {
   border-bottom: none;
 }
 
+/* minmax(0, …): inputs have a wide natural size and would push the last column out of the panel */
 .prop-grid-2 {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 6px;
 }
 .prop-grid-3 {
   display: grid;
-  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 6px;
 }
 
@@ -780,6 +781,7 @@ textarea {
   display: flex;
   flex-direction: column;
   gap: 3px;
+  min-width: 0;
 }
 .prop-field label {
   font-size: 10.5px;
@@ -812,10 +814,12 @@ textarea {
 }
 .range-row input[type='range'] {
   flex: 1;
+  min-width: 0;
   accent-color: var(--select);
 }
 .range-val {
   width: 36px;
+  flex-shrink: 0;
   text-align: right;
   font-family: 'JetBrains Mono', monospace;
   font-size: 11px;

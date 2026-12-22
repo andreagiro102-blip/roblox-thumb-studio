@@ -584,7 +584,7 @@ export function AiStudioPanel({
           <div className="ai-starter-wrap">
             <div className="ai-empty" style={{ margin: 0 }}>
               <div style={{ fontWeight: 600, color: 'var(--text)', marginBottom: 4 }}>
-                AI-First Thumbnail Director
+                Descrivi la tua copertina
               </div>
               Descrivi il gioco e lo stile: l’AI costruisce mondo 3D, avatar, luci, callout e
               testo. Tu fai solo gli ultimi ritocchi sul canvas.
@@ -802,7 +802,7 @@ export function AiStudioPanel({
               onChange={(e) => setAutopilotCtr(e.target.checked)}
             />
             <Sparkles size={11} />
-            <span>Correzione automatica</span>
+            <span>Auto-correggi</span>
           </label>
           <label
             className="check-inline"
