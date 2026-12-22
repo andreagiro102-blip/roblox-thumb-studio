@@ -50,6 +50,7 @@ import {
   reflowSceneToSize,
 } from '../shared/sceneCore.js';
 import { analyzeSceneLayout, autoFixSceneIssues } from '../shared/sceneAnalysis.js';
+import { insertLayer } from '../shared/layerOrder.js';
 import { composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
 import { getRobloxAssetThumbnailUrl, getRobloxAvatarUrl, getRobloxGameIconUrl } from './roblox.js';
 
@@ -931,7 +932,8 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const scene = readSceneDisk();
         const slotBox = args.slot ? resolveSlotBox(args.slot, scene.width, scene.height) : null;
         const created = createDefaultLayer(args.type, { ...(slotBox || {}), ...(args.props || {}) });
-        scene.layers.push(created);
+        if (Number.isFinite(args.index)) scene.layers.splice(Math.max(0, Math.round(args.index)), 0, created);
+        else scene.layers = insertLayer(scene.layers, created, scene.width, scene.height);
         writeSceneDisk(scene);
         return { content: [{ type: 'text', text: JSON.stringify({ savedToDisk: true, layer: created }, null, 2) }] };
       }

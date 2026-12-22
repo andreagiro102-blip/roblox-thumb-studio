@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { disposeSceneGraph, webglStudio } from './three/WebGLStudioRenderer.js';
 import { buildRobloxCharacterRig } from './three/RobloxRigBuilder.js';
-import { measureFaceVisibility, measureProjectedRect } from './three/projectedRect.js';
+import { clearHeadFromProps, measureFaceVisibility, measureProjectedRect } from './three/projectedRect.js';
 import { bleedCssStyle, bleedDrawRect, computeBleed, finishMargin, NO_BLEED, setCanvasBleed, setCanvasFacts } from '../../shared/layerBleed.js';
 
 /**
@@ -133,6 +133,7 @@ export function CharacterRigLayer({ layer }) {
 
     const rig = buildRobloxCharacterRig(layer);
     root.add(rig);
+    clearHeadFromProps(root, camera);
 
     // Grow the canvas (never the character) when the pose, prop or outline exceeds the layer box
     const nextBleed = computeBleed(measureProjectedRect(root, camera, w, h), w, h, finishMargin(layer));
@@ -149,7 +150,9 @@ export function CharacterRigLayer({ layer }) {
       width: full.width,
       height: full.height,
       maxDim: 2048,
-      exposure: Number(layer.exposure ?? 1.06),
+      toneMapping: 'neutral',
+      // Neutral has no built-in boost: this keeps saved "exposure" values at the same brightness
+      exposure: Number(layer.exposure ?? 1.06) * 0.8,
       bloomStrength: Number(layer.bloomStrength ?? 0.16),
       envMode: 'studio',
       envIntensity: 0.65,

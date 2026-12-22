@@ -45,6 +45,7 @@ import {
   autoFixSceneIssues,
   computeRelativeAlignment,
 } from '../shared/sceneAnalysis.js';
+import { insertLayer } from '../shared/layerOrder.js';
 import { resolveLayerVisualBounds } from '../shared/visualBoundsEstimator.js';
 import { autoPolishScene, composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
 import { configureMcpTarget, getMcpSetupStatus } from './setupMcp.js';
@@ -709,7 +710,7 @@ app.post('/api/agent/batch', (req, res) => {
         } else if (item.slot === 'full-bleed' && created.type === 'image') {
           scene.layers.unshift(created);
         } else {
-          scene.layers.push(created);
+          scene.layers = insertLayer(scene.layers, created, scene.width, scene.height);
         }
         results.push({ op, ok: true, id: created.id });
       } else if (op === 'update') {
@@ -976,14 +977,14 @@ app.post('/api/agent/layers', (req, res) => {
       ...spec,
     });
 
-    const layers = [...scene.layers];
+    let layers = [...scene.layers];
     if (typeof index === 'number' && Number.isFinite(index)) {
       const clamped = Math.max(0, Math.min(layers.length, Math.round(index)));
       layers.splice(clamped, 0, created);
     } else if (slot === 'full-bleed' && created.type === 'image') {
       layers.unshift(created);
     } else {
-      layers.push(created);
+      layers = insertLayer(layers, created, scene.width, scene.height);
     }
 
     const saved = writeCurrentScene(

@@ -64,7 +64,7 @@ test('particles over the title are reported and moved behind it by auto-fix', ()
   scene.layers.push(createDefaultLayer('vfx', { id: 'fx', fxType: 'embers', x: 0, y: 0, width: 1920, height: 1080, intensity: 0.8 }));
   assert.ok(codes(analyzeSceneLayout(scene, live)).includes('VFX_OVER_TEXT'));
   const { scene: fixed } = autoFixSceneIssues(scene, live);
-  assert.deepEqual(fixed.layers.map((l) => l.id), ['bg', 'hero', 'fx', 'title']);
+  assert.deepEqual(fixed.layers.map((l) => l.id), ['bg', 'fx', 'hero', 'title']);
   assert.ok(!codes(analyzeSceneLayout(fixed, live)).includes('VFX_OVER_TEXT'));
 });
 

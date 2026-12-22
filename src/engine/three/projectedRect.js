@@ -67,3 +67,68 @@ export function measureFaceVisibility(face, root, camera) {
   }
   return seen / FACE_SAMPLES.length;
 }
+
+/**
+ * Keeps long props (sword) readable. The pose decides the angle; only when the blade crosses the head or
+ * hair, or points so far into depth that it looks like a stub, it is raised outwards in the picture plane.
+ */
+const RAISED_ANGLES = [65, 50, 35, 20, 5, -15, -40];
+
+export function clearHeadFromProps(root, camera) {
+  let head = null;
+  const props = [];
+  root.traverse((obj) => {
+    if (obj.userData?.isHead) head = obj;
+    if (obj.userData?.longProp) props.push(obj);
+  });
+  if (!head || props.length === 0) return;
+  root.updateWorldMatrix(true, true);
+  camera.updateMatrixWorld();
+
+  const project = (v) => {
+    const q = v.clone().project(camera);
+    return new THREE.Vector2(q.x * camera.aspect, q.y);
+  };
+  // Hair and hats count as head
+  const sphere = new THREE.Box3().setFromObject(head).getBoundingSphere(new THREE.Sphere());
+  const up = new THREE.Vector3(0, 1, 0).transformDirection(camera.matrixWorld);
+  const centre = project(sphere.center);
+  const radius = project(sphere.center.clone().addScaledVector(up, sphere.radius * 0.7)).distanceTo(centre);
+
+  for (const prop of props) {
+    const { tip } = prop.userData.longProp;
+    const grip = prop.localToWorld(new THREE.Vector3(0, 0, 0.4));
+    const length = prop.localToWorld(new THREE.Vector3(0, 0, tip)).distanceTo(grip);
+    const flat = project(grip.clone().addScaledVector(up, length)).distanceTo(project(grip));
+    const score = () => {
+      const a = project(prop.localToWorld(new THREE.Vector3(0, 0, 0.4)));
+      const b = project(prop.localToWorld(new THREE.Vector3(0, 0, tip)));
+      const ab = b.clone().sub(a);
+      const t = Math.max(0, Math.min(1, centre.clone().sub(a).dot(ab) / Math.max(1e-6, ab.lengthSq())));
+      // How far the tip leaves the layer frame: a cover rarely has room above it
+      const outside = Math.max(0, b.y - 0.97) * 1.4 + Math.max(0, Math.abs(b.x) / camera.aspect - 1) * 1.2;
+      return { gap: a.addScaledVector(ab, t).distanceTo(centre) / radius, visible: ab.length() / flat, outside };
+    };
+    const now = score();
+    if (now.gap >= 0.9 && now.visible >= 0.5) continue;
+
+    const outward = project(grip).x < centre.x ? -1 : 1;
+    const parentInv = prop.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+    let best = null;
+    for (const deg of RAISED_ANGLES) {
+      const a = (deg * Math.PI) / 180;
+      // Blade axis = +Z, flat side = Y turned a little away from the camera so the edge still shows depth
+      const axis = new THREE.Vector3(outward * Math.cos(a), Math.sin(a), 0.12).transformDirection(camera.matrixWorld);
+      const face = new THREE.Vector3(outward * -0.35, 0.15, 1).transformDirection(camera.matrixWorld);
+      const side = face.clone().cross(axis).normalize();
+      const basis = new THREE.Matrix4().makeBasis(side, axis.clone().cross(side).normalize(), axis);
+      prop.quaternion.setFromRotationMatrix(basis).premultiply(parentInv);
+      prop.updateWorldMatrix(false, true);
+      const { gap, outside } = score();
+      const cost = Math.max(0, 1 - gap) * 3 + outside;
+      if (!best || cost < best.cost - 0.02) best = { cost, quaternion: prop.quaternion.clone() };
+    }
+    prop.quaternion.copy(best.quaternion);
+    prop.updateWorldMatrix(false, true);
+  }
+}

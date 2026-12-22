@@ -10,6 +10,7 @@
  * Supports native 1080p, 1:1 Icon, 9:16 Vertical, and 4K (3840x2160) PNG/JPG/WebP output!
  */
 
+import { fitLabelFontSize, labelStroke } from './labelFit.js';
 import { applyProColorGradingToCanvas } from './ColorGradingEngine.js';
 import { renderProTextToCanvas } from './ProTextEngine.js';
 import { renderProVfxToCanvas } from './ProVfxEngine.js';
@@ -92,6 +93,8 @@ function drawFrameNative(ctx, layer) {
   ctx.restore();
 }
 
+const HUD_FONT = "'Lilita One', Impact, sans-serif";
+
 function drawBadgeNative(ctx, layer) {
   const w = layer.width;
   const h = layer.height;
@@ -159,8 +162,8 @@ function drawBadgeNative(ctx, layer) {
   }
 
   const maxByH = Math.round((h - borderW * 2 - 14) * 0.62);
-  const maxByW = Math.round(((w - 44) / Math.max(4, txt.length)) * 1.48);
-  const fontSize = Math.max(16, Math.min(layer.fontSize || 42, maxByH, maxByW));
+  const badgeStack = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
+  const fontSize = fitLabelFontSize(txt, Math.max(8, Math.min(layer.fontSize || 42, maxByH)), w - borderW * 2 - Math.min(48, w * 0.14), badgeStack);
   ctx.font = `900 ${fontSize}px '${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -171,7 +174,7 @@ function drawBadgeNative(ctx, layer) {
   ctx.shadowOffsetY = 4;
   ctx.shadowBlur = 0;
   ctx.strokeStyle = 'rgba(0,0,0,0.78)';
-  ctx.lineWidth = 6;
+  ctx.lineWidth = labelStroke(fontSize, 6);
   ctx.strokeText(txt, w * 0.5, h * 0.52);
   ctx.fillStyle = layer.textColor || '#ffffff';
   ctx.fillText(txt, w * 0.5, h * 0.52);
@@ -226,12 +229,13 @@ function drawShapeNative(ctx, layer) {
     ctx.fill();
 
     const txt = (layer.label || (type === 'level-bar' ? 'LVL 999 · MAX' : 'BOSS HP · 999M')).toUpperCase();
-    ctx.font = `900 ${Math.max(20, Math.round(h * 0.44))}px 'Lilita One', Impact, sans-serif`;
+    const labelSize = fitLabelFontSize(txt, Math.max(10, Math.round(h * 0.44)), w - bw * 2 - Math.min(40, w * 0.1), HUD_FONT);
+    ctx.font = `900 ${labelSize}px ${HUD_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#090b14';
-    ctx.lineWidth = 8;
+    ctx.lineWidth = labelStroke(labelSize, 8);
     ctx.strokeText(txt, w * 0.5, h * 0.52);
     ctx.fillStyle = layer.textColor || '#ffffff';
     ctx.fillText(txt, w * 0.5, h * 0.52);
@@ -268,12 +272,13 @@ function drawShapeNative(ctx, layer) {
       'countdown-timer': '⏱ LIVE EVENT · 24H',
     };
     const txt = (layer.label || defLabels[type] || '').toUpperCase();
-    ctx.font = `900 ${Math.max(20, Math.round(h * 0.44))}px 'Lilita One', Impact, sans-serif`;
+    const labelSize = fitLabelFontSize(txt, Math.max(10, Math.round(h * 0.44)), w - bw * 2 - Math.min(40, w * 0.1), HUD_FONT);
+    ctx.font = `900 ${labelSize}px ${HUD_FONT}`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.lineJoin = 'round';
     ctx.strokeStyle = '#090b14';
-    ctx.lineWidth = 7;
+    ctx.lineWidth = labelStroke(labelSize, 7);
     ctx.strokeText(txt, w * 0.5, h * 0.52);
     ctx.fillStyle = layer.textColor || '#ffffff';
     ctx.fillText(txt, w * 0.5, h * 0.52);

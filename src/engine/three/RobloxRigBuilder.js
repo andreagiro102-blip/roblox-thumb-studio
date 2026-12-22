@@ -410,29 +410,43 @@ function addHatMesh(headGroup, hat, hatColor = '#facc15', accentColor = '#38e8ff
     g.add(btn);
   } else if (hat === 'hair-spiky') {
     const hairMat = makePlasticMat(hatColor || '#1e1b4b', { roughness: 0.32, clearcoat: 0.35 });
-    const base = new THREE.Mesh(
-      new THREE.SphereGeometry(0.66, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
-      hairMat
-    );
-    // Hairline above the brows: lower than this it hid the eyes
-    base.position.set(0, 0.3, -0.05);
-    g.add(base);
-    const spikes = [
-      { pos: [0, 0.86, 0.18], rot: [0.35, 0, 0], scale: [0.34, 0.52, 0.36] },
-      { pos: [-0.36, 0.78, 0.22], rot: [0.3, 0.2, 0.45], scale: [0.3, 0.46, 0.3] },
-      { pos: [0.36, 0.78, 0.2], rot: [0.28, -0.2, -0.48], scale: [0.3, 0.48, 0.3] },
-      { pos: [-0.52, 0.56, -0.05], rot: [0, 0, 0.78], scale: [0.28, 0.44, 0.34] },
-      { pos: [0.52, 0.56, -0.05], rot: [0, 0, -0.78], scale: [0.28, 0.44, 0.34] },
-      { pos: [0, 0.76, -0.34], rot: [-0.55, 0, 0], scale: [0.38, 0.5, 0.34] },
-      { pos: [-0.28, 0.62, -0.42], rot: [-0.65, 0, 0.35], scale: [0.3, 0.44, 0.3] },
-      { pos: [0.28, 0.62, -0.42], rot: [-0.65, 0, -0.35], scale: [0.3, 0.44, 0.3] },
+    hairMat.flatShading = true;
+    // Cap down to the hairline, longer on the back: lower on the front it hid the eyes
+    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.67, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat);
+    cap.position.set(0, 0.28, -0.04);
+    g.add(cap);
+    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.6, 0.5, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), hairMat);
+    hairMat.side = THREE.DoubleSide;
+    back.position.set(0, 0.05, -0.04);
+    g.add(back);
+    // Chunky locks: [base point, tip point, thickness]. Few and big, so they read as hair and not as nails
+    const locks = [
+      [[0, 0.72, 0.1], [0.1, 1.5, 0.3], 0.4],
+      [[-0.3, 0.66, 0.12], [-0.62, 1.34, 0.34], 0.36],
+      [[0.32, 0.66, 0.1], [0.72, 1.3, 0.26], 0.36],
+      [[-0.46, 0.46, -0.06], [-1.08, 0.94, 0.06], 0.32],
+      [[0.46, 0.46, -0.06], [1.1, 0.9, 0], 0.32],
+      [[-0.18, 0.7, -0.26], [-0.42, 1.4, -0.52], 0.4],
+      [[0.22, 0.7, -0.26], [0.46, 1.38, -0.56], 0.4],
+      [[0, 0.44, -0.5], [0, 0.72, -1.2], 0.4],
+      [[-0.36, 0.2, -0.46], [-0.78, 0.2, -1.0], 0.32],
+      [[0.36, 0.2, -0.46], [0.78, 0.2, -1.0], 0.32],
+      // Fringe over the forehead, tips above the brows
+      [[-0.34, 0.5, 0.42], [-0.44, 0.2, 0.7], 0.2],
+      [[-0.06, 0.54, 0.5], [-0.16, 0.2, 0.76], 0.22],
+      [[0.24, 0.52, 0.46], [0.26, 0.22, 0.74], 0.2],
+      [[0.46, 0.44, 0.3], [0.58, 0.12, 0.42], 0.18],
+      [[-0.52, 0.4, 0.22], [-0.62, 0.08, 0.32], 0.18],
     ];
-    for (const s of spikes) {
-      const m = new THREE.Mesh(new THREE.ConeGeometry(0.55, 1.0, 5), hairMat);
-      m.position.set(...s.pos);
-      m.rotation.set(...s.rot);
-      m.scale.set(...s.scale);
-      g.add(m);
+    const up = new THREE.Vector3(0, 1, 0);
+    for (const [from, to, thickness] of locks) {
+      const a = new THREE.Vector3(...from);
+      const dir = new THREE.Vector3(...to).sub(a);
+      const lock = new THREE.Mesh(new THREE.ConeGeometry(thickness, dir.length(), 5), hairMat);
+      lock.quaternion.setFromUnitVectors(up, dir.clone().normalize());
+      lock.position.copy(a).addScaledVector(dir, 0.5);
+      lock.castShadow = true;
+      g.add(lock);
     }
   } else if (hat === 'visor') {
     const frameMat = makePlasticMat('#0f172a', { roughness: 0.2, metalness: 0.6, clearcoat: 0.8 });
@@ -563,9 +577,9 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
     // collapses into a thin laser when the wrist turns.
     const outline = new THREE.Shape();
     outline.moveTo(-0.17, 0.42);
-    outline.lineTo(-0.2, 2.3);
-    outline.lineTo(0, 2.86);
-    outline.lineTo(0.2, 2.3);
+    outline.lineTo(-0.22, 1.98);
+    outline.lineTo(0, 2.5);
+    outline.lineTo(0.22, 1.98);
     outline.lineTo(0.17, 0.42);
     outline.closePath();
     const bladeGeo = new THREE.ExtrudeGeometry(outline, { depth: 0.07, bevelEnabled: true, bevelThickness: 0.04, bevelSize: 0.05, bevelSegments: 2 });
@@ -574,13 +588,14 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
     const blade = new THREE.Mesh(bladeGeo, bladeMat);
     blade.castShadow = true;
     g.add(blade);
-    const core = new THREE.Mesh(createBeveledBoxGeometry(0.07, 0.2, 1.9, 0.02, 0.015), coreMat);
-    core.position.set(0, 0, 1.42);
+    const core = new THREE.Mesh(createBeveledBoxGeometry(0.07, 0.2, 1.6, 0.02, 0.015), coreMat);
+    core.position.set(0, 0, 1.26);
     g.add(core);
     const pommel = new THREE.Mesh(new THREE.SphereGeometry(0.12, 14, 12), guardMat);
     pommel.position.set(0, 0, -0.28);
     g.add(pommel);
     g.rotation.z = Math.PI / 4;
+    g.userData.longProp = { tip: 2.5 };
   } else if (propType === 'tablet') {
     const frameMat = makePlasticMat('#1e293b', { roughness: 0.24, metalness: 0.5 });
     const screenMat = makePlasticMat(accentColor || '#38e8ff', {
@@ -727,7 +742,7 @@ export function buildRobloxCharacterRig(layer) {
   const propColor = layer.propColor || '#22c55e';
   const outfit = layer.outfit || 'jacket';
 
-  const skinMat = makePlasticMat(skinColor, { roughness: 0.24, clearcoat: 0.55 });
+  const skinMat = makePlasticMat(skinColor, { roughness: 0.42, clearcoat: 0.22 });
   const shirtMat = makePlasticMat(liftDarkColor(shirtColor), { roughness: 0.3, clearcoat: 0.38 });
   const sleeveMat = makePlasticMat(outfit === 'classic' ? skinColor : liftDarkColor(shirtColor), { roughness: 0.3, clearcoat: 0.38 });
   const cuffMat = makePlasticMat(shirtAccent, { roughness: 0.28, clearcoat: 0.42 });

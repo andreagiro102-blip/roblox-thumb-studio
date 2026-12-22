@@ -1,3 +1,4 @@
+import { insertLayer } from '../shared/layerOrder.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ChevronDown,
@@ -577,8 +578,7 @@ export default function App() {
         : {};
 
     const layer = createDefaultLayer(type, { ...fullCanvasDefaults, ...overrides });
-    const nextLayers = [...cur.layers, layer];
-    commitScene({ ...cur, layers: nextLayers });
+    commitScene({ ...cur, layers: insertLayer(cur.layers, layer, cur.width, cur.height) });
     setSelectedId(layer.id);
     setSelectedIds([layer.id]);
     setLeftTab('inspector');

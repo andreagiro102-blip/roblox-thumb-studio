@@ -10,11 +10,13 @@
  * - Studio 2D VFX overlays & LUT Color Grading
  */
 
+import { defaultInsertIndex } from './layerOrder.js';
 import {
   COLOR_GRADE_PRESETS,
   PRESETS,
   TEXT_STYLE_PRESETS,
   createDefaultLayer,
+  VFX_NATURAL_COLORS,
   normalizeScene,
   uid,
 } from './sceneCore.js';
@@ -414,10 +416,9 @@ export function composeRobloxScene(spec = {}) {
     );
   }
 
-  // 8. Optional 2nd foreground VFX
+  // 8. Optional 2nd VFX: particles slide behind the subject, light effects stay in front
   if (vfxList[1] && vfxList[1] !== 'none') {
-    layers.push(
-      createDefaultLayer('vfx', {
+    const front = createDefaultLayer('vfx', {
         id: 'vfx-front',
         name: `VFX · ${vfxList[1]}`,
         x: 0,
@@ -425,12 +426,11 @@ export function composeRobloxScene(spec = {}) {
         width: W,
         height: H,
         fxType: vfxList[1],
-        color: accent,
-        secondaryColor: secondary,
+        ...(VFX_NATURAL_COLORS[vfxList[1]] ? {} : { color: accent, secondaryColor: secondary }),
         intensity: 0.65,
         blendMode: 'screen',
-      })
-    );
+      });
+    layers.splice(defaultInsertIndex(layers, front, W, H), 0, front);
   }
 
   return normalizeScene({

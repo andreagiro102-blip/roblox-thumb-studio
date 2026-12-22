@@ -5,6 +5,7 @@ import { ProTextLayer } from './ProTextLayer';
 import { VfxLayer } from './VfxLayer';
 import { renderLitSubjectToCanvas } from './ProCutoutEngine';
 import { resolveApiUrl } from '../services/bridgeApi';
+import { fitLabelFontSize, labelStroke } from './labelFit.js';
 import { bleedCssStyle, getCanvasBleed, NO_BLEED } from '../../shared/layerBleed.js';
 
 function renderShapeSvg(layer) {
@@ -27,6 +28,10 @@ function renderShapeSvg(layer) {
   }
   const transformFlip = `${layer.flipX ? 'scaleX(-1)' : ''} ${layer.flipY ? 'scaleY(-1)' : ''}`.trim();
   const h = layer.height || 96;
+  const w = layer.width || 240;
+  const hudFont = (label, ratio, pad, letterSpacing = 0) =>
+    fitLabelFontSize(String(label).toUpperCase(), Math.max(10, Math.round(h * ratio)), w - pad, "'Lilita One', Impact, sans-serif", { letterSpacing });
+  const hudStroke = `${labelStroke(h * 0.44, 3).toFixed(1)}px`;
 
   if (type === 'stat-card') {
     return (
@@ -43,7 +48,7 @@ function renderShapeSvg(layer) {
           justifyContent: 'center',
           padding: '0 20px',
           fontFamily: "'Lilita One', Impact, sans-serif",
-          fontSize: `${Math.max(22, Math.round(h * 0.42))}px`,
+          fontSize: `${hudFont(layer.label || 'SECRET 0.01%', 0.42, Math.min(52, w * 0.16), 0)}px`,
           color: layer.textColor || '#ffffff',
           textShadow: '0 4px 0 rgba(0,0,0,0.65)',
           pointerEvents: 'none',
@@ -92,10 +97,10 @@ function renderShapeSvg(layer) {
             alignItems: 'center',
             justifyContent: 'center',
             fontFamily: "'Lilita One', Impact, sans-serif",
-            fontSize: `${Math.max(20, Math.round(h * 0.44))}px`,
+            fontSize: `${hudFont(layer.label || 'BOSS HP · 999M', 0.44, bw * 2 + Math.min(40, w * 0.1), 0.04)}px`,
             letterSpacing: '0.04em',
             color: layer.textColor || '#ffffff',
-            WebkitTextStroke: '3px #090b14',
+            WebkitTextStroke: `${hudStroke} #090b14`,
             paintOrder: 'stroke fill',
             textShadow: '0 4px 0 rgba(0,0,0,0.8)',
             textTransform: 'uppercase',
@@ -126,10 +131,10 @@ function renderShapeSvg(layer) {
           justifyContent: 'center',
           padding: '0 22px',
           fontFamily: "'Lilita One', Impact, sans-serif",
-          fontSize: `${Math.max(22, Math.round(h * 0.46))}px`,
+          fontSize: `${hudFont(layer.label || 'MYTHIC · 0.001%', 0.46, bw * 2 + Math.min(44, w * 0.12), 0.05)}px`,
           letterSpacing: '0.05em',
           color: layer.textColor || '#ffffff',
-          WebkitTextStroke: '3px rgba(0,0,0,0.88)',
+          WebkitTextStroke: `${hudStroke} rgba(0,0,0,0.88)`,
           paintOrder: 'stroke fill',
           textShadow: '0 5px 0 rgba(0,0,0,0.65)',
           textTransform: 'uppercase',
@@ -638,8 +643,13 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
     const txt = layer.text || 'BADGE';
     // Smart font auto-fit so badge text NEVER clips vertically or horizontally!
     const maxByH = Math.round((badgeH - borderW * 2 - 14) * 0.62);
-    const maxByW = Math.round(((badgeW - 44) / Math.max(4, txt.length)) * 1.48);
-    const safeFontSize = Math.max(16, Math.min(layer.fontSize || 42, maxByH, maxByW));
+    const safeFontSize = fitLabelFontSize(
+      txt.toUpperCase(),
+      Math.max(8, Math.min(layer.fontSize || 42, maxByH)),
+      badgeW - borderW * 2 - Math.min(48, badgeW * 0.14),
+      `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`,
+      { letterSpacing: 0.02 }
+    );
 
     if (isEditingText) {
       return (

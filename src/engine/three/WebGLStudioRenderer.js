@@ -317,10 +317,13 @@ class SharedWebGLStudio {
     scene.background = null;
     renderer.setClearColor(0x000000, 0);
     renderer.toneMappingExposure = Number(options.exposure ?? 1.32);
+    // ACES bleaches saturated colours; 'neutral' keeps the skin and clothes the user picked
+    renderer.toneMapping = options.toneMapping === 'neutral' ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
 
     // Pass 1: Clean alpha render of the subject
     renderer.clear();
     renderer.render(scene, camera);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
     if (targetCanvas.width !== targetW || targetCanvas.height !== targetH) {
       targetCanvas.width = targetW;

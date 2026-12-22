@@ -1,3 +1,4 @@
+import { planSquareIcon } from './iconReflow.js';
 export const PRESETS = [
   { id: 'thumb-16-9', label: 'Thumbnail 16:9', shortLabel: '1920×1080', width: 1920, height: 1080 },
   { id: 'icon-1-1', label: 'Game Icon 1:1', shortLabel: '512×512', width: 512, height: 512 },
@@ -1173,7 +1174,8 @@ export function createDefaultLayer(type, overrides = {}) {
       textColor: '#ffffff',
       borderColor: '#0a0c14',
       borderWidth: 6,
-      fontSize: 44,
+      // The renderer shrinks it to fit, so a tall badge gets tall letters
+      fontSize: Math.max(44, Math.round((Number(overrides.height) || 92) * 0.48)),
       fontFamily: 'Lilita One',
       shadow: {
         enabled: true,
@@ -1234,6 +1236,7 @@ export function createDefaultLayer(type, overrides = {}) {
   }
 
   if (normalizedType === 'vfx') {
+    const natural = VFX_NATURAL_COLORS[overrides.fxType || 'embers'];
     return {
       ...base,
       name: 'Cinematic VFX',
@@ -1242,8 +1245,8 @@ export function createDefaultLayer(type, overrides = {}) {
       width: 1920,
       height: 1080,
       fxType: 'embers',
-      color: '#38e8ff',
-      secondaryColor: '#ff3b8d',
+      color: natural?.[0] || '#38e8ff',
+      secondaryColor: natural?.[1] || '#ff3b8d',
       intensity: 0.78,
       count: 64,
       seed: 101,
@@ -1365,6 +1368,13 @@ function scaleStyleProps(layer, scale) {
   return next;
 }
 
+/** Effects that depict a real thing look wrong in the generic cyan/pink pair (teal banknotes, pink coins). */
+export const VFX_NATURAL_COLORS = {
+  'money-rain': ['#22c55e', '#facc15'],
+  embers: ['#ff8a1f', '#ffd23f'],
+  'fire-flames': ['#ff6a00', '#ffd23f'],
+};
+
 export function reflowSceneToSize(scene, nextWidth, nextHeight) {
   if (!scene) return scene;
   const oldW = Math.max(1, Number(scene.width) || 1920);
@@ -1380,7 +1390,15 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
   const newRatio = newW / newH;
   const sameOrientation = Math.abs(oldRatio - newRatio) < 0.22;
 
+  const isSquareIcon = oldRatio > 1.2 && newRatio >= 0.75 && newRatio <= 1.25;
+  const iconPlan = isSquareIcon ? planSquareIcon(scene.layers || [], oldW, oldH, newW, newH) : null;
+
   const layers = (scene.layers || []).map((layer) => {
+    const planned = iconPlan?.get(layer.id);
+    if (planned) {
+      const { scale, ...box } = planned;
+      return { ...scaleStyleProps(layer, scale), ...box, ...(layer.type === 'text' ? { align: 'center' } : {}) };
+    }
     const lw = Math.max(1, Number(layer.width) || 100);
     const lh = Math.max(1, Number(layer.height) || 100);
     const lx = Number(layer.x) || 0;

@@ -10,6 +10,7 @@
  * pixel-accurate positioning, collision checks, safe-zone checks, and relative alignment.
  */
 
+import { isLabelLayer, isSubjectLayer, LABEL_SHAPES, PARTICLE_VFX } from './layerOrder.js';
 import { resolveLayerVisualBounds } from './visualBoundsEstimator.js';
 
 function clamp(v, min, max) {
@@ -40,12 +41,6 @@ function isFullBleedBackdropImage(layer, sceneW, sceneH) {
     Number(layer.height) >= sceneH * 0.85
   );
 }
-
-// Particle effects: over the whole frame they land on top of letters and faces
-const PARTICLE_VFX = new Set(['embers', 'money-rain', 'confetti', 'snow-mist', 'star-sparkles', 'speedlines', 'bokeh', 'halftone', 'fire-flames']);
-
-// HUD shapes carry a label, so they collide with text exactly like another text would
-const LABEL_SHAPES = new Set(['boss-hp-bar', 'level-bar', 'rarity-pill', 'tier-badge', 'robux-tag', 'countdown-timer', 'stat-card']);
 
 function luminance(hex) {
   const clean = String(hex || '').replace('#', '').trim();
@@ -571,7 +566,18 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
     }
 
     if (role === 'atmosphere-vfx' && PARTICLE_VFX.has(l.fxType) && Number(l.intensity ?? 0.8) * Number(l.opacity ?? 1) > 0.3) {
-      const covered = visibleEntries.filter((e) => e.idx < idx && (e.layer.type === 'text' || e.layer.type === 'badge' || LABEL_SHAPES.has(e.layer.shapeType)));
+      const covered = visibleEntries.filter((e) => e.idx < idx && isLabelLayer(e.layer));
+      const subjects = visibleEntries.filter((e) => e.idx < idx && isSubjectLayer(e.layer) && e.role !== 'backdrop');
+      if (subjects.length > 0) {
+        score -= 5;
+        issues.push({
+          code: 'VFX_OVER_SUBJECT',
+          severity: 'info',
+          message: `Full-frame effect "${l.name}" (${l.fxType}, z:${idx}) is drawn over the subject "${subjects[0].layer.name}".`,
+          layerIds: [l.id, ...subjects.map((e) => e.layer.id)],
+          suggestion: `Move "${l.id}" below "${subjects[0].layer.id}" (z:${subjects[0].idx}) or lower its intensity.`,
+        });
+      }
       if (covered.length > 0) {
         score -= 8;
         issues.push({
@@ -736,20 +742,20 @@ export function autoFixSceneIssues(scene, liveVisualBounds = null) {
     }
   }
 
-  // 2b. Full-frame particles go right below the first text so they never dirty the letters
+  // 2b. Full-frame particles go between the backdrop and the first subject or text
   const particles = next.layers.filter(
     (l) =>
       l.visible !== false && !l.locked && l.type === 'vfx' && PARTICLE_VFX.has(l.fxType) && classifyRole(l, W, H) === 'atmosphere-vfx' &&
       Number(l.intensity ?? 0.8) * Number(l.opacity ?? 1) > 0.3
   );
-  const isLabel = (l) => l.visible !== false && (l.type === 'text' || l.type === 'badge' || LABEL_SHAPES.has(l.shapeType));
-  const firstLabel = next.layers.findIndex(isLabel);
-  const above = particles.filter((l) => firstLabel !== -1 && next.layers.indexOf(l) > firstLabel);
+  const isFront = (l) => l.visible !== false && (isLabelLayer(l) || (isSubjectLayer(l) && !isFullBleedBackdropImage(l, W, H)));
+  const firstFront = next.layers.findIndex(isFront);
+  const above = particles.filter((l) => firstFront !== -1 && next.layers.indexOf(l) > firstFront);
   if (above.length > 0) {
     const rest = next.layers.filter((l) => !above.includes(l));
-    rest.splice(rest.findIndex(isLabel), 0, ...above);
+    rest.splice(rest.findIndex(isFront), 0, ...above);
     next.layers = rest;
-    fixes.push(`Moved ${above.length} particle effect(s) behind the text`);
+    fixes.push(`Moved ${above.length} particle effect(s) behind the subject and text`);
   }
 
   // 2c. Bring a sliced subject back into the frame when it fits
