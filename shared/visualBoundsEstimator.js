@@ -207,6 +207,8 @@ export function resolveLayerVisualBounds(layer, liveVisualBoundsMap = null) {
         },
         wastedPaddingPct: live.wastedPaddingPct ?? Math.max(0, Math.min(99, Math.round((1 - (width * height) / Math.max(1, boxW * boxH)) * 100))),
         source: 'pixel',
+        cutSides: Array.isArray(live.cutSides) ? live.cutSides : [],
+        ...(Number.isFinite(live.faceVisible) ? { faceVisible: live.faceVisible } : {}),
       };
     }
   }

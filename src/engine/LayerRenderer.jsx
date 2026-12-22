@@ -5,6 +5,7 @@ import { ProTextLayer } from './ProTextLayer';
 import { VfxLayer } from './VfxLayer';
 import { renderLitSubjectToCanvas } from './ProCutoutEngine';
 import { resolveApiUrl } from '../services/bridgeApi';
+import { bleedCssStyle, getCanvasBleed, NO_BLEED } from '../../shared/layerBleed.js';
 
 function renderShapeSvg(layer) {
   const type = layer.shapeType || 'arrow-curve';
@@ -456,6 +457,7 @@ function renderFrameLayer(layer) {
 function LitImageLayer({ layer, resolvedImageSrc }) {
   const canvasRef = useRef(null);
   const [imgState, setImgState] = useState({ status: 'idle', img: null });
+  const [bleed, setBleed] = useState(NO_BLEED);
 
   useEffect(() => {
     if (!resolvedImageSrc) {
@@ -480,6 +482,8 @@ function LitImageLayer({ layer, resolvedImageSrc }) {
   useEffect(() => {
     if (imgState.status !== 'loaded' || !imgState.img || !canvasRef.current) return;
     renderLitSubjectToCanvas(canvasRef.current, imgState.img, layer);
+    const next = getCanvasBleed(canvasRef.current);
+    setBleed((prev) => (['left', 'top', 'right', 'bottom'].every((k) => prev[k] === next[k]) ? prev : next));
   }, [
     imgState,
     layer.width,
@@ -549,8 +553,7 @@ function LitImageLayer({ layer, resolvedImageSrc }) {
       ref={canvasRef}
       data-layer-canvas="image"
       style={{
-        width: '100%',
-        height: '100%',
+        ...bleedCssStyle(bleed, Math.max(32, Math.round(layer.width || 600)), Math.max(32, Math.round(layer.height || 600))),
         display: 'block',
         pointerEvents: 'none',
       }}

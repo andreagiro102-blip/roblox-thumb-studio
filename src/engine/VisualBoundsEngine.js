@@ -10,7 +10,7 @@
  */
 
 import { estimateLayerVisualBounds } from '../../shared/visualBoundsEstimator.js';
-import { canvasRectToBoxRect, getCanvasBleed } from '../../shared/layerBleed.js';
+import { canvasRectToBoxRect, getCanvasBleed, getCanvasFacts } from '../../shared/layerBleed.js';
 
 /**
  * Fast 2-pass alpha scanner on a 2D/WebGL canvas.
@@ -64,6 +64,21 @@ export function scanCanvasAlphaBounds(canvas, alphaThreshold = 16) {
 
   if (maxX < minX || maxY < minY) return null;
 
+  // Solid ink on the outermost row or column means the drawing continues past the canvas and is cut
+  const SOLID = 150;
+  const solidRun = (count, alphaAt) => {
+    let n = 0;
+    for (let i = 0; i < count; i++) if (alphaAt(i) >= SOLID) n++;
+    return n >= Math.max(3, count * 0.012);
+  };
+  const alpha = (x, y) => data[(y * sw + x) * 4 + 3];
+  const cutSides = [
+    solidRun(sh, (i) => alpha(0, i)) && 'left',
+    solidRun(sw, (i) => alpha(i, 0)) && 'top',
+    solidRun(sh, (i) => alpha(sw - 1, i)) && 'right',
+    solidRun(sw, (i) => alpha(i, sh - 1)) && 'bottom',
+  ].filter(Boolean);
+
   // Map back to full canvas dimensions with +1px safety margin for sub-pixel anti-aliasing
   const inv = 1 / scale;
   const left = Math.max(0, Math.floor(minX * inv) - 1);
@@ -80,6 +95,7 @@ export function scanCanvasAlphaBounds(canvas, alphaThreshold = 16) {
     height: Math.max(1, bottom - top),
     canvasWidth: w,
     canvasHeight: h,
+    cutSides,
   };
 }
 
@@ -210,7 +226,12 @@ export function measureStageVisualBounds(scene, stageEl) {
       const thresh = layer.type === 'text' ? 28 : 18;
       const local = scanCanvasAlphaBounds(canvas, thresh);
       if (local) {
-        map[layer.id] = localRectToSceneBounds(layer, canvasRectToBoxRect(local, getCanvasBleed(canvas)));
+        map[layer.id] = {
+          ...localRectToSceneBounds(layer, canvasRectToBoxRect(local, getCanvasBleed(canvas))),
+          ...getCanvasFacts(canvas),
+          // Photos legitimately fill their box edge to edge
+          cutSides: layer.type === 'image' ? [] : local.cutSides,
+        };
         continue;
       }
     }

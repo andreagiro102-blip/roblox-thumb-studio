@@ -2,8 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { disposeSceneGraph, webglStudio } from './three/WebGLStudioRenderer.js';
 import { buildRobloxCharacterRig } from './three/RobloxRigBuilder.js';
-import { measureProjectedRect } from './three/projectedRect.js';
-import { bleedCssStyle, bleedDrawRect, computeBleed, finishMargin, NO_BLEED, setCanvasBleed } from '../../shared/layerBleed.js';
+import { measureFaceVisibility, measureProjectedRect } from './three/projectedRect.js';
+import { bleedCssStyle, bleedDrawRect, computeBleed, finishMargin, NO_BLEED, setCanvasBleed, setCanvasFacts } from '../../shared/layerBleed.js';
 
 /**
  * Applies optional crisp sticker outline & studio drop-shadow around the rendered
@@ -136,6 +136,7 @@ export function CharacterRigLayer({ layer }) {
 
     // Grow the canvas (never the character) when the pose, prop or outline exceeds the layer box
     const nextBleed = computeBleed(measureProjectedRect(root, camera, w, h), w, h, finishMargin(layer));
+    const faceVisible = measureFaceVisibility(rig.userData.face, root, camera);
     const full = bleedDrawRect(nextBleed, w, h);
     camera.setViewOffset(w, h, full.x, full.y, full.width, full.height);
 
@@ -161,6 +162,7 @@ export function CharacterRigLayer({ layer }) {
     }
     compositeStickerFinish(canvas, raw, layer);
     setCanvasBleed(canvas, nextBleed);
+    setCanvasFacts(canvas, { faceVisible });
     setBleed((prev) => (['left', 'top', 'right', 'bottom'].every((k) => prev[k] === nextBleed[k]) ? prev : nextBleed));
   }, [
     layer.width,

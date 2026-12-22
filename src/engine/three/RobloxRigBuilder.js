@@ -411,10 +411,11 @@ function addHatMesh(headGroup, hat, hatColor = '#facc15', accentColor = '#38e8ff
   } else if (hat === 'hair-spiky') {
     const hairMat = makePlasticMat(hatColor || '#1e1b4b', { roughness: 0.32, clearcoat: 0.35 });
     const base = new THREE.Mesh(
-      new THREE.SphereGeometry(0.64, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.56),
+      new THREE.SphereGeometry(0.66, 24, 14, 0, Math.PI * 2, 0, Math.PI * 0.5),
       hairMat
     );
-    base.position.set(0, 0.22, -0.04);
+    // Hairline above the brows: lower than this it hid the eyes
+    base.position.set(0, 0.3, -0.05);
     g.add(base);
     const spikes = [
       { pos: [0, 0.86, 0.18], rot: [0.35, 0, 0], scale: [0.34, 0.52, 0.36] },
@@ -481,7 +482,12 @@ function addEyewearMesh(headGroup, eyewear, accentColor = '#38e8ff') {
       roughness: 0.1,
       metalness: 0.2,
     });
+    // See-through lens: the expression stays readable behind the glow
+    neonMat.transparent = true;
+    neonMat.opacity = 0.42;
+    neonMat.depthWrite = false;
     const visor = new THREE.Mesh(createBeveledBoxGeometry(0.98, 0.28, 0.12, 0.08, 0.03), neonMat);
+    visor.renderOrder = 2;
     visor.position.set(0, 0.08, 0.6);
     g.add(visor);
     const bar = new THREE.Mesh(createBeveledBoxGeometry(1.04, 0.08, 0.14, 0.03, 0.02), frameMat);
@@ -807,6 +813,8 @@ export function buildRobloxCharacterRig(layer) {
     depthWrite: false,
   });
   const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+  headAnchor.userData.isHead = true;
+  character.userData.face = faceMesh;
   faceMesh.position.y = -0.02;
   headAnchor.add(faceMesh);
 

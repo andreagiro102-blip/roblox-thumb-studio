@@ -1,5 +1,8 @@
 /**
- * BloxThumb Studio v7 — Real-Pixel Spatial Layout Analyzer & Roblox CTR Auditor
+ * BloxThumb Studio v7 — Real-Pixel Spatial Layout Analyzer
+ *
+ * The score measures LAYOUT DEFECTS (cut or hidden subjects, unreadable or colliding text, clutter).
+ * It is not a prediction of the click-through rate: 100 means "no known defect", not "great art".
  *
  * Uses REAL tight `visualBounds` (pixel-alpha bounds measured by the live browser renderer,
  * with exact mathematical fallback estimation when headless) instead of oversized transparent
@@ -36,6 +39,49 @@ function isFullBleedBackdropImage(layer, sceneW, sceneH) {
     Number(layer.width) >= sceneW * 0.85 &&
     Number(layer.height) >= sceneH * 0.85
   );
+}
+
+// Particle effects: over the whole frame they land on top of letters and faces
+const PARTICLE_VFX = new Set(['embers', 'money-rain', 'confetti', 'snow-mist', 'star-sparkles', 'speedlines', 'bokeh', 'halftone', 'fire-flames']);
+
+// HUD shapes carry a label, so they collide with text exactly like another text would
+const LABEL_SHAPES = new Set(['boss-hp-bar', 'level-bar', 'rarity-pill', 'tier-badge', 'robux-tag', 'countdown-timer', 'stat-card']);
+
+function luminance(hex) {
+  const clean = String(hex || '').replace('#', '').trim();
+  const full = clean.length === 3 ? [...clean].map((c) => c + c).join('') : clean.slice(0, 6);
+  if (!/^[0-9a-f]{6}$/i.test(full)) return null;
+  const [r, g, b] = [0, 2, 4].map((i) => {
+    const v = parseInt(full.slice(i, i + 2), 16) / 255;
+    return v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+export function contrastRatio(hexA, hexB) {
+  const a = luminance(hexA);
+  const b = luminance(hexB);
+  if (a === null || b === null) return null;
+  return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+/** Fill against outline: the outline is what separates a letter from any background. */
+function textFillContrast(layer) {
+  if (Number(layer.strokeWidth ?? 18) < 4) return null;
+  const stroke = layer.strokeColor || '#070912';
+  const tones = [layer.fillStart || '#fff8c5', layer.fillMid || '#ffcb2b', layer.fillEnd || '#ff6b00'];
+  const ratios = tones.map((t) => contrastRatio(t, stroke)).filter((r) => r !== null);
+  return ratios.length ? ratios.reduce((a, b) => a + b, 0) / ratios.length : null;
+}
+
+/** Where each visible side of a subject leaves the canvas, as a fraction of its own size. */
+function subjectOverflow(vb, W, H) {
+  return {
+    left: Math.max(0, -vb.x) / vb.width,
+    right: Math.max(0, vb.right - W) / vb.width,
+    top: Math.max(0, -vb.y) / vb.height,
+    bottom: Math.max(0, vb.bottom - H) / vb.height,
+  };
 }
 
 function classifyRole(layer, sceneW, sceneH) {
@@ -431,16 +477,109 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
 
     if (l.type === 'text') {
       const rawText = (l.text || '').trim();
-      const fontSize = Number(l.fontSize) || 120;
+      const lineCount = Math.max(1, rawText.split(/\r?\n/).length);
+      // Text auto-fits its box, so the requested fontSize can be much larger than what is really drawn
+      const fontSize = Math.min(Number(l.fontSize) || 120, Math.round(vb.height / (lineCount * 0.86)));
       const minReadable = Math.round(Math.min(W, H) * 0.065);
       if (fontSize < minReadable && rawText.length > 0) {
         score -= 8;
         issues.push({
           code: 'TEXT_TOO_SMALL',
           severity: 'warning',
-          message: `Text "${l.name}" (${l.id}) fontSize ${fontSize}px may be hard to read on mobile Discover cards.`,
+          message: `Text "${l.name}" (${l.id}) is drawn about ${fontSize}px tall and may be hard to read on mobile Discover cards.`,
           layerIds: [l.id],
-          suggestion: `Increase fontSize to at least ${Math.round(minReadable * 1.4)}px or shorten the copy.`,
+          suggestion: `Increase fontSize to at least ${Math.round(minReadable * 1.4)}px (and enlarge the box if the text is auto-shrunk) or shorten the copy.`,
+        });
+      }
+      const contrast = textFillContrast(l);
+      if (rawText.length > 0 && contrast !== null && contrast < 3) {
+        score -= 10;
+        issues.push({
+          code: 'LOW_TEXT_CONTRAST',
+          severity: 'warning',
+          message: `Text "${l.name}" (${l.id}) fill and outline are too similar (contrast ${contrast.toFixed(1)}:1, needs 3:1).`,
+          layerIds: [l.id],
+          suggestion: 'Use a lighter fill with a dark strokeColor, or a dark fill with a light strokeColor.',
+        });
+      }
+      const words = rawText.replace(/[[\]]/g, '').split(/\s+/).filter(Boolean).length;
+      if (words > 7) {
+        score -= 6;
+        issues.push({
+          code: 'TOO_MANY_WORDS',
+          severity: 'warning',
+          message: `Text "${l.name}" (${l.id}) has ${words} words: nobody reads them on a Discover card.`,
+          layerIds: [l.id],
+          suggestion: 'Keep the headline to 2-4 words and move the rest to the game description.',
+        });
+      }
+    }
+
+    if (Array.isArray(vb.cutSides) && vb.cutSides.length > 0 && ['text', 'rig3d', 'model3d'].includes(l.type)) {
+      score -= 14;
+      issues.push({
+        code: 'LAYER_CONTENT_CUT',
+        severity: 'error',
+        message: `"${l.name}" (${l.id}) is sliced by its own layer box on the ${vb.cutSides.join('/')} side: the drawing continues past the box.`,
+        layerIds: [l.id],
+        suggestion: `Enlarge the width/height of "${l.id}" or lower its zoom/fontSize until no solid pixel touches the box edge.`,
+      });
+    }
+
+    if (role === 'subject-hero' || role === 'character-3d' || role === 'model-3d') {
+      const over = subjectOverflow(vb, W, H);
+      // Half-length framing (cut at the bottom) is a normal choice; a sliced head, arm or prop is not
+      const sides = [
+        over.left > 0.04 && 'left',
+        over.right > 0.04 && 'right',
+        over.top > 0.02 && 'top',
+        over.bottom > 0.5 && 'bottom',
+      ].filter(Boolean);
+      if (sides.length > 0) {
+        const severe = Math.max(over.left, over.right, over.top) > 0.18;
+        score -= severe ? 14 : 8;
+        issues.push({
+          code: 'SUBJECT_CLIPPED',
+          severity: severe ? 'error' : 'warning',
+          message: `Subject "${l.name}" (${l.id}) leaves the canvas on the ${sides.join('/')} side (visualBounds: ${vb.x},${vb.y} ${vb.width}×${vb.height}).`,
+          layerIds: [l.id],
+          suggestion: `Move "${l.id}" inside the frame, lower its zoom, or pick a pose/prop that fits.`,
+        });
+      }
+      const visibleH = Math.min(H, vb.bottom) - Math.max(0, vb.y);
+      if (visibleH < H * 0.34 && visibleEntries.filter((e) => e.role === role).length === 1) {
+        score -= 6;
+        issues.push({
+          code: 'SUBJECT_TOO_SMALL',
+          severity: 'warning',
+          message: `Subject "${l.name}" (${l.id}) is only ${Math.round((visibleH / H) * 100)}% of the canvas height and will vanish on a small Discover card.`,
+          layerIds: [l.id],
+          suggestion: `Scale "${l.id}" up to at least 55% of the canvas height.`,
+        });
+      }
+    }
+
+    if (l.type === 'rig3d' && Number.isFinite(vb.faceVisible) && vb.faceVisible < 0.5) {
+      score -= 10;
+      issues.push({
+        code: 'FACE_HIDDEN',
+        severity: 'warning',
+        message: `Only ${Math.round(vb.faceVisible * 100)}% of the face of "${l.name}" (${l.id}) is visible: an arm, a prop or the head angle hides it.`,
+        layerIds: [l.id],
+        suggestion: 'Change pose, move the prop to the other hand, or turn headYaw/yaw towards the camera.',
+      });
+    }
+
+    if (role === 'atmosphere-vfx' && PARTICLE_VFX.has(l.fxType) && Number(l.intensity ?? 0.8) * Number(l.opacity ?? 1) > 0.3) {
+      const covered = visibleEntries.filter((e) => e.idx < idx && (e.layer.type === 'text' || e.layer.type === 'badge' || LABEL_SHAPES.has(e.layer.shapeType)));
+      if (covered.length > 0) {
+        score -= 8;
+        issues.push({
+          code: 'VFX_OVER_TEXT',
+          severity: 'warning',
+          message: `Full-frame effect "${l.name}" (${l.fxType}, z:${idx}) is drawn over ${covered.length} text layer(s) and dirties the letters.`,
+          layerIds: [l.id, ...covered.map((e) => e.layer.id)],
+          suggestion: `Move "${l.id}" below "${covered[0].layer.id}" (z:${covered[0].idx}).`,
         });
       }
     }
@@ -469,7 +608,9 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
   }
 
   // Overlap checks using REAL tight visualBounds!
-  const textAndBadge = visibleEntries.filter((e) => e.layer.type === 'text' || e.layer.type === 'badge');
+  const textAndBadge = visibleEntries.filter(
+    (e) => e.layer.type === 'text' || e.layer.type === 'badge' || (e.layer.type === 'shape' && LABEL_SHAPES.has(e.layer.shapeType))
+  );
   const heroSubjects = visibleEntries.filter((e) => e.role === 'subject-hero' || e.role === 'model-3d' || e.role === 'character-3d');
 
   for (const t of textAndBadge) {
@@ -592,6 +733,37 @@ export function autoFixSceneIssues(scene, liveVisualBounds = null) {
       remaining.splice(Math.max(0, insertAt), 0, ...misorderedFrames);
       next.layers = remaining;
       fixes.push(`Moved ${misorderedFrames.length} readability frame(s) behind text layers`);
+    }
+  }
+
+  // 2b. Full-frame particles go right below the first text so they never dirty the letters
+  const particles = next.layers.filter(
+    (l) =>
+      l.visible !== false && !l.locked && l.type === 'vfx' && PARTICLE_VFX.has(l.fxType) && classifyRole(l, W, H) === 'atmosphere-vfx' &&
+      Number(l.intensity ?? 0.8) * Number(l.opacity ?? 1) > 0.3
+  );
+  const isLabel = (l) => l.visible !== false && (l.type === 'text' || l.type === 'badge' || LABEL_SHAPES.has(l.shapeType));
+  const firstLabel = next.layers.findIndex(isLabel);
+  const above = particles.filter((l) => firstLabel !== -1 && next.layers.indexOf(l) > firstLabel);
+  if (above.length > 0) {
+    const rest = next.layers.filter((l) => !above.includes(l));
+    rest.splice(rest.findIndex(isLabel), 0, ...above);
+    next.layers = rest;
+    fixes.push(`Moved ${above.length} particle effect(s) behind the text`);
+  }
+
+  // 2c. Bring a sliced subject back into the frame when it fits
+  for (const l of next.layers) {
+    if (l.visible === false || l.locked || !['rig3d', 'model3d', 'image'].includes(l.type) || isFullBleedBackdropImage(l, W, H)) continue;
+    const vb = resolveLayerVisualBounds(l, liveVisualBounds);
+    if (vb.source !== 'pixel') continue;
+    const over = subjectOverflow(vb, W, H);
+    const dx = vb.width > W ? 0 : over.left > 0.04 ? -vb.x : over.right > 0.04 ? W - vb.right : 0;
+    const dy = over.top > 0.02 ? -vb.y : 0;
+    if (dx || dy) {
+      l.x = Math.round((Number(l.x) || 0) + dx);
+      l.y = Math.round((Number(l.y) || 0) + dy);
+      fixes.push(`Moved subject "${l.name}" back inside the canvas (${Math.round(dx)}, ${Math.round(dy)})`);
     }
   }
 

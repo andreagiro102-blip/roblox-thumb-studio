@@ -93,3 +93,12 @@ export function setCanvasBleed(canvas, bleed) {
 export function getCanvasBleed(canvas) {
   return (canvas && canvasBleed.get(canvas)) || NO_BLEED;
 }
+
+// Extra facts a renderer knows about its canvas and the audit cannot guess (e.g. how much face shows)
+const canvasFacts = new WeakMap();
+export function setCanvasFacts(canvas, facts) {
+  if (canvas) canvasFacts.set(canvas, { ...facts });
+}
+export function getCanvasFacts(canvas) {
+  return (canvas && canvasFacts.get(canvas)) || {};
+}

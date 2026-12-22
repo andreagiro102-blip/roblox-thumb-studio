@@ -10,6 +10,8 @@
  *    (paints real studio lighting directly onto the avatar/PNG silhouette edge — no muddy blobs!)
  */
 
+import { bleedDrawRect, computeBleed, finishMargin, NO_BLEED, setCanvasBleed } from '../../shared/layerBleed.js';
+
 function colorDist(r1, g1, b1, r2, g2, b2) {
   const dr = r1 - r2;
   const dg = g1 - g2;
@@ -316,13 +318,33 @@ export function renderLitSubjectToCanvas(targetCanvas, img, layer) {
   if (!targetCanvas || !img) return;
   const w = Math.max(32, Math.round(layer.width || 600));
   const h = Math.max(32, Math.round(layer.height || 600));
-  if (targetCanvas.width !== w || targetCanvas.height !== h) {
-    targetCanvas.width = w;
-    targetCanvas.height = h;
+  // Outline and glow of a cutout live outside its silhouette: give them canvas beyond the layer box.
+  // Full-frame photos ("cover") keep their exact crop.
+  const rimReach = Math.max(
+    layer.rimLightColor ? Number(layer.rimLightSize || 0) : 0,
+    layer.rimLight2Color ? Number(layer.rimLight2Size || 0) : 0
+  );
+  const bleed =
+    layer.objectFit === 'cover'
+      ? NO_BLEED
+      : computeBleed(
+          { left: 0, top: 0, right: w, bottom: h },
+          w,
+          h,
+          finishMargin({ ...layer, strokeWidth: layer.strokeColor ? layer.strokeWidth : 0, rimLightSize: Math.min(60, rimReach * 1.7), rimLightColor: rimReach ? '#fff' : '' }),
+          0.5
+        );
+  const full = bleedDrawRect(bleed, w, h);
+  if (targetCanvas.width !== full.width || targetCanvas.height !== full.height) {
+    targetCanvas.width = full.width;
+    targetCanvas.height = full.height;
   }
+  setCanvasBleed(targetCanvas, bleed);
   const ctx = targetCanvas.getContext('2d');
   if (!ctx) return;
-  ctx.clearRect(0, 0, w, h);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, full.width, full.height);
+  ctx.translate(bleed.left, bleed.top);
 
   // Compute object-fit rectangle
   const iw = img.naturalWidth || img.width || w;
@@ -497,7 +519,7 @@ export function renderLitSubjectToCanvas(targetCanvas, img, layer) {
     fg.addColorStop(Math.max(0.1, 1 - bottomFade), 'rgba(0,0,0,1)');
     fg.addColorStop(1, 'rgba(0,0,0,0)');
     ctx.fillStyle = fg;
-    ctx.fillRect(0, 0, w, h);
+    ctx.fillRect(-bleed.left, -bleed.top, full.width, full.height);
     ctx.restore();
   }
 }

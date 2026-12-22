@@ -8,7 +8,7 @@ export function CtrAuditPopover({ audit, onAutoFix, onAskAiFix, onSelectLayer, o
     audit.score >= 85 ? '#4ade80' : audit.score >= 65 ? '#f59e0b' : '#f87171';
 
   const checkItems = [
-    { key: 'has3dWorld', label: 'Mondo 3D' },
+    { key: 'hasBackdrop', label: 'Sfondo' },
     { key: 'hasHeroSubject', label: 'Soggetto Hero' },
     { key: 'hasHeadline', label: 'Titolo 3D' },
     { key: 'hasReadabilityFrame', label: 'Contrasto Testo' },
@@ -23,7 +23,7 @@ export function CtrAuditPopover({ audit, onAutoFix, onAskAiFix, onSelectLayer, o
           <span className="audit-grade-pill" style={{ borderColor: scoreColor, color: scoreColor }}>
             {audit.grade} · {audit.score}/100
           </span>
-          <span style={{ fontWeight: 600, fontSize: 12 }}>Roblox CTR & Layout Audit</span>
+          <span style={{ fontWeight: 600, fontSize: 12 }}>Controllo composizione</span>
         </div>
         <button className="icon-btn" onClick={onClose} title="Chiudi">
           <X size={13} />

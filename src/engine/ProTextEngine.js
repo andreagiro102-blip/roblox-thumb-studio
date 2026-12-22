@@ -79,7 +79,8 @@ function parseStyledLines(rawText, uppercase = true) {
 function buildSurfaceFill(ctx, layer, yTop, yBot, isAccent) {
   const start = isAccent ? '#ffffff' : layer.fillStart || '#fff8c5';
   const mid = isAccent ? layer.accentColor || '#38e8ff' : layer.fillMid || '#ffcb2b';
-  const end = isAccent ? mixHex(layer.accentColor || '#00d8ff', '#0284c7', 0.55) : layer.fillEnd || '#ff6b00';
+  // Shade the accent with a darker version of ITSELF: mixing in a fixed blue turned gold words green
+  const end = isAccent ? mixHex(layer.accentColor || '#00d8ff', '#000000', 0.38) : layer.fillEnd || '#ff6b00';
 
   const patType = layer.fillPattern || 'gradient';
 
@@ -168,7 +169,12 @@ function buildSurfaceFill(ctx, layer, yTop, yBot, isAccent) {
         tctx.fill();
       }
     }
-    return ctx.createPattern(tile, 'repeat');
+    // Stretch one tile over the glyph height. An untransformed pattern starts at the glyph centre, so
+    // every letter showed the lower half of the tile on top and a hard colour seam in the middle.
+    const pattern = ctx.createPattern(tile, 'repeat');
+    const k = (yBot - yTop) / 256;
+    pattern.setTransform(new DOMMatrix([k, 0, 0, k, -128 * k, yTop]));
+    return pattern;
   }
 
   // Classic crisp 3-stop Roblox GFX gradient
