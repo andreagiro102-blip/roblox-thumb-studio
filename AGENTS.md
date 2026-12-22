@@ -63,6 +63,7 @@ The score starts at 100 and loses points for each known layout defect. It says t
 | `SUBJECT_CLIPPED`, `LAYER_CONTENT_CUT` | Move the subject inside, or lower `zoom` / enlarge its box |
 | `FACE_HIDDEN`, `PROP_COVERED` | Change pose or hand; move the label to a free corner |
 | `TEXT_OVERLAPS_SUBJECT`, `TEXT_COLLISION` | `bloxthumb_align_layer` with `relation` and `gap` |
+| `TEXT_COVERED` | The subject hides the letters: reorder it below them. New big subjects already land there unless you pass `index` |
 | `VFX_OVER_TEXT`, `VFX_OVER_SUBJECT` | Reorder the effect below. New particle layers already land there unless you pass `index` |
 | `LOW_TEXT_CONTRAST`, `TOO_MANY_WORDS` | Light fill + dark stroke; 2-4 words |
 

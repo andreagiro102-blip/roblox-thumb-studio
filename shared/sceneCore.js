@@ -1,4 +1,5 @@
 import { planSquareIcon } from './iconReflow.js';
+import { isSubjectLayer, moveBelow } from './layerOrder.js';
 export const PRESETS = [
   { id: 'thumb-16-9', label: 'Thumbnail 16:9', shortLabel: '1920×1080', width: 1920, height: 1080 },
   { id: 'icon-1-1', label: 'Game Icon 1:1', shortLabel: '512×512', width: 512, height: 512 },
@@ -1518,6 +1519,14 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
 
     return { ...styled, x, y, width: w, height: h };
   });
+
+  // The icon puts the title across the subject, so the subject has to be behind it
+  if (iconPlan) {
+    const planned = layers.filter((l) => iconPlan.has(l.id));
+    const hero = planned.find(isSubjectLayer);
+    const labelIds = planned.filter((l) => l !== hero).map((l) => l.id);
+    return { ...scene, width: newW, height: newH, layers: moveBelow(layers, hero.id, labelIds) };
+  }
 
   return { ...scene, width: newW, height: newH, layers };
 }

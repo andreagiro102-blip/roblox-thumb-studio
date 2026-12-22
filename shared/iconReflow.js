@@ -1,5 +1,12 @@
 import { isLabelLayer, isSubjectLayer } from './layerOrder.js';
 
+/** Side of the picture where the character holds its object; its right hand is on the viewer's left. */
+function heldPropSide(hero) {
+  const holds = (prop) => Boolean(prop) && prop !== 'none';
+  if (hero.type !== 'rig3d' || holds(hero.rightProp) === holds(hero.leftProp)) return null;
+  return holds(hero.rightProp) !== Boolean(hero.flipX) ? 'left' : 'right';
+}
+
 /**
  * Wide cover → square icon. Scaling the cover down leaves a tiny character and unreadable text, so an
  * icon gets its own composition: big subject, title across the bottom, anything above the title on top.
@@ -42,12 +49,15 @@ export function planSquareIcon(layers, oldW, oldH, newW, newH) {
     bottom -= height * (layer === title ? 1 : 1.12);
   }
 
+  // Top labels keep away from a sword or trophy; otherwise they go on the emptier side
+  const propSide = heldPropSide(hero);
+  const labelsLeft = propSide ? propSide === 'right' : heroCx >= 0.5;
   let top = newH * 0.035;
   for (const layer of labels.slice(0, titleAt)) {
     const scale = Math.min((newW * 0.42) / layer.width, (newH * 0.1) / layer.height);
     const width = layer.width * scale;
     const height = layer.height * scale;
-    place(layer, scale, heroCx >= 0.5 ? newW * 0.035 + width / 2 : newW * 0.965 - width / 2, top + height / 2);
+    place(layer, scale, labelsLeft ? newW * 0.035 + width / 2 : newW * 0.965 - width / 2, top + height / 2);
     top += height * 1.08;
   }
   return plan;

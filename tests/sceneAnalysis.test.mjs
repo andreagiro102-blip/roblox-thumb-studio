@@ -136,3 +136,14 @@ test('a label sitting on the sword is reported, one beside it is not', () => {
   live.hero = measured(hero, ink, { faceVisible: 1, props: [[{ x: 1130, y: 420 }, { x: 1380, y: 500 }]] });
   assert.ok(!codes(analyzeSceneLayout(scene, live)).includes('PROP_COVERED'));
 });
+
+test('a character standing in front of the title is reported and moved behind it', () => {
+  const { scene, live, hero, title } = goodScene();
+  live.hero = measured(hero, { x: 1100, y: 90, width: 640, height: 900 }, { faceVisible: 1, face: { x: 1320, y: 200, width: 200, height: 160 } });
+  live.title = measured(title, { x: 1000, y: 560, width: 780, height: 190 });
+  scene.layers = [scene.layers[0], scene.layers[2], scene.layers[1]];
+  assert.ok(codes(analyzeSceneLayout(scene, live)).includes('TEXT_COVERED'));
+  const fixed = autoFixSceneIssues(scene, live);
+  assert.deepEqual(fixed.scene.layers.map((l) => l.id), ['bg', 'hero', 'title']);
+  assert.ok(!codes(analyzeSceneLayout(fixed.scene, live)).includes('TEXT_COVERED'));
+});

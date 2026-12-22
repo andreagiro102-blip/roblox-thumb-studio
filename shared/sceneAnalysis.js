@@ -10,7 +10,7 @@
  * pixel-accurate positioning, collision checks, safe-zone checks, and relative alignment.
  */
 
-import { isLabelLayer, isSubjectLayer, LABEL_SHAPES, PARTICLE_VFX } from './layerOrder.js';
+import { isLabelLayer, isSubjectLayer, LABEL_SHAPES, PARTICLE_VFX, moveBelow } from './layerOrder.js';
 import { resolveLayerVisualBounds } from './visualBoundsEstimator.js';
 
 function clamp(v, min, max) {
@@ -641,6 +641,22 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
   for (const t of textAndBadge) {
     const tArea = Math.max(1, t.vb.width * t.vb.height);
     for (const hero of heroSubjects) {
+      // Subject in front of the letters. The sides of its rectangle are mostly empty: ignore them.
+      if (hero.idx > t.idx) {
+        const body = { x: hero.vb.x + hero.vb.width * 0.15, y: hero.vb.y, width: hero.vb.width * 0.7, height: hero.vb.height };
+        const hidden = rectIntersect(t.vb, body) / tArea;
+        if (hidden > 0.25) {
+          score -= 12;
+          issues.push({
+            code: 'TEXT_COVERED',
+            severity: 'warning',
+            message: `"${hero.layer.name}" (${hero.layer.id}) stands in front of "${t.layer.name}" (${t.layer.id}) and hides about ${Math.round(hidden * 100)}% of it.`,
+            layerIds: [t.layer.id, hero.layer.id],
+            suggestion: `Move "${hero.layer.id}" below "${t.layer.id}" (bloxthumb_reorder_layer or bloxthumb_autofix_scene), or move them apart.`,
+          });
+          continue;
+        }
+      }
       // Letters over legs or torso are normal, over the face they are not. The 3D rig tells where the
       // face is; for images the upper part of the subject is the best guess.
       const upperHero = hero.vb.face || {
@@ -791,6 +807,18 @@ function applyMechanicalFixes(scene, liveVisualBounds, audit) {
     rest.splice(rest.findIndex(isFront), 0, ...above);
     next.layers = rest;
     fixes.push(`Moved ${above.length} particle effect(s) behind the subject and text`);
+  }
+
+  // 2b-bis. A subject standing in front of the lettering goes below it
+  for (const issue of audit.issues.filter((i) => i.code === 'TEXT_COVERED')) {
+    const [labelId, heroId] = issue.layerIds;
+    const hero = next.layers.find((l) => l.id === heroId);
+    const reordered = hero.locked ? next.layers : moveBelow(next.layers, heroId, [labelId]);
+    if (reordered !== next.layers) {
+      next.layers = reordered;
+      const done = `Moved subject "${hero.name}" behind the text`;
+      if (!fixes.includes(done)) fixes.push(done);
+    }
   }
 
   // 2c. Bring a sliced subject back into the frame when it fits

@@ -57,3 +57,31 @@ test('the composer keeps particles behind the title', () => {
   assert.ok(types.includes('embers'));
   assert.ok(types.indexOf('embers') < types.indexOf('text'));
 });
+
+test('a big subject is inserted under the lettering but never under the backdrop', () => {
+  const layers = cover().layers.filter((x) => x.id !== 'hero');
+  const hero = createDefaultLayer('rig3d', { id: 'hero', x: 1030, y: 40, width: 840, height: 1000 });
+  assert.deepEqual(insertLayer(layers, hero, 1920, 1080).map((x) => x.id), ['bg', 'hero', 'badge', 'title', 'hp']);
+  const upsideDown = [layers[1], layers[0]]; // a badge below the backdrop
+  assert.deepEqual(insertLayer(upsideDown, hero, 1920, 1080).map((x) => x.id), ['badge', 'bg', 'hero']);
+});
+
+test('the icon puts the subject behind the title even if it was in front in the cover', () => {
+  const scene = cover();
+  scene.layers.push(...scene.layers.splice(1, 1));
+  assert.equal(scene.layers.at(-1).id, 'hero');
+  assert.deepEqual(reflowSceneToSize(scene, 512, 512).layers.map((x) => x.id), ['bg', 'hero', 'badge', 'title', 'hp']);
+});
+
+test('the icon badge stays away from the hand holding an object', () => {
+  const badgeCx = (props) => {
+    const scene = cover();
+    Object.assign(scene.layers[1], { rightProp: 'none', leftProp: 'none', flipX: false }, props);
+    const b = reflowSceneToSize(scene, 512, 512).layers.find((x) => x.id === 'badge');
+    return b.x + b.width / 2;
+  };
+  assert.ok(badgeCx({}) < 256);
+  assert.ok(badgeCx({ rightProp: 'sword' }) > 256);
+  assert.ok(badgeCx({ rightProp: 'sword', flipX: true }) < 256);
+  assert.ok(badgeCx({ leftProp: 'sword' }) < 256);
+});

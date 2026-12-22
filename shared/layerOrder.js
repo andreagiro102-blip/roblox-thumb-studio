@@ -1,6 +1,7 @@
 /**
  * Layer order rules shared by the audit, the auto-fix, the composer and "add layer".
  * Full-frame particles belong between the backdrop and the subject: on top they dirty faces and letters.
+ * A big subject belongs under the lettering, or it hides the title.
  */
 export const PARTICLE_VFX = new Set([
   'embers',
@@ -44,9 +45,23 @@ export function isFullFrameParticles(layer, sceneW, sceneH) {
 
 /** Index where a new layer goes when the caller did not choose one. */
 export function defaultInsertIndex(layers, layer, sceneW, sceneH) {
-  if (!isFullFrameParticles(layer, sceneW, sceneH)) return layers.length;
-  const first = layers.findIndex((l) => l.visible !== false && (isLabelLayer(l) || isSubjectLayer(l)));
+  const particles = isFullFrameParticles(layer, sceneW, sceneH);
+  const bigSubject = isSubjectLayer(layer) && Number(layer.height) >= sceneH * 0.5;
+  if (!particles && !bigSubject) return layers.length;
+  // Anything below the backdrop would not be seen at all
+  const backdrop = layers.findLastIndex((l) => l.visible !== false && l.type === 'image' && l.objectFit === 'cover');
+  const first = layers.findIndex((l, i) => i > backdrop && l.visible !== false && (isLabelLayer(l) || (particles && isSubjectLayer(l))));
   return first === -1 ? layers.length : first;
+}
+
+/** Same layers with `id` moved right below the lowest of `aboveIds` when it covers them. */
+export function moveBelow(layers, id, aboveIds) {
+  const from = layers.findIndex((l) => l.id === id);
+  const to = layers.findIndex((l) => aboveIds.includes(l.id));
+  if (from === -1 || to === -1 || from < to) return layers;
+  const next = [...layers];
+  next.splice(to, 0, ...next.splice(from, 1));
+  return next;
 }
 
 export function insertLayer(layers, layer, sceneW, sceneH) {

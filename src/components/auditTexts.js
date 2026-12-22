@@ -10,6 +10,7 @@ export const AUDIT_TEXTS = {
   LAYER_CONTENT_CUT: ['Un disegno è tagliato dal suo riquadro', 'Ingrandisci il riquadro o riduci zoom e dimensione del testo.'],
   SUBJECT_CLIPPED: ['Il soggetto è tagliato dal bordo', 'Spostalo dentro la tela o riduci lo zoom.'],
   SUBJECT_TOO_SMALL: ['Il soggetto è troppo piccolo', 'Portalo ad almeno metà altezza della tela.'],
+  TEXT_COVERED: ['Il personaggio copre una scritta', 'Sposta il personaggio sotto la scritta nella lista dei livelli.'],
   PROP_COVERED: ['Una scritta copre l’oggetto in mano', 'Sposta la scritta in un angolo libero o cambia posa.'],
   FACE_HIDDEN: ['Il volto è coperto', 'Cambia posa, gira la testa o sposta l’oggetto nell’altra mano.'],
   VFX_OVER_TEXT: ['Un effetto sporca il testo', 'Spostalo sotto il testo.'],
