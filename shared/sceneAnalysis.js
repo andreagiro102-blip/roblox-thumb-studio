@@ -703,6 +703,19 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
  */
 export function autoFixSceneIssues(scene, liveVisualBounds = null) {
   if (!scene || !Array.isArray(scene.layers)) return { scene, fixes: [] };
+  const before = analyzeSceneLayout(scene, liveVisualBounds);
+  const result = applyMechanicalFixes(scene, liveVisualBounds, before);
+  // A fix must never trade one defect for a worse one (e.g. leaving a corner but landing on the title)
+  if (result.fixes.length > 0 && analyzeSceneLayout(result.scene, liveVisualBounds).score < before.score) {
+    return { scene: structuredClone(scene), fixes: [] };
+  }
+  return result;
+}
+
+function applyMechanicalFixes(scene, liveVisualBounds, audit) {
+  const misplaced = new Set(
+    audit.issues.filter((i) => i.code === 'ELEMENT_CLIPPED' || i.code === 'ROBLOX_UI_CORNER_OVERLAP').flatMap((i) => i.layerIds)
+  );
   const next = structuredClone(scene);
   const W = next.width || 1920;
   const H = next.height || 1080;
@@ -775,7 +788,7 @@ export function autoFixSceneIssues(scene, liveVisualBounds = null) {
 
   // 3. Clamp clipped text/badge/shape layers into safe bounds based on REAL visualBounds!
   for (const l of next.layers) {
-    if (l.visible === false || l.locked) continue;
+    if (l.visible === false || l.locked || !misplaced.has(l.id)) continue;
     if (l.type === 'text' || l.type === 'badge' || l.type === 'shape') {
       const vb = resolveLayerVisualBounds(l, liveVisualBounds);
       let dx = 0;
@@ -808,7 +821,7 @@ export function autoFixSceneIssues(scene, liveVisualBounds = null) {
 
   // 4. Separate colliding text/badge layers vertically using REAL visualBounds!
   const textLayers = next.layers.filter(
-    (l) => l.visible !== false && !l.locked && (l.type === 'text' || l.type === 'badge')
+    (l) => l.visible !== false && !l.locked && isLabelLayer(l)
   );
   textLayers.sort((a, b) => resolveLayerVisualBounds(a, liveVisualBounds).y - resolveLayerVisualBounds(b, liveVisualBounds).y);
   for (let i = 1; i < textLayers.length; i++) {

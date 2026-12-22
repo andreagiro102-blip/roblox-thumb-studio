@@ -1,30 +1,6 @@
 import { insertLayer } from '../shared/layerOrder.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import {
-  ChevronDown,
-  ClipboardCopy,
-  Code2,
-  Command,
-  Cpu,
-  Download,
-  Eye,
-  FileJson,
-  FilePlus2,
-  Gauge,
-  Grid,
-  LayoutGrid,
-  Magnet,
-  Package,
-  Redo2,
-  Save,
-  Settings,
-  Sparkles,
-  Undo2,
-  Upload,
-  Wand2,
-  ZoomIn,
-  ZoomOut,
-} from 'lucide-react';
+import { Command, Cpu, Settings, Sparkles } from 'lucide-react';
 import {
   analyzeSceneLayout,
   autoFixSceneIssues,
@@ -33,7 +9,6 @@ import {
   createDefaultLayer,
   createEmptyScene,
   normalizeScene,
-  PRESETS,
   reflowSceneToSize,
   uid,
 } from './engine/sceneSchema';
@@ -46,6 +21,8 @@ import { CommandPalette } from './components/CommandPalette';
 import { CompareDiscoverModal } from './components/CompareDiscoverModal';
 import { VariationArenaModal } from './components/VariationArenaModal';
 import { CodeDrawer } from './components/CodeDrawer';
+import { TopBar } from './components/TopBar';
+import { ViewControls } from './components/ViewControls';
 import { SettingsModal } from './components/SettingsModal';
 import {
   deleteProjectVariant,
@@ -74,6 +51,7 @@ export default function App() {
   // Left Rail: Layers | Assets | Proprietà (human polish)
   // Right Rail: Agent-First (External MCP/CLI primary + optional Quick AI Chat)
   const [leftTab, setLeftTab] = useState('layers'); // 'layers' | 'assets' | 'inspector'
+  const bundleImportRef = useRef(null);
   const [rightTab, setRightTab] = useState('agents'); // 'agents' | 'ai'
   const [liveVisualBounds, setLiveVisualBounds] = useState({});
   const liveVisualBoundsRef = useRef({});
@@ -88,7 +66,6 @@ export default function App() {
   const [showVariationArena, setShowVariationArena] = useState(false);
   const [showAuditPopover, setShowAuditPopover] = useState(false);
   const [showCmdPalette, setShowCmdPalette] = useState(false);
-  const [showExportMenu, setShowExportMenu] = useState(false);
   const [zoomMode, setZoomMode] = useState('fit');
   const [customZoom, setCustomZoom] = useState(0.5);
   const [exporting, setExporting] = useState(false);
@@ -105,7 +82,6 @@ export default function App() {
   const [toast, setToast] = useState('');
 
   const canvasRef = useRef(null);
-  const bundleImportRef = useRef(null);
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   const historyIndexRef = useRef(historyIndex);
@@ -358,11 +334,11 @@ export default function App() {
   const handleAutoFixLayout = useCallback(() => {
     const { scene: fixed, fixes } = autoFixSceneIssues(sceneRef.current, liveVisualBoundsRef.current);
     if (fixes.length === 0) {
-      showToast('Nessun problema meccanico rilevato');
+      showToast('Niente da correggere in automatico');
       return;
     }
     commitScene(fixed);
-    showToast(`Auto-Fix applicato (${fixes.length} correzioni)`);
+    showToast(fixes.length === 1 ? '1 difetto corretto' : `${fixes.length} difetti corretti`);
   }, [commitScene, showToast]);
 
   const handleAutoPolish = useCallback(() => {
@@ -802,7 +778,6 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        setShowExportMenu(false);
         setShowAuditPopover(false);
         if (selectedId || selectedIds.length > 0) {
           setSelectedId(null);
@@ -914,16 +889,6 @@ export default function App() {
 
   const selectedLayer = scene.layers.find((l) => l.id === selectedId) || null;
   const audit = useMemo(() => analyzeSceneLayout(scene, liveVisualBounds), [scene, liveVisualBounds]);
-  const auditColor =
-    scene.layers.length === 0
-      ? 'var(--text-muted)'
-      : audit.score >= 85
-      ? '#4ade80'
-      : audit.score >= 65
-      ? '#f59e0b'
-      : '#f87171';
-  const activePresetId =
-    PRESETS.find((p) => p.width === scene.width && p.height === scene.height)?.id || 'custom';
   const readyCliCount = cliProviders
     ? Object.values(cliProviders).filter((p) => p.status === 'ready').length
     : 0;
@@ -931,303 +896,45 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Compact 44px Top Menu Bar */}
-      <header className="topbar">
-        <div className="topbar-section">
-          <div className="app-brand">
-            <div className="brand-mark">B</div>
-            <span className="brand-name">BloxThumb</span>
-          </div>
-
-          <button
-            className="btn btn-outline"
-            onClick={() => handleNewBlankCanvas()}
-            title="Inizia da un canvas vuoto (0 layer)"
-          >
-            <FilePlus2 size={13} /> Nuovo
-          </button>
-
-          <button
-            className="icon-btn"
-            onClick={() => handleSaveProject()}
-            title="Salva snapshot / Variante A-B corrente"
-          >
-            <Save size={14} />
-          </button>
-
-          <select
-            className="field-select"
-            style={{ width: 156, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}
-            value={activePresetId}
-            onChange={(e) => {
-              const p = PRESETS.find((x) => x.id === e.target.value);
-              if (p) handleResizeScene(p.width, p.height, `${p.shortLabel} · ${p.label}`);
-            }}
-            title="Cambia formato con adattamento automatico di tutti i layer"
-          >
-            {PRESETS.map((p) => (
-              <option key={p.id} value={p.id}>
-                {p.shortLabel} ({p.id === 'icon-1-1' ? '1:1' : p.id === 'vertical-9-16' ? '9:16' : '16:9'})
-              </option>
-            ))}
-            {activePresetId === 'custom' && (
-              <option value="custom">
-                {scene.width}×{scene.height} · Custom
-              </option>
-            )}
-          </select>
-
-          <div className="divider-v" />
-
-          <button
-            className="icon-btn"
-            disabled={historyIndex <= 0}
-            onClick={handleUndo}
-            title="Annulla (Ctrl+Z)"
-          >
-            <Undo2 size={14} />
-          </button>
-          <button
-            className="icon-btn"
-            disabled={historyIndex >= history.length - 1}
-            onClick={handleRedo}
-            title="Ripristina (Ctrl+Shift+Z)"
-          >
-            <Redo2 size={14} />
-          </button>
-        </div>
-
-        <div className="topbar-section">
-          <button
-            className="icon-btn"
-            onClick={() => {
-              setZoomMode('custom');
-              setCustomZoom((z) => Math.max(0.2, Number((z - 0.1).toFixed(2))));
-            }}
-            title="Zoom Out"
-          >
-            <ZoomOut size={14} />
-          </button>
-          <button
-            className={`btn ${zoomMode === 'fit' ? 'btn-active' : ''}`}
-            style={{ height: 24, padding: '0 7px', fontSize: 11 }}
-            onClick={() => setZoomMode('fit')}
-          >
-            Fit
-          </button>
-          <button
-            className="icon-btn"
-            onClick={() => {
-              setZoomMode('custom');
-              setCustomZoom((z) => Math.min(1.5, Number((z + 0.1).toFixed(2))));
-            }}
-            title="Zoom In"
-          >
-            <ZoomIn size={14} />
-          </button>
-
-          <div className="divider-v" />
-
-          <button
-            className={`icon-btn ${snapEnabled ? 'active' : ''}`}
-            onClick={() => setSnapEnabled((v) => !v)}
-            title="Smart Snap Guides"
-          >
-            <Magnet size={14} />
-          </button>
-          <button
-            className={`icon-btn ${showSafeZones ? 'active' : ''}`}
-            onClick={() => setShowSafeZones((v) => !v)}
-            title="Roblox Discover Safe Zones"
-          >
-            <Grid size={14} />
-          </button>
-          <button
-            className={`icon-btn ${showCompGrid ? 'active' : ''}`}
-            onClick={() => setShowCompGrid((v) => !v)}
-            title="Griglia Composizione (Regola dei Terzi)"
-          >
-            <LayoutGrid size={14} />
-          </button>
-          <button
-            className="btn btn-outline"
-            disabled={scene.layers.length === 0}
-            onClick={handleAutoPolish}
-            title="Auto-Polish 1-Click: sincronizza luci 3D, rim-light, bloom, bordi pop e LUT!"
-            style={{ gap: 4, padding: '0 8px' }}
-          >
-            <Wand2 size={12} style={{ color: '#60a5fa' }} /> Polish
-          </button>
-          <button
-            className={`btn btn-outline ${showVariationArena ? 'btn-active' : ''}`}
-            disabled={scene.layers.length === 0}
-            onClick={() => setShowVariationArena(true)}
-            title="Genera 4 varianti A/B istantanee con stili, luci e inquadrature diverse"
-            style={{ gap: 4, padding: '0 8px' }}
-          >
-            <Sparkles size={12} style={{ color: '#c084fc' }} /> 4x A/B
-          </button>
-          <button
-            className={`btn ${showAuditPopover ? 'btn-active' : ''}`}
-            onClick={() => setShowAuditPopover((v) => !v)}
-            title="Audit Spaziale & Roblox CTR Score"
-          >
-            <Gauge size={13} color={auditColor} />
-            <span style={{ color: auditColor, fontWeight: 600 }}>
-              {scene.layers.length === 0 ? 'CTR --' : `CTR ${audit.score}`}
-            </span>
-          </button>
-          <button
-            className="btn btn-outline"
-            onClick={() => setShowCmdPalette(true)}
-            title="Apri Command Palette (Ctrl+K)"
-            style={{ gap: 4, padding: '0 8px' }}
-          >
-            <Command size={12} /> <span style={{ fontSize: 10.5, opacity: 0.75 }}>Ctrl+K</span>
-          </button>
-
-          <button
-            className={`btn ${showDiscoverPreview ? 'btn-active' : ''}`}
-            onClick={() => setShowDiscoverPreview(true)}
-            title="Simulatore Roblox Discover Feed + Confronto A/B"
-          >
-            <Eye size={13} /> Discover / A-B
-          </button>
-          <button
-            className={`btn ${showCodeDrawer ? 'btn-active' : ''}`}
-            onClick={() => setShowCodeDrawer((v) => !v)}
-          >
-            <Code2 size={13} /> JSON
-          </button>
-        </div>
-
-        <div className="topbar-section">
-          <button
-            className={`btn btn-outline ${rightTab === 'agents' ? 'btn-active' : ''}`}
-            onClick={() => setRightTab((t) => (t === 'agents' ? 'ai' : 'agents'))}
-            title="Collega agenti AI esterni via MCP / CLI / REST API"
-          >
-            <span className={`dot ${bridgeOnline ? 'dot-ok' : 'dot-off'}`} />
-            <Cpu size={12} /> MCP / Agenti
-          </button>
-
-          <button
-            className="btn btn-outline"
-            onClick={() => setSettingsModal({ open: true, tab: bridgeOnline ? 'keys' : 'bridge' })}
-            title="Impostazioni CLI e API Keys"
-          >
-            <span
-              className={`dot ${
-                readyCliCount > 0 || configuredKeysCount > 0 ? 'dot-ok' : 'dot-warn'
-              }`}
-            />
-            <Settings size={12} />
-            {readyCliCount} CLI · {configuredKeysCount} Key
-          </button>
-
-          <input
-            ref={bundleImportRef}
-            type="file"
-            accept=".json,.bloxthumb.json"
-            style={{ display: 'none' }}
-            onChange={(e) => {
-              const f = e.target.files?.[0];
-              if (f) handleImportBundleFile(f);
-              e.target.value = '';
-            }}
-          />
-
-          <div className="export-dropdown-wrap">
-            <button
-              className="btn btn-primary"
-              disabled={exporting}
-              onClick={() => handleExport('png')}
-              title="Esporta subito PNG a risoluzione nativa"
-            >
-              <Download size={13} /> {exporting ? '...' : 'Esporta PNG'}
-            </button>
-            <button
-              className="btn btn-primary export-caret-btn"
-              disabled={exporting}
-              onClick={() => setShowExportMenu((v) => !v)}
-              title="Altre opzioni export (JPG, Kit Roblox 3 formati, .bloxthumb.json)"
-            >
-              <ChevronDown size={13} />
-            </button>
-
-            {showExportMenu && (
-              <div className="export-menu-popover" onMouseLeave={() => setShowExportMenu(false)}>
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    handleExport('png', 1);
-                  }}
-                >
-                  <Download size={12} /> PNG Nativo ({scene.width}×{scene.height})
-                </button>
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    handleExport('png', 2);
-                  }}
-                >
-                  <Sparkles size={12} style={{ color: '#60a5fa' }} /> PNG 4K Ultra-HD ({scene.width * 2}×{scene.height * 2})
-                </button>
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    handleExport('webp', 1);
-                  }}
-                >
-                  <Download size={12} /> WebP Nitido (Leggero)
-                </button>
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    handleExport('jpg', 1);
-                  }}
-                >
-                  <Download size={12} /> JPG Leggero (94%)
-                </button>
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    handleCopyPng();
-                  }}
-                >
-                  <ClipboardCopy size={12} /> Copia PNG negli Appunti
-                </button>
-                <div className="context-sep" />
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    handleExportRobloxKit();
-                  }}
-                >
-                  <Package size={12} /> Esporta Kit Roblox (16:9 + Icon 1:1 + 720p)
-                </button>
-                <div className="context-sep" />
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    handleExportBundle();
-                  }}
-                >
-                  <FileJson size={12} /> Salva Progetto (.bloxthumb.json)
-                </button>
-                <button
-                  onClick={() => {
-                    setShowExportMenu(false);
-                    bundleImportRef.current?.click();
-                  }}
-                >
-                  <Upload size={12} /> Importa Progetto (.bloxthumb.json)
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </header>
+      <TopBar
+        scene={scene}
+        audit={audit}
+        auditOpen={showAuditPopover}
+        bridgeOnline={bridgeOnline}
+        aiSummary={`${readyCliCount} CLI · ${configuredKeysCount} chiavi`}
+        canUndo={historyIndex > 0}
+        canRedo={historyIndex < history.length - 1}
+        exporting={exporting}
+        onNew={() => handleNewBlankCanvas()}
+        onSave={() => handleSaveProject()}
+        onResize={handleResizeScene}
+        onUndo={handleUndo}
+        onRedo={handleRedo}
+        onPolish={handleAutoPolish}
+        onVariations={() => setShowVariationArena(true)}
+        onPreview={() => setShowDiscoverPreview(true)}
+        onToggleAudit={() => setShowAuditPopover((v) => !v)}
+        onOpenPalette={() => setShowCmdPalette(true)}
+        onToggleJson={() => setShowCodeDrawer((v) => !v)}
+        onOpenAgents={() => setRightTab('agents')}
+        onOpenSettings={() => setSettingsModal({ open: true, tab: bridgeOnline ? 'keys' : 'bridge' })}
+        onExport={handleExport}
+        onCopyPng={handleCopyPng}
+        onExportKit={handleExportRobloxKit}
+        onExportBundle={handleExportBundle}
+        onImportBundle={() => bundleImportRef.current?.click()}
+      />
+      <input
+        ref={bundleImportRef}
+        type="file"
+        accept=".json,.bloxthumb.json"
+        style={{ display: 'none' }}
+        onChange={(e) => {
+          const f = e.target.files?.[0];
+          if (f) handleImportBundleFile(f);
+          e.target.value = '';
+        }}
+      />
 
       {/* Main AI-First 3-Pane Creative Studio */}
       <div className="editor-main">
@@ -1296,6 +1003,22 @@ export default function App() {
             showSafeZones={showSafeZones}
             showCompGrid={showCompGrid}
             snapEnabled={snapEnabled}
+            viewControls={
+              <ViewControls
+                zoomFit={zoomMode === 'fit'}
+                onFit={() => setZoomMode('fit')}
+                onZoomBy={(d) => {
+                  setCustomZoom((z) => Math.max(0.2, Math.min(1.5, Number(((zoomMode === 'fit' ? canvasRef.current?.getScale?.() || z : z) + d).toFixed(2)))));
+                  setZoomMode('custom');
+                }}
+                snap={snapEnabled}
+                onSnap={() => setSnapEnabled((v) => !v)}
+                safeZones={showSafeZones}
+                onSafeZones={() => setShowSafeZones((v) => !v)}
+                thirds={showCompGrid}
+                onThirds={() => setShowCompGrid((v) => !v)}
+              />
+            }
           />
 
           {showAuditPopover && (
@@ -1313,8 +1036,8 @@ export default function App() {
                   id: Date.now(),
                   text:
                     issueSummary.length > 0
-                      ? `Risolvi questi problemi di CTR/layout e rendi la thumbnail da prima pagina Roblox:\n${issueSummary}`
-                      : 'Rifinisci luci, contrasto, rim-light e color grading per massimizzare il CTR su Roblox Discover.',
+                      ? `Risolvi questi problemi di composizione:\n${issueSummary}`
+                      : 'Rifinisci luci, contrasto, contorni e colori della copertina.',
                 });
               }}
               onSelectLayer={(id) => {
@@ -1350,13 +1073,13 @@ export default function App() {
               className={`panel-tab ${rightTab === 'agents' ? 'active' : ''}`}
               onClick={() => setRightTab('agents')}
             >
-              <Cpu size={13} /> Agenti (MCP / CLI)
+              <Cpu size={13} /> Agenti AI
             </button>
             <button
               className={`panel-tab ${rightTab === 'ai' ? 'active' : ''}`}
               onClick={() => setRightTab('ai')}
             >
-              <Sparkles size={13} /> Chat Rapida
+              <Sparkles size={13} /> Chat AI
             </button>
           </div>
 
@@ -1462,7 +1185,6 @@ export default function App() {
         open={showDiscoverPreview}
         onClose={() => setShowDiscoverPreview(false)}
         scene={scene}
-        audit={audit}
         projects={projects}
         captureCurrentPreview={() => canvasRef.current?.capturePreviewDataUrl()}
         onSaveVariant={() => handleSaveProject()}

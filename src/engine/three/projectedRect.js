@@ -106,7 +106,7 @@ export function clearHeadFromProps(root, camera) {
       const ab = b.clone().sub(a);
       const t = Math.max(0, Math.min(1, centre.clone().sub(a).dot(ab) / Math.max(1e-6, ab.lengthSq())));
       // How far the tip leaves the layer frame: a cover rarely has room above it
-      const outside = Math.max(0, b.y - 0.97) * 1.4 + Math.max(0, Math.abs(b.x) / camera.aspect - 1) * 1.2;
+      const outside = Math.max(0, b.y - 0.97) * 2 + Math.max(0, Math.abs(b.x) / camera.aspect - 1.1) * 0.8;
       return { gap: a.addScaledVector(ab, t).distanceTo(centre) / radius, visible: ab.length() / flat, outside };
     };
     const now = score();
@@ -125,7 +125,8 @@ export function clearHeadFromProps(root, camera) {
       prop.quaternion.setFromRotationMatrix(basis).premultiply(parentInv);
       prop.updateWorldMatrix(false, true);
       const { gap, outside } = score();
-      const cost = Math.max(0, 1 - gap) * 3 + outside;
+      // A lowered blade looks limp: only as a last resort
+      const cost = Math.max(0, 1 - gap) * 3 + outside + (deg < 0 ? 0.25 : 0);
       if (!best || cost < best.cost - 0.02) best = { cost, quaternion: prop.quaternion.clone() };
     }
     prop.quaternion.copy(best.quaternion);

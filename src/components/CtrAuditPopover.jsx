@@ -1,4 +1,5 @@
 import React from 'react';
+import { AUDIT_TEXTS } from './auditTexts';
 import { AlertTriangle, CheckCircle2, Info, Sparkles, Wrench, X } from 'lucide-react';
 
 export function CtrAuditPopover({ audit, onAutoFix, onAskAiFix, onSelectLayer, onClose }) {
@@ -9,11 +10,11 @@ export function CtrAuditPopover({ audit, onAutoFix, onAskAiFix, onSelectLayer, o
 
   const checkItems = [
     { key: 'hasBackdrop', label: 'Sfondo' },
-    { key: 'hasHeroSubject', label: 'Soggetto Hero' },
-    { key: 'hasHeadline', label: 'Titolo 3D' },
-    { key: 'hasReadabilityFrame', label: 'Contrasto Testo' },
-    { key: 'hasVfx', label: 'Luci / VFX' },
-    { key: 'hasColorGrade', label: 'Color Grade' },
+    { key: 'hasHeroSubject', label: 'Soggetto' },
+    { key: 'hasHeadline', label: 'Titolo' },
+    { key: 'hasReadabilityFrame', label: 'Contrasto testo' },
+    { key: 'hasVfx', label: 'Luci ed effetti' },
+    { key: 'hasColorGrade', label: 'Colori' },
   ];
 
   return (
@@ -45,7 +46,7 @@ export function CtrAuditPopover({ audit, onAutoFix, onAskAiFix, onSelectLayer, o
         {audit.issues.length === 0 ? (
           <div className="audit-clean">
             <CheckCircle2 size={14} color="#4ade80" />
-            <span>Composizione pulita! Nessun overlap, clipping o conflitto con la UI di Roblox.</span>
+            <span>Nessun difetto trovato: niente tagli, testi illeggibili o sovrapposizioni.</span>
           </div>
         ) : (
           audit.issues.map((issue, idx) => {
@@ -71,9 +72,11 @@ export function CtrAuditPopover({ audit, onAutoFix, onAskAiFix, onSelectLayer, o
               >
                 <Icon size={12} color={col} style={{ flexShrink: 0, marginTop: 2 }} />
                 <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontWeight: 500, color: 'var(--text)' }}>{issue.message}</div>
-                  <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2 }}>
-                    {issue.suggestion}
+                  <div style={{ fontWeight: 500, color: 'var(--text)' }} title={issue.message}>
+                    {AUDIT_TEXTS[issue.code]?.[0] || issue.message}
+                  </div>
+                  <div style={{ fontSize: 11, color: 'var(--text-secondary)', marginTop: 2 }}>
+                    {AUDIT_TEXTS[issue.code]?.[1] || issue.suggestion}
                   </div>
                 </div>
               </div>
@@ -84,7 +87,7 @@ export function CtrAuditPopover({ audit, onAutoFix, onAskAiFix, onSelectLayer, o
 
       <div className="audit-actions">
         <button className="btn btn-outline" style={{ flex: 1 }} onClick={onAutoFix}>
-          <Wrench size={12} /> Auto-Fix Layout
+          <Wrench size={12} /> Correggi da solo
         </button>
         <button className="btn btn-blue" style={{ flex: 1 }} onClick={onAskAiFix}>
           <Sparkles size={12} /> Rifinisci con AI

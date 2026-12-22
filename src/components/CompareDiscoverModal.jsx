@@ -16,7 +16,6 @@ export function CompareDiscoverModal({
   open,
   onClose,
   scene,
-  audit,
   projects = [],
   captureCurrentPreview,
   onSaveVariant,
@@ -66,38 +65,35 @@ export function CompareDiscoverModal({
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div className="compare-modal" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head" style={{ flexWrap: 'nowrap', gap: 10 }}>
+        <div className="modal-header" style={{ gap: 10 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}>
-            <span style={{ fontWeight: 600, fontSize: 12.5, whiteSpace: 'nowrap' }}>Discover Lab & A/B</span>
+            <span style={{ fontWeight: 600, fontSize: 12.5, whiteSpace: 'nowrap' }}>Anteprima su Roblox</span>
             <div className="mode-switch" style={{ width: 224, flexShrink: 0 }}>
               <button className={tab === 'discover' ? 'active' : ''} onClick={() => setTab('discover')}>
-                <Monitor size={12} /> Discover
+                <Monitor size={12} /> Pagina giochi
               </button>
               <button className={tab === 'ab' ? 'active' : ''} onClick={() => setTab('ab')}>
-                <Columns2 size={12} /> A/B ({variantsWithThumb.length})
+                <Columns2 size={12} /> Confronta ({variantsWithThumb.length})
               </button>
             </div>
           </div>
 
           <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
-            <span className="discover-score-pill">
-              CTR {audit?.score ?? 0}/100 ({audit?.grade || 'D'})
-            </span>
             <button
               className={`btn btn-outline ${squintTest ? 'btn-active' : ''}`}
               style={{ height: 26, fontSize: 11 }}
               onClick={() => setSquintTest((v) => !v)}
-              title="Simula uno sguardo rapido (blur 6px): se la silhouette e il titolo restano chiari, la thumbnail funziona su Roblox!"
+              title="Sfoca la pagina: soggetto e titolo devono restare riconoscibili"
             >
-              <Eye size={12} /> Squint {squintTest ? 'ON' : 'OFF'}
+              <Eye size={12} /> Colpo d’occhio
             </button>
             <button
               className={`btn btn-outline ${grayscaleTest ? 'btn-active' : ''}`}
               style={{ height: 26, fontSize: 11 }}
               onClick={() => setGrayscaleTest((v) => !v)}
-              title="Test Contrasto Valori in Scala di Grigi: controlla che soggetto e titolo stacchino bene dallo sfondo!"
+              title="Toglie i colori: soggetto e titolo devono staccare dallo sfondo"
             >
-              B&W {grayscaleTest ? 'ON' : 'OFF'}
+              Bianco e nero
             </button>
             <button className="icon-btn" onClick={onClose} title="Chiudi">
               <X size={14} />
@@ -110,7 +106,7 @@ export function CompareDiscoverModal({
             <div className="discover-lab-wrap">
               <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 10 }}>
                 <span style={{ fontSize: 11.5, color: 'var(--text-secondary)' }}>
-                  Verifica come spicca la tua thumbnail tra i competitor su Roblox Desktop e Mobile.
+                  La tua copertina in mezzo alle altre. Giochi e numeri vicini sono di esempio.
                 </span>
                 <div style={{ display: 'flex', gap: 4 }}>
                   <button
@@ -118,21 +114,21 @@ export function CompareDiscoverModal({
                     style={{ height: 24, fontSize: 11 }}
                     onClick={() => setRobloxTheme('dark')}
                   >
-                    <Moon size={11} /> Dark
+                    <Moon size={11} /> Scuro
                   </button>
                   <button
                     className={`btn btn-outline ${robloxTheme === 'light' ? 'btn-active' : ''}`}
                     style={{ height: 24, fontSize: 11 }}
                     onClick={() => setRobloxTheme('light')}
                   >
-                    <Sun size={11} /> Light
+                    <Sun size={11} /> Chiaro
                   </button>
                 </div>
               </div>
 
               {/* Realistic Roblox Discover Shelf */}
               <div className={`roblox-shelf ${robloxTheme}`}>
-                <div className="roblox-shelf-title">Popular Experiences · Desktop Grid</div>
+                <div className="roblox-shelf-title">Su computer</div>
                 <div className="roblox-shelf-grid">
                   {/* Competitor Left */}
                   <div className="roblox-card">
@@ -157,12 +153,10 @@ export function CompareDiscoverModal({
                       ) : (
                         <div className="discover-loading">Canvas vuoto</div>
                       )}
-                      <span className="yours-pill">TUA THUMBNAIL</span>
                     </div>
                     <div className="roblox-card-title">{scene.name || 'Nuova Thumbnail'}</div>
                     <div className="roblox-card-meta">
-                      <span><ThumbsUp size={10} /> 97%</span>
-                      <span><Users size={10} /> 34.2K</span>
+                      <span className="yours-pill">La tua</span>
                     </div>
                   </div>
 
@@ -180,7 +174,7 @@ export function CompareDiscoverModal({
                 {/* Mobile Small Card Strip */}
                 <div className="roblox-mobile-strip">
                   <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontSize: 11, fontWeight: 600 }}>
-                    <Smartphone size={12} /> Mobile Home Feed (Scala Reale 145px)
+                    <Smartphone size={12} /> Su telefono, in piccolo
                   </div>
                   <div className="roblox-mobile-row">
                     <div className="roblox-mobile-card">
@@ -194,9 +188,8 @@ export function CompareDiscoverModal({
                       <div className="roblox-mobile-name">{scene.name || 'Thumbnail'}</div>
                     </div>
                     <div className="roblox-mobile-tip">
-                      <strong>Regola CTR 0.5 secondi:</strong> se con <em>Squint Test ON</em> riconosci
-                      subito il soggetto, il contrasto e le 2-4 parole chiave anche nella card mobile da
-                      145px, la thumbnail è pronta per Roblox Discover.
+                      <strong>Prova del colpo d’occhio:</strong> attiva la sfocatura qui sopra. Se riconosci ancora
+                      il soggetto e leggi il titolo in questa misura, la copertina funziona.
                     </div>
                   </div>
                 </div>

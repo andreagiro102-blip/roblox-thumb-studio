@@ -213,13 +213,13 @@ export function LayersSidebar({
           className={`panel-tab ${activeTab === 'layers' ? 'active' : ''}`}
           onClick={() => onChangeTab('layers')}
         >
-          <Layers size={12} /> Layers
+          <Layers size={12} /> Livelli
         </button>
         <button
           className={`panel-tab ${activeTab === 'assets' ? 'active' : ''}`}
           onClick={() => onChangeTab('assets')}
         >
-          <LayoutGrid size={12} /> Assets
+          <LayoutGrid size={12} /> Risorse
         </button>
         <button
           className={`panel-tab ${activeTab === 'inspector' ? 'active' : ''}`}
@@ -233,28 +233,28 @@ export function LayersSidebar({
         <>
           <div className="add-layer-strip cols-4">
             <button className="add-layer-btn" onClick={() => onAddLayer('rig3d')} title="Personaggio 3D Posabile con giunti e pose">
-              <User size={13} /> Posa 3D
+              <User size={13} /> Omino 3D
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('text')}>
-              <Type size={13} /> Testo 3D
+              <Type size={13} /> Testo
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('image')}>
               <ImageIcon size={13} /> Immagine
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('model3d')} title="Importa modello .GLB/.OBJ">
-              <Cuboid size={13} /> .GLB/.OBJ
+              <Cuboid size={13} /> Modello
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('badge')}>
-              <Tag size={13} /> Badge
+              <Tag size={13} /> Etichetta
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('shape')}>
-              <Shapes size={13} /> HUD
+              <Shapes size={13} /> Forma
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('vfx')}>
-              <Sparkles size={13} /> VFX 2D
+              <Sparkles size={13} /> Effetto
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('frame')}>
-              <Frame size={13} /> Fade
+              <Frame size={13} /> Ombra
             </button>
           </div>
 

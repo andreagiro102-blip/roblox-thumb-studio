@@ -1,18 +1,26 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Check, RefreshCw, Save, Sparkles, X } from 'lucide-react';
 import { generateSceneVariations } from '../engine/sceneSchema';
 import { LayerRenderer } from '../engine/LayerRenderer';
 import { buildLiveGradeCssFilter } from '../engine/ColorGradingEngine';
 
 function MiniScenePreview({ scene, bridgeUrl }) {
-  const aspect = (scene.width || 1920) / (scene.height || 1080);
-  const previewW = 420;
-  const previewH = Math.round(previewW / aspect);
+  // The card width depends on the window: measure it, a fixed scale left empty bands
+  const frameRef = useRef(null);
+  const [previewW, setPreviewW] = useState(420);
+  useLayoutEffect(() => {
+    const el = frameRef.current;
+    if (!el) return undefined;
+    const observer = new ResizeObserver(() => setPreviewW(el.clientWidth || 420));
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const scale = previewW / (scene.width || 1920);
   const gradeFilter = buildLiveGradeCssFilter(scene.colorGrade);
 
   return (
     <div
+      ref={frameRef}
       style={{
         position: 'relative',
         width: '100%',
@@ -104,11 +112,11 @@ export function VariationArenaModal({
   return (
     <div className="modal-backdrop" onMouseDown={onClose}>
       <div className="variation-modal" onMouseDown={(e) => e.stopPropagation()}>
-        <div className="modal-head">
+        <div className="modal-header">
           <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
             <Sparkles size={14} style={{ color: '#60a5fa' }} />
             <span style={{ fontWeight: 600, fontSize: 13 }}>
-              4x Variation Arena — Generatore Varianti A/B Istantaneo
+              Scegli una variante
             </span>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 6 }}>
@@ -116,9 +124,9 @@ export function VariationArenaModal({
               className="btn btn-outline"
               style={{ height: 26, fontSize: 11 }}
               onClick={() => setSeedBump((n) => n + 1)}
-              title="Rigenera particelle e composizioni"
+              title="Ridisegna le particelle in un altro modo"
             >
-              <RefreshCw size={11} /> Rimescola Seed
+              <RefreshCw size={11} /> Rimescola
             </button>
             <button className="icon-btn" onClick={onClose}>
               <X size={14} />
@@ -129,7 +137,7 @@ export function VariationArenaModal({
         <div className="variation-body">
           {variations.length === 0 ? (
             <div style={{ padding: 40, textAlign: 'center', color: 'var(--text-secondary)' }}>
-              Crea o carica una scena sul canvas per generare 4 varianti A/B istantanee.
+              Prima crea una copertina sulla tela: qui ne vedrai 4 varianti.
             </div>
           ) : (
             <div className="variation-grid">
@@ -139,9 +147,6 @@ export function VariationArenaModal({
                   <div className="variation-card-foot">
                     <div>
                       <div style={{ fontWeight: 600, fontSize: 12 }}>{v.label}</div>
-                      <div style={{ fontSize: 10.5, color: 'var(--text-muted)' }}>
-                        LUT: {v.scene.colorGrade?.preset} · {v.tag}
-                      </div>
                     </div>
                     <div style={{ display: 'flex', gap: 5 }}>
                       <button

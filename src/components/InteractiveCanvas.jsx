@@ -96,6 +96,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     showSafeZones,
     showCompGrid = false,
     snapEnabled,
+    viewControls,
   },
   ref
 ) {
@@ -202,6 +203,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   );
 
   useImperativeHandle(ref, () => ({
+    getScale: () => scale,
     async exportImage(format = 'png', pixelRatio = 1) {
       if (!stageRef.current) throw new Error('Stage non pronto');
       if (!hasCustomCodeLayer) {
@@ -1472,9 +1474,11 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         <span className="sep">·</span>
         <span>{Math.round(scale * 100)}%</span>
         <span className="sep">·</span>
-        <span>{scene.layers.length} layers</span>
-        <span className="sep">·</span>
-        <span>Ctrl+K Comandi · Shift+Click multi-selezione · Ctrl+V incolla PNG · Spazio pan</span>
+        <span title="Shift+clic: selezione multipla · Ctrl+V: incolla un'immagine · Spazio: sposta la vista">
+          {scene.layers.length} {scene.layers.length === 1 ? 'livello' : 'livelli'}
+        </span>
+        {viewControls && <span className="sep">|</span>}
+        {viewControls}
       </div>
     </div>
   );

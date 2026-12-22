@@ -102,3 +102,17 @@ test('without live measurements the audit still works', () => {
   assert.equal(audit.boundsMode, 'estimated-ink');
   assert.ok(audit.score > 0);
 });
+
+test('auto-fix leaves a clean scene alone and never lowers the score', () => {
+  const { scene, live, title } = goodScene();
+  assert.deepEqual(autoFixSceneIssues(scene, live).fixes, []);
+  // Bottom-left bar right under the title: moving it up would put it on the letters
+  const bar = createDefaultLayer('shape', { id: 'hp', shapeType: 'boss-hp-bar', x: 40, y: 900, width: 700, height: 130 });
+  scene.layers.push(bar);
+  Object.assign(title, { y: 640 });
+  live.title = measured(title, { x: 110, y: 660, width: 780, height: 220 }, { cutSides: [] });
+  live.hp = measured(bar, { x: 40, y: 900, width: 700, height: 130 });
+  const before = analyzeSceneLayout(scene, live).score;
+  const { scene: fixed } = autoFixSceneIssues(scene, live);
+  assert.ok(analyzeSceneLayout(fixed, live).score >= before);
+});

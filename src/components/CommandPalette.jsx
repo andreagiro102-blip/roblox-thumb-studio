@@ -57,7 +57,7 @@ export function CommandPalette({
       {
         id: 'act-autofix',
         group: 'Azioni Studio',
-        label: 'CTR Auto-Fix Layout',
+        label: 'Correggi i difetti di composizione',
         sub: 'Corregge automaticamente z-order, margini e collisioni',
         icon: Wand2,
         run: () => onAutoFix?.(),
@@ -65,7 +65,7 @@ export function CommandPalette({
       {
         id: 'act-compare',
         group: 'Azioni Studio',
-        label: 'Apri Simulatore Discover & Confronto A/B',
+        label: 'Anteprima su Roblox e confronto',
         sub: 'Test Desktop, Mobile, Squint Blur e Split-Curtain A/B',
         icon: Eye,
         run: () => onOpenDiscoverCompare?.(),
@@ -73,7 +73,7 @@ export function CommandPalette({
       {
         id: 'act-save',
         group: 'Azioni Studio',
-        label: 'Salva Snapshot / Variante A-B',
+        label: 'Salva una copia del progetto',
         sub: 'Salva la scena corrente nella libreria progetti',
         icon: Save,
         run: () => onSaveProject?.(),
@@ -81,7 +81,7 @@ export function CommandPalette({
       {
         id: 'act-export-png',
         group: 'Export & File',
-        label: 'Esporta PNG Alta Risoluzione',
+        label: 'Esporta PNG',
         sub: 'Scarica la thumbnail corrente in PNG',
         icon: Download,
         run: () => onExportPng?.(),
@@ -113,7 +113,7 @@ export function CommandPalette({
       {
         id: 'act-blank',
         group: 'Azioni Studio',
-        label: 'Nuovo Canvas Vuoto (0 layer)',
+        label: 'Nuova tela vuota',
         sub: 'Pulisce la scena corrente',
         icon: FilePlus2,
         run: () => onNewBlank?.(),
@@ -121,7 +121,7 @@ export function CommandPalette({
       {
         id: 'act-safezones',
         group: 'Vista',
-        label: 'Mostra / Nascondi Safe Zones Roblox',
+        label: 'Mostra o nascondi le zone coperte da Roblox',
         sub: 'Griglia terzi e angoli UI Discover',
         icon: Grid,
         run: () => onToggleSafeZones?.(),
@@ -129,7 +129,7 @@ export function CommandPalette({
       {
         id: 'act-code',
         group: 'Vista',
-        label: 'Apri / Chiudi Editor JSON Live',
+        label: 'Apri o chiudi il JSON della scena',
         sub: 'Modifica direttamente il sorgente Scene v2',
         icon: Command,
         run: () => onToggleCode?.(),
@@ -138,7 +138,7 @@ export function CommandPalette({
       {
         id: 'act-add-text',
         group: 'Aggiungi Layer',
-        label: '+ Titolo 3D Roblox',
+        label: '+ Titolo',
         sub: 'Tipografia 3D estrusa con gradienti e bordi',
         icon: Sparkles,
         run: () => onAddLayer?.('text', { name: '3D Title', text: 'NEW UPDATE' }),
@@ -146,8 +146,8 @@ export function CommandPalette({
       {
         id: 'act-add-badge',
         group: 'Aggiungi Layer',
-        label: '+ Impact Badge',
-        sub: 'Tag ad alto CTR (es. UPDATE 15)',
+        label: '+ Etichetta',
+        sub: 'Per esempio UPDATE 15',
         icon: Sparkles,
         run: () => onAddLayer?.('badge', { name: 'Update Badge', text: 'UPDATE 15' }),
       },

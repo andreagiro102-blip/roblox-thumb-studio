@@ -1,10 +1,41 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { Activity, Camera, Check, Copy, Cpu, Download, Plug, Terminal, Wand2 } from 'lucide-react';
+import { Activity, Camera, Check, Copy, Download, Plug, Terminal, Wand2 } from 'lucide-react';
 import {
   fetchMcpSetupStatus,
   runMcpAutoSetup,
   triggerAgentTestRender,
 } from '../services/bridgeApi';
+
+const ACTION_LABELS = {
+  add_avatar: 'Avatar aggiunto',
+  add_character: 'Personaggio aggiunto',
+  add_game_icon: 'Icona di gioco aggiunta',
+  add_image_file: 'Immagine aggiunta',
+  add_layer: 'Livello aggiunto',
+  add_model_file: 'Modello 3D aggiunto',
+  add_roblox_asset: 'Oggetto Roblox aggiunto',
+  align_layer: 'Livello allineato',
+  auto_polish: 'Luci e colori migliorati',
+  autofix_scene: 'Difetti corretti',
+  batch_edit: 'Più modifiche insieme',
+  clear_scene: 'Tela svuotata',
+  compose_scene: 'Copertina composta',
+  configure_mcp: 'Agente collegato',
+  export_thumbnail: 'Copertina esportata',
+  generate_image: 'Immagine generata',
+  load_snapshot: 'Copia riaperta',
+  pose_character: 'Posa cambiata',
+  redo: 'Ripristinato',
+  remove_layer: 'Livello tolto',
+  render_preview: 'Risultato controllato',
+  reorder_layer: 'Ordine cambiato',
+  save_snapshot: 'Copia salvata',
+  scene_updated: 'Scena aggiornata',
+  set_format: 'Formato cambiato',
+  set_scene: 'Scena sostituita',
+  undo: 'Annullato',
+  update_layer: 'Livello modificato',
+};
 
 function CopySnippet({ label, code }) {
   const [copied, setCopied] = useState(false);
@@ -127,7 +158,7 @@ node "${cliPath}" export --name final-thumb`;
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
           <div style={{ display: 'flex', alignItems: 'center', gap: 7, fontWeight: 600 }}>
             <span className={`dot ${bridgeOnline ? 'dot-ok' : 'dot-off'}`} />
-            <span>{bridgeOnline ? 'Agent API & Live Renderer Attivi' : 'Bridge Locale Offline'}</span>
+            <span>{bridgeOnline ? 'Pronto per gli agenti' : 'Server locale spento'}</span>
           </div>
           <div style={{ display: 'flex', gap: 4 }}>
             <button
@@ -137,7 +168,7 @@ node "${cliPath}" export --name final-thumb`;
               onClick={() => runSelfTest(false)}
               title="Scatta screenshot pulito del canvas live"
             >
-              <Camera size={11} /> {testingRender ? '...' : 'Vision'}
+              <Camera size={11} /> {testingRender ? '...' : 'Foto'}
             </button>
             <button
               className="btn btn-outline"
@@ -151,9 +182,9 @@ node "${cliPath}" export --name final-thumb`;
           </div>
         </div>
         <div style={{ fontSize: 11, color: 'var(--text-secondary)', lineHeight: 1.45 }}>
-          Qualsiasi agente esterno (Antigravity, Claude Code, Codex, Cursor) può controllare
-          questo canvas via <strong>MCP</strong>, <strong>CLI</strong> o <strong>REST API</strong>,
-          vedere il risultato in tempo reale ed esportare PNG.
+          {bridgeOnline
+            ? 'Collega il tuo agente e chiedigli una copertina: la vedi nascere qui, sulla tela.'
+            : 'Avvialo con «npm run dev» per usare agenti, salvataggi e avatar Roblox.'}
         </div>
       </div>
 
@@ -161,14 +192,14 @@ node "${cliPath}" export --name final-thumb`;
       <div>
         <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 6 }}>
           <div className="section-label" style={{ marginBottom: 0, display: 'flex', alignItems: 'center', gap: 5 }}>
-            <Wand2 size={11} /> Auto-Configura MCP (1 click)
+            <Wand2 size={11} /> Collega con un clic
           </div>
           <button
             className="btn"
             style={{ height: 22, padding: '0 6px', fontSize: 10.5 }}
             onClick={() => onOpenInstall?.()}
           >
-            <Download size={10} /> Opzioni Installa
+            <Download size={10} /> Altre opzioni
           </button>
         </div>
         <div className="mcp-auto-grid">
@@ -190,7 +221,7 @@ node "${cliPath}" export --name final-thumb`;
                   {label}
                 </span>
                 <span style={{ fontSize: 10, color: configured ? '#4ade80' : 'var(--text-muted)' }}>
-                  {busy ? '...' : configured ? 'Attivo' : 'Collega'}
+                  {busy ? '...' : configured ? 'Collegato' : 'Collega'}
                 </span>
               </button>
             );
@@ -198,11 +229,43 @@ node "${cliPath}" export --name final-thumb`;
         </div>
       </div>
 
-      {/* Manual Config Snippets */}
-      <div>
+      {/* Live External Agent Activity Feed */}
+      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 110 }}>
         <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Plug size={11} /> Configurazione Manuale / CLI
+          <Activity size={11} /> Cosa stanno facendo
         </div>
+        <div className="agent-feed">
+          {agentActivity.length === 0 ? (
+            <div className="agent-feed-empty">
+              <Terminal size={14} style={{ opacity: 0.5 }} />
+              <span>Ancora niente. Quando un agente lavora, i suoi passi compaiono qui.</span>
+            </div>
+          ) : (
+            agentActivity.map((ev) => (
+              <div key={ev.id} className="agent-feed-row">
+                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
+                  <span style={{ fontWeight: 500, color: 'var(--text)' }} title={`${ev.agent} · ${ev.action}`}>
+                    {ACTION_LABELS[ev.action] || ev.action}
+                  </span>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
+                    {new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
+                  </span>
+                </div>
+                <div className="agent-feed-detail">
+                  {ev.agent}
+                  {ev.detail ? ` · ${ev.detail}` : ''}
+                </div>
+              </div>
+            ))
+          )}
+        </div>
+      </div>
+
+      {/* Manual setup: only needed when the one-click buttons are not enough */}
+      <details className="agent-details">
+        <summary>
+          <Plug size={11} /> Collegamento manuale e comandi
+        </summary>
         <div className="mode-switch cols-4-switch" style={{ marginBottom: 8 }}>
           <button className={clientTab === 'claude' ? 'active' : ''} onClick={() => setClientTab('claude')}>
             Claude
@@ -230,61 +293,7 @@ node "${cliPath}" export --name final-thumb`;
         {clientTab === 'cli' && (
           <CopySnippet label="Agent CLI (senza MCP, usa solo shell)" code={cliExamples} />
         )}
-      </div>
-
-      {/* Capabilities summary (v7.1 Agent-First — Poseable 3D Rig + Real Visual Bounds) */}
-      <div className="agent-tools-grid">
-        {[
-          'get_guide',
-          'add_character (rig3d)',
-          'pose_character',
-          'add_image_file',
-          'add_model_file (.GLB/.OBJ)',
-          'generate_image',
-          'align_layer (real pixels)',
-          'audit_scene (visualBounds)',
-          'autofix_scene',
-          'batch_edit',
-          'fetch_roblox_avatar',
-          'fetch_roblox_asset',
-          'snapshot',
-          'render_preview (+tight guides)',
-          'export_thumbnail',
-        ].map((t) => (
-          <span key={t} className="tool-chip">
-            <Cpu size={10} /> {t}
-          </span>
-        ))}
-      </div>
-
-      {/* Live External Agent Activity Feed */}
-      <div style={{ display: 'flex', flexDirection: 'column', flex: 1, minHeight: 110 }}>
-        <div className="section-label" style={{ display: 'flex', alignItems: 'center', gap: 5 }}>
-          <Activity size={11} /> Attività Agenti Live ({agentActivity.length})
-        </div>
-        <div className="agent-feed">
-          {agentActivity.length === 0 ? (
-            <div className="agent-feed-empty">
-              <Terminal size={14} style={{ opacity: 0.5 }} />
-              <span>Nessuna chiamata esterna ancora. Collega un agente MCP o esegui <code>node cli.js status</code>.</span>
-            </div>
-          ) : (
-            agentActivity.map((ev) => (
-              <div key={ev.id} className="agent-feed-row">
-                <div style={{ display: 'flex', justifyContent: 'space-between', gap: 6 }}>
-                  <span style={{ fontWeight: 600, color: 'var(--text)' }}>{ev.agent}</span>
-                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>
-                    {new Date(ev.at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}
-                  </span>
-                </div>
-                <div style={{ fontSize: 11, color: 'var(--text-secondary)' }}>
-                  <code>{ev.action}</code> {ev.detail ? `· ${ev.detail}` : ''}
-                </div>
-              </div>
-            ))
-          )}
-        </div>
-      </div>
+      </details>
     </div>
   );
 }
