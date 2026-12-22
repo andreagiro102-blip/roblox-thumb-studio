@@ -54,3 +54,16 @@ node cli.js audit
 node cli.js render --guides --out .bloxthumb/guided.png
 node cli.js export --name final-thumb --format png
 ```
+
+## Reading the audit
+The score starts at 100 and loses points for each known layout defect. It says the layout has no known defect, NOT that the cover is good or will be clicked: always look at the render too.
+
+| Code | What to do |
+| --- | --- |
+| `SUBJECT_CLIPPED`, `LAYER_CONTENT_CUT` | Move the subject inside, or lower `zoom` / enlarge its box |
+| `FACE_HIDDEN`, `PROP_COVERED` | Change pose or hand; move the label to a free corner |
+| `TEXT_OVERLAPS_SUBJECT`, `TEXT_COLLISION` | `bloxthumb_align_layer` with `relation` and `gap` |
+| `VFX_OVER_TEXT`, `VFX_OVER_SUBJECT` | Reorder the effect below. New particle layers already land there unless you pass `index` |
+| `LOW_TEXT_CONTRAST`, `TOO_MANY_WORDS` | Light fill + dark stroke; 2-4 words |
+
+`bloxthumb_autofix_scene` keeps its changes only when the score does not drop.

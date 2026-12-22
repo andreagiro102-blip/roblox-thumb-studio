@@ -2,7 +2,7 @@
 
 # BloxThumb Studio `v7.1`
 
-### Studio **Agent-First** per Copertine & Game Icon Roblox da Front-Page
+### Studio **Agent-First** per copertine e icone Roblox
 
 *Personaggi Roblox 3D posabili (`rig3d`), Tipografia 3D Estrusa Pro, Real-Pixel `visualBounds`, Visione Guidata per Agenti AI, Import `.GLB/.OBJ` & Asset Ufficiali Roblox — controllabile in tempo reale da **Antigravity**, **Claude Code**, **Codex**, **Cursor**, CLI o Browser.*
 
@@ -19,9 +19,9 @@
 
 ---
 
-## Cosa crea BloxThumb Studio (100% Render Reali)
+## Cosa crea BloxThumb Studio
 
-Ogni copertina qui sotto è stata composta, illuminata, verificata con **CTR Audit 100/100 (Grade S)** ed esportata in `1920×1080` direttamente dal motore di BloxThumb Studio:
+Queste immagini escono dal motore di BloxThumb Studio, senza ritocchi (qui ridotte a `1600×900`). Gli sfondi sono immagini caricate; personaggi, scritte, etichette ed effetti sono livelli modificabili:
 
 <table>
   <tr>
@@ -31,7 +31,7 @@ Ogni copertina qui sotto è stata composta, illuminata, verificata con **CTR Aud
     </td>
     <td width="50%">
       <img src="docs/media/showcase-vault.jpg" alt="Mega Vault Heist — 3D Rig Flex Rich + Gold Foil" />
-      <p align="center"><sub><b>Mega Vault Heist</b> · <code>rig3d</code> (pose <code>flex-rich</code>, corona 24K, cash stack) + Gold Foil Text + Money Rain</sub></p>
+      <p align="center"><sub><b>Mega Vault Heist</b> · <code>rig3d</code> (pose <code>flex-rich</code>, corona 24K, mazzetta) + Gold Foil Text + Money Rain</sub></p>
     </td>
   </tr>
   <tr>
@@ -41,18 +41,16 @@ Ogni copertina qui sotto è stata composta, illuminata, verificata con **CTR Aud
     </td>
     <td width="50%">
       <img src="docs/media/guided-vision.jpg" alt="Guided Agent Vision con Real-Pixel visualBounds" />
-      <p align="center"><sub><b>Guided Agent Vision</b> · Box solidi sui <b>pixel visibili reali</b> (<code>visualBounds</code>) + Safe Zone Roblox Discover</sub></p>
+      <p align="center"><sub><b>Guided Agent Vision</b> · Riquadri attorno a scritte e personaggi misurati sui <b>pixel visibili</b> (<code>visualBounds</code>) + zone coperte dall'interfaccia Roblox</sub></p>
     </td>
   </tr>
 </table>
 
-> **Video Cinematico Showcase (`1080p · 60fps · Audio Stereo`)**: apri [`docs/media/bloxthumb-showcase.mp4`](docs/media/bloxthumb-showcase.mp4) per vedere il breakdown 3D dei layer, lo scanner `visualBounds`, il morphing live del rig 3D e il flusso completo Agent-First.
+> **Video**: [`docs/media/bloxthumb-showcase.mp4`](docs/media/bloxthumb-showcase.mp4) mostra il flusso con un agente. È stato girato con la versione precedente: interfaccia e personaggi oggi sono diversi.
 
 ---
 
-## Come si usa in 3 Passi Semplicissimi
-
-Nessuna configurazione complicata. Scegli come vuoi avviarlo e in **30 secondi** stai già generando copertine:
+## Come si usa in 3 passi
 
 ### Passo 1 — Avvia BloxThumb Studio
 Scegli il metodo che preferisci:
@@ -65,7 +63,7 @@ Scegli il metodo che preferisci:
 | **Docker** | Zero Node.js locale | `docker compose up -d` → apri `http://127.0.0.1:3847` |
 
 ### Passo 2 — Collega il tuo Agente AI (1 Click o 1 Comando)
-Dentro l'app web (pannello destro **Agenti MCP / CLI**) clicca **Collega** su **Antigravity**, **Claude Code**, **Codex** o **Cursor** — oppure da terminale:
+Dentro l'app web (pannello destro **Agenti AI**) clicca **Collega** su **Antigravity**, **Claude Code**, **Codex** o **Cursor** — oppure da terminale:
 
 ```bash
 npm run setup -- --all
@@ -81,7 +79,7 @@ Apri il tuo agente AI preferito (con BloxThumb Studio aperto nel browser) e scri
 L'agente:
 1. Carica i tuoi asset reali sul canvas live.
 2. Posa il personaggio 3D e costruisce tipografia, badge, HUD e VFX.
-3. Scatta una **Guided Vision (`withGuides: true`)** leggendo i **pixel visibili reali (`visualBounds`)** e sistema automaticamente allineamenti, margini e safe-zone Roblox Discover.
+3. Scatta una **Guided Vision (`withGuides: true`)** leggendo i **pixel visibili (`visualBounds`)** e sistema allineamenti, margini e zone coperte dall'interfaccia Roblox.
 4. Esporta i PNG ad alta risoluzione direttamente nella cartella `exports/`.
 
 *(Preferisci lavorare a mano? Puoi comunque trascinare, ruotare in 3D, cambiare posa ai giunti, incollare screenshot con `Ctrl+V`, scontornare con **Magic Cutout 1-Click**, premere `Ctrl+K` per la Command Palette o usare la **Chat AI rapida** integrata con Account CLI o API Key dirette!)*
@@ -93,7 +91,8 @@ L'agente:
 | Funzionalità | Cosa fa in pratica |
 | :--- | :--- |
 | **Personaggio Roblox 3D Posabile (`rig3d`)** | Rig articolato R15 smussato in Three.js con **12 pose dinamiche** (`hero-idle`, `hero-slash`, `victory-jump`, `flex-rich`, `shocked-omg`, `point-left/right`, `running`, ecc.), controllo per-giunto in gradi (testa, torso, spalle, gomiti, gambe, ginocchia), **7 espressioni**, **6 outfit 3D**, **7 cappelli**, occhiali, **8 prop in mano** (spada, mazzetta soldi, trofeo, ban hammer, server GPU, tablet, chiave inglese) e **sync automatico colori da qualsiasi username Roblox**. |
-| **Real Pixel `visualBounds` + Guided Vision** | I box di testo/cutout hanno sempre padding trasparente che inganna gli agenti AI. BloxThumb misura il **canale alpha reale dal canvas live** e permette di allineare elementi con `relation: "below" \| "right-of" \| "align-left"` e `gap` esatto in pixel tra i bordi visibili veri! |
+| **Real Pixel `visualBounds` + Guided Vision** | I box di testo/cutout hanno sempre padding trasparente che inganna gli agenti AI. BloxThumb misura scritte, personaggi e immagini sul **canale alpha della tela aperta** (ombre sfumate escluse; etichette e forme usano il loro riquadro) e permette di allineare elementi con `relation: "below" \| "right-of" \| "align-left"` e `gap` in pixel tra i bordi visibili. |
+| **Controllo composizione** | Cerca difetti concreti: soggetto tagliato, volto o oggetto in mano coperti, particelle sopra testo o personaggio, scritte sovrapposte, poco contrasto, troppe parole. **100 significa «nessun difetto noto»**: non prevede i clic e non sostituisce uno sguardo. |
 | **Pro 3D Extruded Roblox Typography** | Motore Canvas 2D dedicato alle scritte Roblox: **9 font bold**, **6 curve warp** (`arch`, `dip`, `wave`, `bulge`, `slant-up`), **7 pattern** (`gold-foil`, `lava-cracks`, `metallic-chrome`, `ice-crystal`, `halftone-comic`, `neon-stripe`), doppio contorno pop, estrusione 3D sfumata, riflesso glossy, sparkles e highlight `[PAROLA]`. |
 | **Asset Reali, `.GLB/.OBJ` & API Roblox** | Carica screenshot locali / render AI (`Ctrl+V` o MCP), **Magic Cutout 1-click** per scontornare sfondi, modelli 3D **`.GLB` / `.GLTF` / `.OBJ`** da Roblox Studio o Blender con illuminazione studio HDR 4-punti, Avatar 3D ufficiali Roblox (`720×720`), Game Icon e item Catalog/UGC (`dominus`, `valkyrie`, `darkheart`, `illumina`, `ban-hammer`, ecc.). |
 | **22 VFX 2D + 14 HUD Roblox + 12 LUT Grade** | Effetti pronti (`money-rain`, `god-rays`, `energy-slash`, `anime-aura`, `embers`, `lightning`, `fire-flames`, `star-sparkles`, ecc.), HUD nativi (`boss-hp-bar`, `rarity-pill`, `robux-tag`, `tier-badge`, `vs-divider`, frecce clickbait) e 12 profili Color Grading cinematografici. |
@@ -111,6 +110,16 @@ Configurato automaticamente con `npm run setup -- --all` (e pronto out-of-the-bo
 - **Asset & Sorgenti Visive (6)**: `bloxthumb_add_image_file`, `bloxthumb_add_model_file`, `bloxthumb_generate_image`, `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_asset`, `bloxthumb_fetch_roblox_game`
 - **Composizione & Modifiche Chirurgiche (10)**: `bloxthumb_compose_scene`, `bloxthumb_batch_edit`, `bloxthumb_add_layer`, `bloxthumb_update_layer`, `bloxthumb_align_layer`, `bloxthumb_remove_layer`, `bloxthumb_reorder_layer`, `bloxthumb_clear_scene`, `bloxthumb_set_scene`, `bloxthumb_set_format`
 - **Varianti, Guided Vision & Export (3)**: `bloxthumb_snapshot`, `bloxthumb_render_preview`, `bloxthumb_export_thumbnail`
+
+### Impostazioni del server locale
+
+| Variabile | Serve a |
+| :--- | :--- |
+| `PORT` / `HOST` | Porta e indirizzo (predefiniti `3847` e `127.0.0.1`) |
+| `BLOXTHUMB_DATA_DIR` | Cartella di progetti, immagini caricate ed esportazioni |
+| `BLOXTHUMB_ALLOWED_ORIGINS` | Altri siti autorizzati a usare il server, separati da virgola |
+
+Il server risponde solo a pagine aperte da `localhost` e alla versione web ufficiale: un altro sito aperto nel browser non può leggere i tuoi file né comandare gli agenti.
 
 ### Comandi Rapidi da Terminale (`bloxthumb` & `cli.js`)
 
@@ -144,9 +153,10 @@ roblox-thumb-studio/
 │   ├── engine/               # ProTextEngine, ProVfxEngine, ColorGradingEngine, VisualBoundsEngine
 │   └── components/           # Canvas Figma-style, Pose Panel, Typography Designer, Discover Lab, Agent Panel
 ├── server/                   # Express Local Bridge (SSE live sync), Official MCP Server (26 tools), Roblox Proxy
-├── shared/                   # Schema condiviso, Spatial CTR Auditor (real visualBounds), Smart Reflow Composer
+├── shared/                   # Schema condiviso, controllo composizione, Smart Reflow Composer
 ├── bin/bloxthumb.js          # Unified Zero-Friction Launcher & 1-Click MCP Auto-Setup
 ├── cli.js                    # Direct Shell Agent CLI
+├── tests/                    # npm test: scena, controllo, icone, server, MCP e CLI
 ├── .agents/ & .claude/       # Agent Skills pronte per Antigravity, Claude Code & Codex
 └── AGENTS.md / CLAUDE.md     # Playbook operativi per agenti esterni
 ```

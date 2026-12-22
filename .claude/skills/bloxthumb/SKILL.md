@@ -21,3 +21,6 @@ Use this skill when designing, editing, auditing, or exporting Roblox thumbnails
    - Read `visualBounds` from `bloxthumb_audit_scene` / `bloxthumb_render_preview` and align elements with `bloxthumb_align_layer({ id, relativeTo, relation, gap })`.
 3. **Visual Verification Loop**:
    - Inspect `bloxthumb_render_preview({ withGuides: true })` (shows SOLID tight pixel boxes), refine, verify `bloxthumb_render_preview({ withGuides: false })`, then export via `bloxthumb_export_thumbnail`.
+
+## Audit
+A high score means "no known layout defect", not "good cover": look at the render before exporting. Particle `vfx` belong behind the character and the text; new ones are inserted there unless you pass `index`. The list of codes is in `AGENTS.md`.

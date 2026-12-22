@@ -57,7 +57,8 @@ No generic procedural 3D worlds/templates exist. Instead, build authentic front-
 
 ## REAL VISUAL BOUNDS & COMPOSITION RULES
 - Note that container boxes (x, y, width, height) for text/cutouts have transparent padding; pay attention to the reported REAL \`visualBounds\` in the Spatial Audit below so elements align cleanly with zero accidental overlap!
-- Z-order: [backdrop image/SVG] -> [back VFX] -> [hero avatar/cutout/model3d] -> [readability frame] -> [callout/front VFX] -> [badge + 3D title].
+- Z-order: [backdrop image/SVG] -> [back VFX] -> [hero avatar/cutout/model3d] -> [readability frame] -> [badge + 3D title].
+- Particles ("embers", "money-rain", "confetti", ...) go BEHIND the hero and the text: on top they dirty the face and the letters, and the audit reports VFX_OVER_SUBJECT / VFX_OVER_TEXT.
 - Keep visible text/badges inside 4% X / 5% Y safe margins and OUT of bottom-left (0..20% W, 84..100% H) and bottom-right (78..100% W, 84..100% H) Roblox Discover UI corners.
 `;
 
@@ -82,7 +83,7 @@ export function buildScenePrompt({
 
   if (currentScene) {
     const audit = analyzeSceneLayout(currentScene, liveVisualBounds);
-    parts.push(`- Spatial CTR Audit (${audit.boundsMode}): ${audit.score}/100 (Grade ${audit.grade}), ${audit.issues.length} issue(s).`);
+    parts.push(`- Layout Audit (${audit.boundsMode}): ${audit.score}/100 (Grade ${audit.grade}), ${audit.issues.length} issue(s).`);
     if (audit.visualGrid?.rows?.length) {
       parts.push(`- Spatial Canvas Grid (${audit.visualGrid.legend}):\n\`\`\`\n${audit.visualGrid.rows.join('\n')}\n\`\`\``);
     }

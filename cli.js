@@ -52,9 +52,9 @@ function printHelp() {
 
 Orientation & Real Visual Bounds Audit:
   guide                                   Full agent manual, visualBounds rules, slots & live state
-  status                                  Bridge status, renderer connection, active scene & CTR score
+  status                                  Bridge status, renderer connection, active scene & layout score
   catalog                                 List fonts, 3D text styles, VFX, shapes, frames, color grades, character poses, Roblox UGC
-  audit                                   Run spatial & CTR audit using REAL tight pixel visualBounds + 16x9 ASCII map
+  audit                                   Find layout defects (cut subject, hidden face, covered text...) + 16x9 ASCII map
   autofix                                 Auto-fix z-order, clipping & collisions using real visualBounds
 
 Visual Assets & Poseable 3D Roblox Character Rig:

@@ -113,7 +113,7 @@ function buildMarkdownGuide(liveGuide) {
 - Bridge URL: \`${BRIDGE_URL}\`
 - Live Browser Renderer Connected: **${liveGuide?.liveState?.rendererConnected ? 'YES (Live pixel visualBounds + Vision & Export ready)' : 'NO (Open http://127.0.0.1:3847 in browser for live pixel visualBounds & Vision)'}**
 - Bounds Mode: \`${liveGuide?.liveState?.boundsMode || 'estimated-ink'}\`
-- Current Canvas: \`${liveGuide?.liveState?.canvas || '1920x1080'}\` (${liveGuide?.liveState?.layerCount ?? 0} layers, CTR Score: ${liveGuide?.liveState?.ctrScore ?? 0}/100)
+- Current Canvas: \`${liveGuide?.liveState?.canvas || '1920x1080'}\` (${liveGuide?.liveState?.layerCount ?? 0} layers, layout score: ${liveGuide?.liveState?.ctrScore ?? 0}/100)
 
 ## Real Visual Bounds Rule (CRITICAL)
 - Text, image cutouts, and 3D models have manually resizable outer boxes (\`box\`) that include transparent padding.
@@ -164,7 +164,7 @@ const TOOLS = [
   {
     name: 'bloxthumb_get_scene',
     description:
-      'Read the active thumbnail scene (canvas size, colorGrade, every layer) plus live renderer status and spatial CTR audit with REAL tight pixel visualBounds.',
+      'Read the active thumbnail scene (canvas size, colorGrade, every layer) plus live renderer status and layout audit with REAL tight pixel visualBounds.',
     inputSchema: {
       type: 'object',
       properties: {
@@ -175,7 +175,7 @@ const TOOLS = [
   {
     name: 'bloxthumb_audit_scene',
     description:
-      'Run a deterministic spatial & Roblox CTR audit using REAL tight pixel visualBounds (measured from live canvas alpha channel when browser is connected). Returns score (0-100), 16x9 ASCII visualGrid, exact visualBounds vs outer box for every layer, and actionable overlap/clipping warnings.',
+      'Find layout defects (cut or hidden subject, covered text or prop, particles over the title, low contrast, Roblox UI corners) using REAL tight pixel visualBounds (measured from live canvas alpha channel when browser is connected). Returns score (0-100), 16x9 ASCII visualGrid, exact visualBounds vs outer box for every layer, and actionable overlap/clipping warnings.',
     inputSchema: { type: 'object', properties: {} },
   },
   {

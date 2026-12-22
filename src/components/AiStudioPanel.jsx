@@ -323,7 +323,7 @@ export function AiStudioPanel({
         auditInfo.score < 90 &&
         !controller.signal.aborted
       ) {
-        setStatusLine(`Autopilot CTR (${auditInfo.score}/100) · Cattura Vision + rifinitura...`);
+        setStatusLine(`Controllo composizione ${auditInfo.score}/100 · guardo il risultato e rifinisco...`);
         await new Promise((r) => setTimeout(r, 420));
         const guidedImg = (await captureGuidedPreview?.()) || (await capturePreview?.()) || null;
         const pass2Id = `a-${Date.now() + 2}`;
@@ -363,7 +363,7 @@ export function AiStudioPanel({
               m.id === pass2Id
                 ? {
                     ...m,
-                    text: pass2.fullText || 'Rifinitura CTR completata.',
+                    text: pass2.fullText || 'Rifinitura completata.',
                     extractedScene: polished,
                     applied: true,
                     auditScore: pAudit.score,
@@ -656,7 +656,7 @@ export function AiStudioPanel({
                                 color: m.auditScore >= 85 ? '#4ade80' : '#f59e0b',
                               }}
                             >
-                              CTR {m.auditScore}/{m.auditGrade}
+                              Controllo {m.auditScore}/100
                             </span>
                           )}
                           {m.autoFixedCount > 0 && (
@@ -704,7 +704,7 @@ export function AiStudioPanel({
           <div className="ai-quick-actions">
             {[
               {
-                label: 'Fix CTR & Contrasto',
+                label: 'Correggi layout e contrasto',
                 prompt:
                   'Analizza la scena corrente, correggi eventuali overlap o problemi di leggibilità in Roblox Discover, potenzia il contrasto e applica un Color Grading da prima pagina.',
               },
@@ -794,7 +794,7 @@ export function AiStudioPanel({
           </label>
           <label
             className="check-inline"
-            title="Esegue automaticamente Audit CTR + Auto-Fix + Pass 2 Vision se lo score è sotto 90"
+            title="Dopo ogni risposta controlla la composizione, corregge i difetti e, sotto 90 punti, chiede una seconda passata"
           >
             <input
               type="checkbox"
@@ -802,7 +802,7 @@ export function AiStudioPanel({
               onChange={(e) => setAutopilotCtr(e.target.checked)}
             />
             <Sparkles size={11} />
-            <span>Autopilot CTR</span>
+            <span>Correzione automatica</span>
           </label>
           <label
             className="check-inline"
