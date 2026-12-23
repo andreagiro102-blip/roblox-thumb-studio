@@ -8,6 +8,8 @@ import crypto from 'node:crypto';
  * EventSource cannot send headers. The CLI and MCP send BLOXTHUMB_TOKEN as a Bearer header.
  */
 const MIN_LENGTH = 16;
+const SESSION_MS = 7 * 24 * 60 * 60 * 1000;
+const CODE_MS = 2 * 60 * 1000;
 
 export function isLoopbackHost(host) {
   return host === 'localhost' || host === '::1' || /^127(\.\d{1,3}){3}$/.test(host);
@@ -50,21 +52,39 @@ export function accessGuard(token, port) {
   const cookie = `bloxthumb_${port}`;
   const expected = digest(token);
   const matches = (value) => crypto.timingSafeEqual(digest(value), expected);
-  // The cookie holds a hash, so the token itself is never stored in the browser
-  const session = digest(`session:${token}`).toString('base64url');
+  // Random ids kept in memory: a leaked cookie reveals nothing about the token and dies with the bridge
+  const sessions = new Map();
+  const isOpen = (id) => (sessions.get(id) || 0) > Date.now();
 
-  return (req, res, next) => {
-    if (req.method === 'GET' && req.path === '/api/login' && matches(req.query.token || '')) {
-      res.setHeader('Set-Cookie', `${cookie}=${session}; HttpOnly; SameSite=Strict; Path=/`);
+  // Opening a browser puts the link in a command line other programs can read: the launcher gets a
+  // code that works once and expires quickly instead of the token
+  const codes = new Map();
+  const redeem = (code) => {
+    const valid = (codes.get(code) || 0) > Date.now();
+    codes.delete(code);
+    return valid;
+  };
+
+  const guard = (req, res, next) => {
+    if (req.method === 'GET' && req.path === '/api/login' && (matches(req.query.token || '') || redeem(req.query.token))) {
+      for (const id of sessions.keys()) if (!isOpen(id)) sessions.delete(id);
+      const session = crypto.randomBytes(32).toString('base64url');
+      sessions.set(session, Date.now() + SESSION_MS);
+      res.setHeader('Set-Cookie', `${cookie}=${session}; HttpOnly; SameSite=Strict; Path=/; Max-Age=${SESSION_MS / 1000}`);
       res.setHeader('Cache-Control', 'no-store');
       res.setHeader('Referrer-Policy', 'no-referrer');
       return res.redirect('/');
     }
     const bearer = /^Bearer (.+)$/.exec(req.headers.authorization || '')?.[1] || '';
-    const sent = readCookie(req.headers.cookie, cookie);
-    if (matches(bearer) || crypto.timingSafeEqual(digest(sent), digest(session))) return next();
+    if (matches(bearer) || isOpen(readCookie(req.headers.cookie, cookie))) return next();
     const error = 'Access token required. Open the link printed when the bridge started, or set BLOXTHUMB_TOKEN for the CLI and MCP.';
     res.status(401);
     return req.path.startsWith('/api') ? res.json({ ok: false, error }) : res.type('text').send(error);
   };
+  guard.issueCode = () => {
+    const code = crypto.randomBytes(24).toString('base64url');
+    codes.set(code, Date.now() + CODE_MS);
+    return code;
+  };
+  return guard;
 }

@@ -122,7 +122,7 @@ Configurato automaticamente con `npm run setup -- --all` (e pronto out-of-the-bo
 
 Il server risponde solo alle pagine di BloxThumb (la sua stessa porta e la versione web ufficiale): un altro sito, o un'altra app locale aperta nel browser, non può leggere i tuoi file né comandare gli agenti.
 
-**Se apri il server alla rete** (`HOST=0.0.0.0` o `docker run -p 3847:3847`) serve un codice di accesso: apri il link `/api/login?token=…` stampato all'avvio. Per usare CLI e MCP imposta lo stesso `BLOXTHUMB_TOKEN` sul server e sul client. Per aprire lo studio da un altro dispositivo aggiungi anche il suo indirizzo, per esempio `BLOXTHUMB_ALLOWED_ORIGINS=http://192.168.1.10:3847`. Il collegamento non è cifrato: usalo solo su reti fidate.
+**Se apri il server alla rete** (`HOST=0.0.0.0` o `docker run -p 3847:3847`) serve un codice di accesso: apri il link `/api/login?token=…` stampato all'avvio (se il codice l'hai scelto tu, inseriscilo nel link al posto di `YOUR_BLOXTHUMB_TOKEN`). Per usare CLI e MCP imposta lo stesso `BLOXTHUMB_TOKEN` sul server e sul client. Per aprire lo studio da un altro dispositivo aggiungi anche il suo indirizzo, per esempio `BLOXTHUMB_ALLOWED_ORIGINS=http://192.168.1.10:3847`. Il collegamento non è cifrato: usalo solo su reti fidate.
 
 ### Comandi Rapidi da Terminale (`bloxthumb` & `cli.js`)
 

@@ -1,12 +1,15 @@
 import test, { after, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
+import { execFile, fork } from 'node:child_process';
+import { once } from 'node:events';
 import fs from 'node:fs';
+import http from 'node:http';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { ROOT, startBridge } from './helpers/bridge.mjs';
 import { isAllowedOrigin, parseAllowedOrigins } from '../server/originGuard.js';
 import { loginUrl, resolveAccessToken } from '../server/accessToken.js';
+import { detectImageExtension } from '../server/paths.js';
 
 const run = promisify(execFile);
 const TOKEN = 'test-token-1234567890';
@@ -60,6 +63,8 @@ test('the link opens a browser session without storing the token', async () => {
   const cookie = login.headers.get('set-cookie');
   assert.match(cookie, /HttpOnly; SameSite=Strict/);
   assert.ok(!cookie.includes(TOKEN));
+  const second = await fetch(loginUrl(bridge.url, TOKEN), { redirect: 'manual' });
+  assert.notEqual(second.headers.get('set-cookie'), cookie, 'every login gets its own session');
   const session = { Cookie: cookie.split(';')[0] };
   assert.equal((await bridge.call('GET', '/api/agent/scene', null, session)).status, 200);
   assert.equal((await bridge.call('POST', '/api/agent/clear', {}, { ...session, Origin: 'http://localhost:8080' })).status, 403);
@@ -97,4 +102,50 @@ test('an SVG with a script is served sandboxed', async () => {
   const csp = res.headers.get('content-security-policy');
   assert.match(csp, /(^|;)\s*sandbox\s*(;|$)/);
   assert.match(csp, /default-src 'none'/);
+});
+
+test('SVG detection accepts real prologs and stays fast on hostile ones', () => {
+  const file = path.join(bridge.dataDir, 'probe.svg');
+  const detect = (text) => {
+    fs.writeFileSync(file, text);
+    return detectImageExtension(file);
+  };
+  assert.equal(detect('\uFEFF<?xml version="1.0"?>\n<!-- a > b --><!-- c -->\n<!DOCTYPE svg PUBLIC "x" "y">\n<svg xmlns="x">'), '.svg');
+  assert.equal(detect('<svg>'), '.svg');
+  assert.equal(detect('<!-- never closed <svg>'), '');
+  assert.equal(detect('<html><svg></svg></html>'), '');
+  const start = performance.now();
+  assert.equal(detect('<!---->'.repeat(73)), '');
+  assert.ok(performance.now() - start < 500);
+});
+
+test('a chosen token is not printed, the launcher gets a link that works once', async () => {
+  const { port } = new URL(bridge.url);
+  const env = { ...bridge.env, PORT: String(Number(port) + 1) };
+  const child = fork('server/index.js', { cwd: ROOT, env, silent: true });
+  let log = '';
+  child.stdout.on('data', (d) => (log += d));
+  const [msg] = await once(child, 'message');
+  const open = async () => (await fetch(msg.url, { redirect: 'manual' })).status;
+  assert.deepEqual([await open(), await open()], [302, 401]);
+  child.kill();
+  await once(child, 'exit');
+  assert.ok(!msg.url.includes(TOKEN));
+  assert.match(log, /Open the studio/);
+  assert.ok(!log.includes(TOKEN));
+});
+
+test('the launcher never gives the token to another program on the port', async () => {
+  const seen = [];
+  const other = http.createServer((req, res) => {
+    seen.push(req.url + JSON.stringify(req.headers));
+    res.writeHead(401).end();
+  });
+  await new Promise((r) => other.listen(0, '127.0.0.1', r));
+  const env = { ...bridge.env, PORT: String(other.address().port), CI: '' };
+  const out = await run(process.execPath, ['bin/bloxthumb.js', 'start'], { cwd: ROOT, env }).catch((err) => err);
+  other.close();
+  assert.equal(out.code, 1);
+  assert.ok(!out.stdout.includes('Apertura browser'));
+  assert.ok(!seen.join().includes(TOKEN));
 });

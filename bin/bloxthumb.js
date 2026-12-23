@@ -14,7 +14,6 @@ import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { createEmptyScene } from '../shared/sceneCore.js';
 import { configureMcpTarget, getMcpSetupStatus } from '../server/setupMcp.js';
-import { loginUrl, resolveAccessToken } from '../server/accessToken.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -37,16 +36,25 @@ function openBrowser(url) {
   }
 }
 
-async function waitForHealth(url, timeoutMs = 10000) {
-  const start = Date.now();
-  while (Date.now() - start < timeoutMs) {
-    try {
-      const res = await fetch(`${url}/api/health`);
-      if (res.ok || res.status === 401) return true; // 401: running, waiting for the access token
-    } catch {}
-    await new Promise((r) => setTimeout(r, 250));
+/**
+ * The link may contain a login code, so it must come from the process started here: whatever else
+ * answers on that port could be another program. Resolves to '' if the bridge stops before it is ready.
+ */
+function waitForStudioUrl(child) {
+  return new Promise((resolve) => {
+    child.on('message', (msg) => msg?.type === 'ready' && resolve(msg.url));
+    child.once('exit', () => resolve(''));
+    child.once('error', () => resolve(''));
+  });
+}
+
+async function isStudioRunning(url) {
+  try {
+    const res = await fetch(`${url}/api/health`, { signal: AbortSignal.timeout(3000) });
+    return res.ok && Boolean((await res.json()).ok);
+  } catch {
+    return false;
   }
-  return false;
 }
 
 function parseArgs(argv) {
@@ -115,11 +123,10 @@ async function runStart(flags) {
   }
 
   console.log(`[BloxThumb] Avvio Studio & Local Bridge su ${url} ...`);
-  const token = resolveAccessToken();
   const child = spawn(process.execPath, [path.join(ROOT_DIR, 'server', 'index.js'), '--serve-dist'], {
     cwd: ROOT_DIR,
-    stdio: 'inherit',
-    env: { ...process.env, PORT: String(port), SERVE_DIST: '1', ...(token ? { BLOXTHUMB_TOKEN: token } : {}) },
+    stdio: ['inherit', 'inherit', 'inherit', 'ipc'],
+    env: { ...process.env, PORT: String(port), SERVE_DIST: '1' },
   });
 
   const forwardSignal = (sig) => {
@@ -129,13 +136,17 @@ async function runStart(flags) {
   process.on('SIGTERM', () => forwardSignal('SIGTERM'));
 
   if (!flags['no-open'] && !process.env.CI) {
-    const ready = await waitForHealth(url, 12000);
-    if (ready) {
+    const studioUrl = await waitForStudioUrl(child);
+    if (studioUrl) {
       console.log(`[BloxThumb] Pronto! Apertura browser -> ${url}`);
-      openBrowser(loginUrl(url, token));
+      openBrowser(studioUrl);
+    } else if (await isStudioRunning(url)) {
+      console.log(`[BloxThumb] Già in esecuzione. Apertura browser -> ${url}`);
+      openBrowser(url);
     }
   }
 
+  if (child.exitCode !== null) process.exit(child.exitCode);
   child.on('exit', (code) => process.exit(code ?? 0));
 }
 

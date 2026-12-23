@@ -20,6 +20,18 @@ const IMAGE_SIGNATURES = [
 ];
 const BMP_HEADER_SIZES = [12, 40, 52, 56, 64, 108, 124];
 
+/** Skips the prolog one piece at a time: a single regex takes exponential time on a file full of comments. */
+function startsWithSvg(text) {
+  let rest = text.replace(/^\uFEFF/, '').trimStart();
+  while (/^(<\?xml|<!--|<!DOCTYPE svg)/i.test(rest)) {
+    const close = rest.startsWith('<!--') ? '-->' : '>';
+    const end = rest.indexOf(close, close === '-->' ? 4 : 0);
+    if (end < 0) return false;
+    rest = rest.slice(end + close.length).trimStart();
+  }
+  return /^<svg[\s>]/i.test(rest);
+}
+
 /**
  * Extension of the format the file really contains, or '' if it is not an image. Assets are served over
  * HTTP, so neither the name nor its extension can be trusted: "page.html" may start like an image.
@@ -37,8 +49,7 @@ export function detectImageExtension(file) {
     }
     if (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') return '.webp';
     if (head.toString('latin1', 4, 8) === 'ftyp' && /avif|avis/.test(head.toString('latin1', 8, 32))) return '.avif';
-    const svg = /^\uFEFF?\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i;
-    return svg.test(head.toString('utf8', 0, size)) ? '.svg' : '';
+    return startsWithSvg(head.toString('utf8', 0, size)) ? '.svg' : '';
   } finally {
     fs.closeSync(fd);
   }

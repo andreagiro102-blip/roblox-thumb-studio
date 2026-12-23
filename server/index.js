@@ -92,7 +92,8 @@ app.use(
   cors((req, done) => done(null, { origin: isAllowedOrigin(req.headers.origin, allowedOrigins, req.headers.host), credentials: false }))
 );
 app.use('/api', originGuard(allowedOrigins));
-app.use(accessGuard(ACCESS_TOKEN, PORT));
+const access = accessGuard(ACCESS_TOKEN, PORT);
+app.use(access);
 app.use(express.json({ limit: '35mb' }));
 app.use(
   '/api/agent/files',
@@ -2040,8 +2041,12 @@ if (SERVE_DIST && fs.existsSync(distDir)) {
 }
 
 app.listen(PORT, HOST, async () => {
-  // Before the slow provider check: without this link nobody can get in
-  if (ACCESS_TOKEN) console.log(`  Open the studio: ${loginUrl(`http://127.0.0.1:${PORT}`, ACCESS_TOKEN)}`);
+  const baseUrl = `http://127.0.0.1:${PORT}`;
+  process.send?.({ type: 'ready', url: loginUrl(baseUrl, ACCESS_TOKEN && access.issueCode()) });
+  // Before the slow provider check: without this link nobody can get in. A token the user chose is not logged
+  if (ACCESS_TOKEN) {
+    console.log(`  Open the studio: ${loginUrl(baseUrl, process.env.BLOXTHUMB_TOKEN ? 'YOUR_BLOXTHUMB_TOKEN' : ACCESS_TOKEN)}`);
+  }
   const providers = await detectProviders();
   console.log(`\n  BloxThumb Studio v7.1 (Agent-First · Poseable 3D Rig · Real Pixel VisualBounds · Pro GFX) on http://127.0.0.1:${PORT}`);
   console.log(`  Live Scene Sync: thumbnails/active.scene.json`);
