@@ -53,6 +53,7 @@ import { insertLayer } from '../shared/layerOrder.js';
 import { ACTIVE_SCENE_FILE } from './paths.js';
 import { composeRobloxScene, resolveSlotBox } from '../shared/sceneComposer.js';
 import { getRobloxAssetThumbnailUrl, getRobloxAvatarUrl, getRobloxGameIconUrl } from './roblox.js';
+import { tokenHeaders } from './accessToken.js';
 
 const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
 
@@ -79,7 +80,7 @@ QUICK ORIENTATION (READ BEFORE ACTING):
 async function bridgeRequest(endpoint, { method = 'GET', body } = {}) {
   const res = await fetch(`${BRIDGE_URL}${endpoint}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...tokenHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));

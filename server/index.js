@@ -50,6 +50,7 @@ import { autoPolishScene, composeRobloxScene, resolveSlotBox } from '../shared/s
 import { configureMcpTarget, getMcpSetupStatus } from './setupMcp.js';
 import { createBoundsSync } from './boundsSync.js';
 import { isAllowedOrigin, originGuard, parseAllowedOrigins } from './originGuard.js';
+import { accessGuard, loginUrl, resolveAccessToken } from './accessToken.js';
 import {
   ACTIVE_SCENE_FILE,
   ASSETS_DIR,
@@ -58,7 +59,7 @@ import {
   PROJECTS_DIR,
   ROOT_DIR,
   THUMB_DIR,
-  isImageFile,
+  detectImageExtension,
   isImagePath,
 } from './paths.js';
 
@@ -72,21 +73,36 @@ fs.mkdirSync(CACHE_DIR, { recursive: true });
 fs.mkdirSync(ASSETS_DIR, { recursive: true });
 
 const PORT = Number(process.env.PORT || 3847);
-// Only containers need another address (HOST=0.0.0.0): the port stays closed to the local network
+// Only containers need another address (HOST=0.0.0.0): the port stays closed to the local network.
+// Any address beyond this computer also requires an access token.
 const HOST = process.env.HOST || '127.0.0.1';
+const ACCESS_TOKEN = resolveAccessToken();
+const DEV = process.argv.includes('--dev');
 const SERVE_DIST = process.argv.includes('--serve-dist') || process.env.SERVE_DIST === '1';
 
 const app = express();
 
 app.use((req, res, next) => {
   res.setHeader('Access-Control-Allow-Private-Network', 'true');
+  res.setHeader('X-Content-Type-Options', 'nosniff');
   next();
 });
-const allowedOrigins = parseAllowedOrigins();
-app.use(cors({ origin: (origin, done) => done(null, isAllowedOrigin(origin, allowedOrigins)), credentials: false }));
+const allowedOrigins = parseAllowedOrigins(undefined, { dev: DEV });
+app.use(
+  cors((req, done) => done(null, { origin: isAllowedOrigin(req.headers.origin, allowedOrigins, req.headers.host), credentials: false }))
+);
 app.use('/api', originGuard(allowedOrigins));
+app.use(accessGuard(ACCESS_TOKEN, PORT));
 app.use(express.json({ limit: '35mb' }));
-app.use('/api/agent/files', express.static(ASSETS_DIR));
+app.use(
+  '/api/agent/files',
+  (_req, res, next) => {
+    // An SVG opened on its own is a document that can run scripts: the sandbox disables them, <img> is unaffected
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'; style-src 'unsafe-inline'; img-src data:; font-src data:");
+    next();
+  },
+  express.static(ASSETS_DIR)
+);
 
 // ---- Live SSE Clients, Activity Log, Visual Bounds Cache & Browser Render RPC ----
 const watcherClients = new Set();
@@ -1489,11 +1505,12 @@ app.post('/api/agent/image-file', (req, res) => {
     if (!fs.existsSync(resolved)) {
       return res.status(404).json({ ok: false, error: `Image file not found: ${resolved}` });
     }
-    if (!fs.statSync(resolved).isFile() || !isImageFile(resolved)) {
+    const imageExt = fs.statSync(resolved).isFile() ? detectImageExtension(resolved) : '';
+    if (!imageExt) {
       return res.status(400).json({ ok: false, error: `Not an image (PNG, JPG, WebP, GIF, AVIF, BMP or SVG): ${resolved}` });
     }
-    const ext = path.extname(resolved).toLowerCase() || '.png';
-    const safeName = `${Date.now()}-${path.basename(resolved).replace(/[^a-zA-Z0-9._-]+/g, '-')}`;
+    const baseName = path.basename(resolved, path.extname(resolved));
+    const safeName = `${Date.now()}-${baseName.replace(/[^a-zA-Z0-9._-]+/g, '-')}${imageExt}`;
     const dest = path.join(ASSETS_DIR, safeName);
     fs.copyFileSync(resolved, dest);
 
@@ -1504,7 +1521,7 @@ app.post('/api/agent/image-file', (req, res) => {
       : resolveSlotBox(slot || 'hero-right', scene.width, scene.height);
 
     const created = createDefaultLayer('image', {
-      name: name || path.basename(resolved, ext),
+      name: name || baseName,
       ...box,
       src: `/api/agent/files/${encodeURIComponent(safeName)}`,
       objectFit: isBg ? 'cover' : 'contain',
@@ -2023,6 +2040,8 @@ if (SERVE_DIST && fs.existsSync(distDir)) {
 }
 
 app.listen(PORT, HOST, async () => {
+  // Before the slow provider check: without this link nobody can get in
+  if (ACCESS_TOKEN) console.log(`  Open the studio: ${loginUrl(`http://127.0.0.1:${PORT}`, ACCESS_TOKEN)}`);
   const providers = await detectProviders();
   console.log(`\n  BloxThumb Studio v7.1 (Agent-First · Poseable 3D Rig · Real Pixel VisualBounds · Pro GFX) on http://127.0.0.1:${PORT}`);
   console.log(`  Live Scene Sync: thumbnails/active.scene.json`);

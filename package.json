@@ -10,9 +10,9 @@
   },
   "description": "Agent-First Roblox Thumbnail Studio with Articulated 3D Poseable Roblox Character Rig (rig3d), Real Pixel Visual Bounds, Pro 3D Typography, External .GLB/.OBJ Import, Official Roblox Assets, and MCP/CLI Control.",
   "scripts": {
-    "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js\" \"vite\"",
+    "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js --dev\" \"vite\"",
     "dev:web": "vite",
-    "bridge": "node server/index.js",
+    "bridge": "node server/index.js --dev",
     "mcp": "node server/mcp.js",
     "cli": "node cli.js",
     "setup": "node bin/bloxthumb.js setup",

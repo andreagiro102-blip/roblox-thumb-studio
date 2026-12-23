@@ -8,6 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { tokenHeaders } from './server/accessToken.js';
 
 const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
 const AGENT_NAME = process.env.BLOXTHUMB_AGENT_NAME || 'CLI Agent';
@@ -36,7 +37,7 @@ function parseFlags(argv) {
 async function api(endpoint, { method = 'GET', body } = {}) {
   const res = await fetch(`${BRIDGE_URL}${endpoint}`, {
     method,
-    headers: body ? { 'Content-Type': 'application/json' } : undefined,
+    headers: { ...tokenHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
     body: body ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));

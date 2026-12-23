@@ -118,8 +118,11 @@ Configurato automaticamente con `npm run setup -- --all` (e pronto out-of-the-bo
 | `PORT` / `HOST` | Porta e indirizzo (predefiniti `3847` e `127.0.0.1`) |
 | `BLOXTHUMB_DATA_DIR` | Cartella di progetti, immagini caricate ed esportazioni |
 | `BLOXTHUMB_ALLOWED_ORIGINS` | Altri siti autorizzati a usare il server, separati da virgola |
+| `BLOXTHUMB_TOKEN` | Codice di accesso, almeno 16 caratteri. Senza, se `HOST` apre il server alla rete ne viene creato uno nuovo a ogni avvio |
 
-Il server risponde solo a pagine aperte da `localhost` e alla versione web ufficiale: un altro sito aperto nel browser non può leggere i tuoi file né comandare gli agenti.
+Il server risponde solo alle pagine di BloxThumb (la sua stessa porta e la versione web ufficiale): un altro sito, o un'altra app locale aperta nel browser, non può leggere i tuoi file né comandare gli agenti.
+
+**Se apri il server alla rete** (`HOST=0.0.0.0` o `docker run -p 3847:3847`) serve un codice di accesso: apri il link `/api/login?token=…` stampato all'avvio. Per usare CLI e MCP imposta lo stesso `BLOXTHUMB_TOKEN` sul server e sul client. Per aprire lo studio da un altro dispositivo aggiungi anche il suo indirizzo, per esempio `BLOXTHUMB_ALLOWED_ORIGINS=http://192.168.1.10:3847`. Il collegamento non è cifrato: usalo solo su reti fidate.
 
 ### Comandi Rapidi da Terminale (`bloxthumb` & `cli.js`)
 

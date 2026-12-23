@@ -18,7 +18,12 @@ test('only the studio itself can call the bridge from a browser', async () => {
   assert.equal((await from('https://evil.example')).status, 403);
   assert.equal((await from('null')).status, 403);
   assert.equal((await from('http://localhost.evil.example')).status, 403);
-  assert.equal((await from('http://localhost:5173')).status, 200);
+  const { port } = new URL(bridge.url);
+  assert.equal((await from(`http://localhost:${port}`)).status, 200);
+  assert.equal((await from(`http://127.0.0.1:${port}`)).status, 200);
+  assert.equal((await from('http://localhost:8080')).status, 403, 'another app on this computer');
+  assert.equal((await from('http://localhost')).status, 403);
+  assert.equal((await from('http://localhost:5173')).status, 403, 'Vite only with --dev');
   assert.equal((await from('https://andreagiro102-blip.github.io')).status, 200);
   assert.equal((await bridge.call('POST', '/api/agent/clear', {})).status, 200, 'terminals send no Origin');
 });

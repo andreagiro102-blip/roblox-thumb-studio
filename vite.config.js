@@ -6,6 +6,7 @@ export default defineConfig({
   base: './',
   server: {
     port: 5173,
+    strictPort: true, // the bridge accepts only this port in development
     proxy: {
       '/api': {
         target: 'http://127.0.0.1:3847',
@@ -13,6 +14,7 @@ export default defineConfig({
       },
     },
   },
+  preview: { port: 5173, strictPort: true },
   build: {
     outDir: 'dist',
     sourcemap: false,

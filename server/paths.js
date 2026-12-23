@@ -14,22 +14,31 @@ export const CACHE_DIR = path.join(DATA_DIR, '.bloxthumb');
 export const ASSETS_DIR = path.join(CACHE_DIR, 'assets');
 
 const IMAGE_SIGNATURES = [
-  [0x89, 0x50, 0x4e, 0x47], // PNG
-  [0xff, 0xd8, 0xff], // JPEG
-  [0x47, 0x49, 0x46, 0x38], // GIF
-  [0x42, 0x4d], // BMP
+  ['.png', [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]],
+  ['.jpg', [0xff, 0xd8, 0xff]],
+  ['.gif', [0x47, 0x49, 0x46, 0x38]],
 ];
+const BMP_HEADER_SIZES = [12, 40, 52, 56, 64, 108, 124];
 
-/** Checks the content, not the name: assets are served over HTTP, a renamed secret must not pass. */
-export function isImageFile(file) {
+/**
+ * Extension of the format the file really contains, or '' if it is not an image. Assets are served over
+ * HTTP, so neither the name nor its extension can be trusted: "page.html" may start like an image.
+ */
+export function detectImageExtension(file) {
   const fd = fs.openSync(file, 'r');
   try {
     const head = Buffer.alloc(512);
     const size = fs.readSync(fd, head, 0, 512, 0);
-    if (IMAGE_SIGNATURES.some((sig) => sig.every((byte, i) => head[i] === byte))) return true;
-    if (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') return true;
-    if (head.toString('latin1', 4, 8) === 'ftyp' && /avif|avis/.test(head.toString('latin1', 8, 32))) return true;
-    return /^\uFEFF?\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i.test(head.toString('utf8', 0, size));
+    const known = IMAGE_SIGNATURES.find(([, sig]) => sig.every((byte, i) => head[i] === byte));
+    if (known) return known[0];
+    // "BM" alone is just two letters: the reserved bytes and the header size must match too
+    if (head.toString('latin1', 0, 2) === 'BM' && head.readUInt32LE(6) === 0 && BMP_HEADER_SIZES.includes(head.readUInt32LE(14))) {
+      return '.bmp';
+    }
+    if (head.toString('latin1', 0, 4) === 'RIFF' && head.toString('latin1', 8, 12) === 'WEBP') return '.webp';
+    if (head.toString('latin1', 4, 8) === 'ftyp' && /avif|avis/.test(head.toString('latin1', 8, 32))) return '.avif';
+    const svg = /^\uFEFF?\s*(<\?xml[^>]*>\s*)?(<!--[\s\S]*?-->\s*)*(<!DOCTYPE svg[^>]*>\s*)?<svg[\s>]/i;
+    return svg.test(head.toString('utf8', 0, size)) ? '.svg' : '';
   } finally {
     fs.closeSync(fd);
   }

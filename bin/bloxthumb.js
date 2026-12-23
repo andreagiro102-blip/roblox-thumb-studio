@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn, spawnSync } from 'node:child_process';
 import { createEmptyScene } from '../shared/sceneCore.js';
 import { configureMcpTarget, getMcpSetupStatus } from '../server/setupMcp.js';
+import { loginUrl, resolveAccessToken } from '../server/accessToken.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -41,7 +42,7 @@ async function waitForHealth(url, timeoutMs = 10000) {
   while (Date.now() - start < timeoutMs) {
     try {
       const res = await fetch(`${url}/api/health`);
-      if (res.ok) return true;
+      if (res.ok || res.status === 401) return true; // 401: running, waiting for the access token
     } catch {}
     await new Promise((r) => setTimeout(r, 250));
   }
@@ -114,10 +115,11 @@ async function runStart(flags) {
   }
 
   console.log(`[BloxThumb] Avvio Studio & Local Bridge su ${url} ...`);
+  const token = resolveAccessToken();
   const child = spawn(process.execPath, [path.join(ROOT_DIR, 'server', 'index.js'), '--serve-dist'], {
     cwd: ROOT_DIR,
     stdio: 'inherit',
-    env: { ...process.env, PORT: String(port), SERVE_DIST: '1' },
+    env: { ...process.env, PORT: String(port), SERVE_DIST: '1', ...(token ? { BLOXTHUMB_TOKEN: token } : {}) },
   });
 
   const forwardSignal = (sig) => {
@@ -130,7 +132,7 @@ async function runStart(flags) {
     const ready = await waitForHealth(url, 12000);
     if (ready) {
       console.log(`[BloxThumb] Pronto! Apertura browser -> ${url}`);
-      openBrowser(url);
+      openBrowser(loginUrl(url, token));
     }
   }
 

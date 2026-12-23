@@ -7,6 +7,9 @@ services:
     environment:
       - PORT=3847
       - SERVE_DIST=1
+      # The port above is published only on this computer. If you open it to the network, remove this line:
+      # the bridge then prints a link with an access token (docker compose logs).
+      - BLOXTHUMB_TOKEN=off
     volumes:
       - ./thumbnails:/app/thumbnails
       - ./exports:/app/exports
