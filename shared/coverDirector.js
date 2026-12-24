@@ -26,7 +26,7 @@ const HERO_LOOKS = {
   volcano: { pose: 'running', expression: 'nervous', outfit: 'hoodie', hat: 'hair-spiky', hatColor: '#3b2218', shirtColor: '#12a5ff', shirtAccent: '#ffffff', pantsColor: '#1f2f63', rimLightColor: '#ffd23c' },
   meadow: { pose: 'victory-jump', expression: 'excited', outfit: 'hoodie', hat: 'cap', hatColor: '#ff3d6e', shirtColor: '#ff3d6e', shirtAccent: '#ffffff', pantsColor: '#2456d6', rimLightColor: '#fff3a3' },
   candy: { pose: 'victory-jump', expression: 'excited', outfit: 'jacket', hat: 'headphones', shirtColor: '#7a3dff', shirtAccent: '#ffe14d', pantsColor: '#2b2f77', rimLightColor: '#ffffff' },
-  'haunted-hall': { pose: 'running', expression: 'shocked', outfit: 'hoodie', hat: 'cap', hatColor: '#ffc933', rightProp: 'flashlight', shirtColor: '#ffc933', shirtAccent: '#ffffff', pantsColor: '#2d5bd1', rimLightColor: '#8dffd0' },
+  'haunted-hall': { pose: 'running', expression: 'shocked', outfit: 'hoodie', hat: 'cap', hatColor: '#2d5bd1', rightProp: 'flashlight', shirtColor: '#ff7a1a', shirtAccent: '#ffffff', pantsColor: '#2d5bd1', rimLightColor: '#8dffd0' },
   'city-night': { pose: 'hero-idle', expression: 'cool', outfit: 'jacket', hat: 'headphones', eyewear: 'cyber-glasses', shirtColor: '#ff2f8e', shirtAccent: '#22e6ff', pantsColor: '#232a5c', rimLightColor: '#22e6ff' },
   jungle: { pose: 'hero-idle', expression: 'cool', outfit: 'engineer', hat: 'cap', hatColor: '#c96f1e', rightProp: 'pickaxe', shirtColor: '#e8842a', shirtAccent: '#ffe071', pantsColor: '#4a3526', rimLightColor: '#fff0a0' },
   island: { pose: 'flex-rich', expression: 'smug', outfit: 'jacket', hat: 'pirate-hat', hatColor: '#1c1c2b', rightProp: 'sword', shirtColor: '#d92f3a', shirtAccent: '#ffd23c', pantsColor: '#26305e', rimLightColor: '#fff2b0' },
@@ -91,10 +91,39 @@ function pickCreatures(spec, brief, world, notes) {
   return world === 'haunted-hall' ? ['monster'] : [];
 }
 
+/** Part of the way from "no grade" to the preset. */
+function softened(grade, amount) {
+  const neutral = { contrast: 1, saturate: 1, brightness: 1 };
+  return Object.fromEntries(Object.entries(grade).map(([key, v]) => [key, typeof v === 'number' ? Math.round(((neutral[key] || 0) + (v - (neutral[key] || 0)) * amount) * 1000) / 1000 : v]));
+}
+
 /** `boxes` are fractions of a 16:9 canvas with the hero on the right; `mirror` flips them. */
 function place(box, W, H, mirror) {
   const [x, y, w, h] = box;
   return { x: Math.round((mirror ? 1 - x - w : x) * W), y: Math.round(y * H), width: Math.round(w * W), height: Math.round(h * H) };
+}
+
+/** An icon is read at 150 px: the hero fills it and the title takes the whole width at the bottom. */
+function composeIcon(scene, { chased }) {
+  const S = scene.width;
+  const set = (id, [x, y, w, h], extra = {}) => {
+    const layer = scene.layers.find((l) => l.id === id);
+    if (layer) Object.assign(layer, { x: Math.round(x * S), y: Math.round(y * S), width: Math.round(w * S), height: Math.round(h * S) }, extra);
+  };
+  set('hero', chased ? [0.36, 0.08, 0.64, 0.86] : [0.12, 0.03, 0.76, 0.98]);
+  if (chased) set('creature-1', [0, 0.03, 0.58, 0.72]);
+  const title = scene.layers.find((l) => l.id === 'title');
+  if (title) {
+    const lines = title.text.split('\n').map((l) => l.replace(/[[\]]/g, '').length);
+    const height = lines.length * 0.2 + 0.04;
+    set('title', [0.04, 0.97 - height, 0.92, height], {
+      align: 'center',
+      fontSize: Math.round(Math.min((S * 0.92) / (Math.max(...lines) * 0.47), (S * height) / (lines.length * 0.95))),
+    });
+  }
+  const fade = scene.layers.find((l) => l.id === 'fade');
+  if (fade) fade.frameType = 'bottom-fade';
+  scene.layers = scene.layers.filter((l) => l.id !== 'tagline');
 }
 
 export function directCover(spec = {}) {
@@ -160,7 +189,7 @@ export function directCover(spec = {}) {
   creatures.forEach((id, i) => {
     const kind = CREATURE_TYPES.find((c) => c.id === id);
     const looming = kind.scary || id === 'golem';
-    const box = looming ? [0.4, 0.02, 0.4, 0.86] : [[0.485, 0.53, 0.2, 0.4], [0.815, 0.56, 0.19, 0.38], [0.5, 0.06, 0.15, 0.3]][i];
+    const box = looming ? [0.4, 0.07, 0.38, 0.84] : [[0.475, 0.5, 0.22, 0.45], [0.775, 0.54, 0.21, 0.42], [0.31, 0.72, 0.14, 0.27]][i];
     add('creature3d', {
       id: `creature-${i + 1}`,
       name: `Creatura · ${kind.label}`,
@@ -184,8 +213,8 @@ export function directCover(spec = {}) {
     if (look.pose === 'running' && ['cash-stack', 'pizza', 'pickaxe'].includes(look.rightProp)) look.rightProp = 'none';
     const cleaned = cleanLayerProps('rig3d', { ...look, ...(spec.hero || {}) });
     notes.push(...cleaned.notes.filter((n) => Object.values(spec.hero || {}).some((v) => n.includes(`"${v}"`)) || /radians|outside/.test(n)));
-    const box = chased ? [0.6, 0.12, 0.4, 0.9] : creatures.length ? [0.55, 0.03, 0.42, 0.95] : [0.52, 0.02, 0.46, 1.02];
-    const hero = add('rig3d', { name: 'Protagonista', ...place(box, W, H, mirror), rimLightSize: 22, strokeWidth: 8, ...cleaned.props, id: 'hero' });
+    const box = chased ? [0.6, 0.12, 0.4, 0.9] : creatures.length ? [0.55, 0.05, 0.42, 0.93] : [0.52, 0.06, 0.46, 1];
+    const hero = add('rig3d', { name: 'Protagonista', ...place(box, W, H, mirror), rimLightSize: 18, strokeWidth: 7, ...cleaned.props, id: 'hero' });
     if (mirror && spec.hero?.yaw === undefined) hero.flipX = true;
   }
 
@@ -203,7 +232,7 @@ export function directCover(spec = {}) {
     const text = withAccent(splitTitle(spec.title));
     const lines = text.split('\n');
     const longest = Math.max(...lines.map((l) => l.replace(/[[\]]/g, '').length));
-    const maxW = chased ? 0.44 : 0.5;
+    const maxW = chased ? 0.45 : 0.53;
     const top = spec.badge ? 0.215 : 0.14;
     const height = Math.min(0.62, lines.length * 0.25 + 0.08) - (spec.tagline ? 0.04 : 0);
     const { id: _id, name: _name, ...look } = style;
@@ -211,11 +240,11 @@ export function directCover(spec = {}) {
       ...look,
       id: 'title',
       name: 'Titolo',
-      ...place([0.035, top, maxW, height], W, H, false),
-      ...(mirror ? { x: Math.round(W * (1 - 0.035 - maxW)) } : {}),
+      ...place([0.02, top, maxW, height], W, H, false),
+      ...(mirror ? { x: Math.round(W * (1 - 0.02 - maxW)) } : {}),
       text,
       fontFamily: closestOption(spec.fontFamily || '', ['Lilita One', 'Titan One', 'Fredoka', 'Bangers', 'Luckiest Guy', 'Bungee', 'Montserrat', 'Rubik', 'Oswald']) || 'Lilita One',
-      fontSize: Math.round(Math.min((W * maxW) / (longest * 0.56), (H * height) / (lines.length * 1.02))),
+      fontSize: Math.round(Math.min((W * maxW) / (longest * 0.47), (H * height) / (lines.length * 0.95))),
       strokeWidth: 24,
       outerStrokeWidth: 7,
       extrudeDepth: 20,
@@ -244,8 +273,11 @@ export function directCover(spec = {}) {
   }
 
   setColorGrade(scene, { preset: spec.colorGrade || world.grade });
+  // The worlds are already lit for their mood: a full grade on top crushes the shadows and burns the sky
+  if (!spec.backgroundImage && !spec.colorGrade) scene.colorGrade = softened(scene.colorGrade, 0.4);
   const finished = normalizeScene(scene);
   const sized = preset.width === W && preset.height === H ? finished : reflowSceneToSize(finished, preset.width, preset.height);
+  if (preset.width === preset.height) composeIcon(sized, { chased });
   const choices = {
     world: spec.backgroundImage ? 'your image' : worldId,
     textStyle: style.id,
