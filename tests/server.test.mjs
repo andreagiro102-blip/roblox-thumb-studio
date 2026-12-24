@@ -105,6 +105,10 @@ test('only real images are copied into the public asset folder', async () => {
   assert.equal((await fetch(bridge.url + ok.data.layer.src)).status, 200);
   assert.equal((await bridge.call('POST', '/api/agent/image-file', { filePath: secret })).status, 400);
   assert.equal((await bridge.call('POST', '/api/agent/image-file', { filePath: `${good}.missing` })).status, 404);
+  for (const filePath of ['\\\\host\\share\\a.png', '//host/share/a.png']) {
+    assert.equal((await bridge.call('POST', '/api/agent/image-file', { filePath })).status, 400);
+    assert.equal((await bridge.call('POST', '/api/agent/render', { outPath: filePath })).status, 400);
+  }
 });
 
 test('renders refuse non-image targets and explain a missing browser', async () => {

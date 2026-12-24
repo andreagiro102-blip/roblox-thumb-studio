@@ -18,7 +18,7 @@ import {
   resolveCharacterPoseJoints,
 } from '../shared/sceneCore.js';
 import { addLayer, alignLayer, applyOp, removeLayer, reorderLayer, updateLayer } from '../shared/sceneOps.js';
-import { ASSETS_DIR, ROOT_DIR, detectImageExtension } from './paths.js';
+import { ASSETS_DIR, detectImageExtension, localPath } from './paths.js';
 import { getRobloxAssetThumbnailUrl, getRobloxAvatarColors, getRobloxAvatarUrl, getRobloxGameIconUrl } from './roblox.js';
 
 const MODEL_EXTENSIONS = ['.glb', '.gltf', '.obj'];
@@ -31,7 +31,7 @@ const safeFileName = (name) => name.replace(/[^a-zA-Z0-9._-]+/g, '-');
 
 /** Copies an image the user has on disk into the folder served to the canvas. */
 function importImage(filePath) {
-  const resolved = path.resolve(ROOT_DIR, filePath);
+  const resolved = localPath(filePath);
   if (!fs.existsSync(resolved)) throw fail(404, `Image file not found: ${resolved}`);
   const ext = fs.statSync(resolved).isFile() ? detectImageExtension(resolved) : '';
   if (!ext) throw fail(400, `Not an image (PNG, JPG, WebP, GIF, AVIF, BMP or SVG): ${resolved}`);
@@ -42,7 +42,7 @@ function importImage(filePath) {
 }
 
 function importModel(filePath) {
-  const resolved = path.resolve(ROOT_DIR, filePath);
+  const resolved = localPath(filePath);
   if (!fs.existsSync(resolved)) throw fail(404, `3D model file not found: ${resolved}`);
   const ext = path.extname(resolved).toLowerCase();
   if (!MODEL_EXTENSIONS.includes(ext)) throw fail(400, `Unsupported 3D format "${ext}". Use .glb, .gltf, or .obj.`);

@@ -66,6 +66,12 @@ function buildColorGradeFilter(grade) {
   return parts.length ? parts.join(' ') : undefined;
 }
 
+/** A picture that does not load leaves a hole instead of failing the whole export. */
+const MISSING_IMAGE = {
+  imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+  onImageErrorHandler: () => {},
+};
+
 export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   {
     scene,
@@ -221,6 +227,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         pixelRatio,
         cacheBust: false,
         includeQueryParams: true,
+        ...MISSING_IMAGE,
         backgroundColor: scene.background?.color || '#090b12',
         style: { transform: 'scale(1)', transformOrigin: 'top left' },
       };
@@ -286,6 +293,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           pixelRatio: ratio,
           cacheBust: false,
           includeQueryParams: true,
+          ...MISSING_IMAGE,
           backgroundColor: scene.background?.color || '#090b12',
           style: { transform: 'scale(1)', transformOrigin: 'top left' },
         };

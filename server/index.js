@@ -54,6 +54,7 @@ import {
   THUMB_DIR,
   VERSION,
   isImagePath,
+  localPath,
 } from './paths.js';
 
 const PREVIEW_IMAGE_PATH = path.join(CACHE_DIR, 'last-preview.png');
@@ -700,6 +701,7 @@ app.post('/api/agent/render', async (req, res) => {
       outPath = '',
       agentName = 'External AI Agent',
     } = req.body || {};
+    const targetPath = outPath ? localPath(outPath) : AGENT_PREVIEW_PATH;
     if (outPath && !isImagePath(outPath)) {
       return res.status(400).json({ ok: false, error: 'outPath must end with .png, .jpg, .jpeg or .webp' });
     }
@@ -710,9 +712,6 @@ app.post('/api/agent/render', async (req, res) => {
       return res.status(500).json({ ok: false, error: 'Invalid image data returned by browser renderer' });
     }
     const buf = Buffer.from(match[2], 'base64');
-    const targetPath = outPath
-      ? path.resolve(ROOT_DIR, outPath)
-      : AGENT_PREVIEW_PATH;
     fs.mkdirSync(path.dirname(targetPath), { recursive: true });
     fs.writeFileSync(targetPath, buf);
 
@@ -738,7 +737,7 @@ app.post('/api/agent/render', async (req, res) => {
       visualBounds: result.visualBounds || latestVisualBounds,
     });
   } catch (err) {
-    res.status(503).json({ ok: false, error: err.message });
+    res.status(err.status || 503).json({ ok: false, error: err.message });
   }
 });
 

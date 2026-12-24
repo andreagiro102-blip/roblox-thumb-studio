@@ -28,6 +28,13 @@ test('makes and exports a cover with nobody watching', { skip: !canRender && 'ne
   assert.deepEqual([exported.data.width, exported.data.height], [1920, 1080]);
   assert.ok(fs.statSync(exported.data.path).size > 100000);
 
+  // Scenes can come from anybody: the HTML inside them is drawn, its scripts never run
+  const attack = `fetch('/api/agent/clear',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'})`;
+  await call('POST', '/api/agent/layers', { type: 'code', props: { id: 'hud', html: `<b>HUD</b><img src="x" onerror="${attack}"><svg onload="${attack}"></svg>` } });
+  const drawn = await call('POST', '/api/agent/render', { pixelRatio: 0.25 });
+  assert.equal(drawn.status, 200, drawn.data.error);
+  assert.ok((await call('GET', '/api/agent/scene')).data.scene.layers.some((l) => l.id === 'hud'));
+
   // The audit after an edit describes the new picture, not the previous one
   const turned = await call('PATCH', '/api/agent/layers/hero', { patch: { yaw: Math.PI } });
   assert.equal(turned.data.audit.boundsMode, 'live-pixel-alpha');

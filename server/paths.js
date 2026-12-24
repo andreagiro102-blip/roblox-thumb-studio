@@ -59,3 +59,14 @@ export function detectImageExtension(file) {
 export function isImagePath(file) {
   return ['.png', '.jpg', '.jpeg', '.webp'].includes(path.extname(file).toLowerCase());
 }
+
+/**
+ * A path given by an agent. Any file of this computer is allowed, since the agent runs as the same user.
+ * Network paths are not: just looking for \\server\file sends the user's Windows credentials to that server.
+ */
+export function localPath(given) {
+  if (/^[\\/]{2}/.test(String(given))) {
+    throw Object.assign(new Error('Network and device paths are not allowed: use a file on this computer.'), { status: 400 });
+  }
+  return path.resolve(ROOT_DIR, String(given));
+}

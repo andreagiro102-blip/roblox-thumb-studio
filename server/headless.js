@@ -95,8 +95,8 @@ export function createHeadlessRenderer({ getUrl, canServe, env = process.env }) 
       '--window-size=1600,900',
       `--user-agent=Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Safari/537.36 ${RENDERER_MARK}`,
       `--user-data-dir=${profile}`,
-      // Chrome refuses its sandbox to root, which is what containers run as
-      ...(process.getuid?.() === 0 ? ['--no-sandbox'] : []),
+      // Chrome does not start as root, as in a container, without giving up its sandbox: only on request
+      ...(env.BLOXTHUMB_NO_SANDBOX === '1' ? ['--no-sandbox'] : []),
       getUrl(),
     ];
     const started = spawn(browser, args, { stdio: ['ignore', 'ignore', 'ignore', 'pipe', 'pipe'], windowsHide: true });
