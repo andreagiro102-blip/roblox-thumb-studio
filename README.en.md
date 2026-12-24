@@ -60,4 +60,4 @@ With the studio open you watch the cover change live. With it closed, the agent 
 
 ---
 
-Independent project, not affiliated with Roblox Corporation.
+[MIT](./LICENSE) license. Independent project, not affiliated with Roblox Corporation.

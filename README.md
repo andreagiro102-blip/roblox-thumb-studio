@@ -129,4 +129,4 @@ La versione nel browser senza installazione ha l'editor completo, ma non può co
 
 ---
 
-Progetto indipendente, non affiliato a Roblox Corporation.
+Licenza [MIT](./LICENSE). Progetto indipendente, non affiliato a Roblox Corporation.
