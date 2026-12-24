@@ -6,7 +6,7 @@ Both start the studio by themselves if it is not running, and draw in a hidden C
 ## The short way
 
 1. `bloxthumb_create_cover { "title": "VOLCANO ESCAPE", "concept": "obby where you run from rising lava" }`
-   builds the whole cover and returns a picture. Everything else is optional: `world`, `time`, `hero { pose, expression, outfit, hat, rightProp, colors }`, `creatures`, `textStyle`, `badge`, `format`, `heroSide`, `robloxUser`, `backgroundImage`, `seed`.
+   builds the whole cover and returns a picture. Everything else is optional: `world`, `time`, `hero { pose, expression, outfit, hat, rightProp, colors }`, `creatures`, `creatureColor`, `textStyle`, `titleColor`, `badge`, `format`, `heroSide`, `robloxUser`, `backgroundImage`, `seed`.
 2. **Look at the picture.** Fix only what is wrong with `bloxthumb_update_layer`, `bloxthumb_pose_character` or `bloxthumb_batch_edit`. The layers are called `world`, `fade`, `fx-1`, `creature-1`, `hero`, `badge`, `title`, `tagline`.
 3. `bloxthumb_render_preview { "withGuides": false }`, look again. One or two rounds are enough.
 4. `bloxthumb_export_thumbnail`. For the icon, call `bloxthumb_set_format { "preset": "icon-1-1" }` first.

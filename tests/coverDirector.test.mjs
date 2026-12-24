@@ -25,6 +25,13 @@ test('what the caller decides wins', () => {
   assert.deepEqual(choices.creatures, []);
 });
 
+test('asked colors reach the title and the creature', () => {
+  const { scene } = directCover({ title: 'Sky Pirates', concept: 'pirates', creatures: ['dragon'], titleColor: '#38bdf8', creatureColor: '#dc2626' });
+  assert.equal(byId(scene, 'title').fillMid, '#38bdf8');
+  assert.equal(byId(scene, 'title').text.includes('['), false);
+  assert.equal(byId(scene, 'creature-1').bodyColor, '#dc2626');
+});
+
 test('every world gives a cover without defects, on both sides and in every format', () => {
   for (const { id } of WORLD_TYPES) {
     for (const heroSide of ['right', 'left']) {

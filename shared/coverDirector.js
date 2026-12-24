@@ -195,6 +195,7 @@ export function directCover(spec = {}) {
       name: `Creatura · ${kind.label}`,
       ...place(box, W, H, mirror),
       creature: id,
+      ...(spec.creatureColor && i === 0 ? { bodyColor: spec.creatureColor } : {}),
       yaw: (looming || i === 1 ? -0.3 : 0.35) * (mirror ? -1 : 1),
       rimLightColor: kind.accent,
       ...(looming ? { rimLightSize: 34, strokeWidth: 0 } : {}),
@@ -210,6 +211,7 @@ export function directCover(spec = {}) {
     if (chased && !spec.hero?.pose) Object.assign(look, look.pose === 'hero-slash' ? {} : { pose: 'running', expression: 'shocked' });
     // A raised weapon needs a pose that swings it, and a slash needs a weapon
     if (look.pose === 'hero-slash' && !ARMED.has(look.rightProp)) look.rightProp = 'sword';
+    if (ARMED.has(spec.hero?.rightProp || look.rightProp)) look.propColor = '#e4efff';
     if (look.pose === 'running' && ['cash-stack', 'pizza', 'pickaxe'].includes(look.rightProp)) look.rightProp = 'none';
     const cleaned = cleanLayerProps('rig3d', { ...look, ...(spec.hero || {}) });
     notes.push(...cleaned.notes.filter((n) => Object.values(spec.hero || {}).some((v) => n.includes(`"${v}"`)) || /radians|outside/.test(n)));
@@ -229,7 +231,9 @@ export function directCover(spec = {}) {
     });
   }
   if (spec.title) {
-    const text = withAccent(splitTitle(spec.title));
+    // A title asked in one color stays in that color; otherwise the last line gets the accent
+    const text = spec.titleColor ? splitTitle(spec.title) : withAccent(splitTitle(spec.title));
+    const paint = spec.titleColor ? { ...cleanLayerProps('text', { color: spec.titleColor }).props, accentColor: '#ffffff' } : {};
     const lines = text.split('\n');
     const longest = Math.max(...lines.map((l) => l.replace(/[[\]]/g, '').length));
     const maxW = chased ? 0.45 : 0.53;
@@ -238,6 +242,7 @@ export function directCover(spec = {}) {
     const { id: _id, name: _name, ...look } = style;
     add('text', {
       ...look,
+      ...paint,
       id: 'title',
       name: 'Titolo',
       ...place([0.02, top, maxW, height], W, H, false),

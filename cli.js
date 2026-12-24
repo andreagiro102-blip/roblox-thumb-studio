@@ -49,7 +49,7 @@ function printHelp() {
 A whole cover in one command:
   cover "VOLCANO ESCAPE" --concept "obby where you run from lava" [--world volcano] [--time sunset]
         [--pose running] [--expression shocked] [--hat cap] [--prop sword] [--creatures dragon,cat]
-        [--style lava-boss] [--badge "UPDATE"] [--format icon-1-1] [--user TanqR] [--left] [--seed 3]
+        [--style lava-boss] [--title-color #38bdf8] [--creature-color #dc2626] [--badge "UPDATE"] [--format icon-1-1] [--user TanqR] [--left] [--seed 3]
         [--background shot.png] [--json '{...}'] [--export file]
 
 Orientation & Real Visual Bounds Audit:
@@ -112,7 +112,9 @@ async function main() {
           world: flags.world,
           time: flags.time,
           creatures: typeof flags.creatures === 'string' ? flags.creatures.split(',') : undefined,
+          creatureColor: flags['creature-color'],
           textStyle: flags.style,
+          titleColor: flags['title-color'],
           badge: flags.badge,
           tagline: flags.tagline,
           format: flags.format,
