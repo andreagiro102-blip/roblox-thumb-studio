@@ -10,9 +10,11 @@ import {
   createDefaultLayer,
   createEmptyScene,
   normalizeScene,
+  PRESETS,
   reflowSceneToSize,
   uid,
 } from './engine/sceneSchema';
+import { directCover } from '../shared/coverDirector.js';
 import { InteractiveCanvas } from './components/InteractiveCanvas';
 import { LayersSidebar } from './components/LayersSidebar';
 import { AiStudioPanel } from './components/AiStudioPanel';
@@ -401,6 +403,19 @@ export default function App() {
       setSelectedId(null);
       setZoomMode('fit');
       showToast(`Nuovo canvas vuoto (${w}×${h})`);
+    },
+    [commitScene, showToast]
+  );
+
+  const handleCreateCover = useCallback(
+    (spec) => {
+      const { width, height } = sceneRef.current;
+      const preset = PRESETS.find((p) => p.width === width && p.height === height);
+      const { scene: cover } = directCover({ ...spec, format: preset?.id });
+      commitScene(cover);
+      setSelectedId(null);
+      setZoomMode('fit');
+      showToast('Copertina creata: ogni pezzo si può cambiare');
     },
     [commitScene, showToast]
   );
@@ -1031,6 +1046,7 @@ export default function App() {
             onReorderLayerExtreme={handleReorderLayerExtreme}
             onOpenInspector={() => setLeftTab('inspector')}
             onAddQuickLayer={(type) => handleAddLayer(type)}
+            onCreateCover={handleCreateCover}
             onAskAiForLayer={handleAskAiForLayer}
             onDropImageFile={handleUploadImageFile}
             onDrop3dModelFile={handleUpload3dModelFile}

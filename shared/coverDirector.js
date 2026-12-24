@@ -59,7 +59,7 @@ export function splitTitle(title) {
     .replace(/\[([^\]\n]+)\]/g, (_, words) => words.trim().split(/\s+/).map((w) => `[${w}]`).join(' '));
   if (!text || text.includes('\n')) return text;
   const words = text.split(/\s+/);
-  if (words.length === 1) return text;
+  if (words.length === 1 || words.length > 40) return text;
   const splits = [];
   const add = (...groups) => {
     const lines = groups.map((group) => group.join(' '));
@@ -173,8 +173,15 @@ function arranger(scene) {
 
 const TALL_HATS = new Set(['pirate-hat', 'witch-hat', 'chef-hat']);
 
-export function directCover(spec = {}) {
+const MAX_TITLE = 80;
+
+export function directCover(input = {}) {
   const notes = [];
+  const spec = { ...input };
+  if (String(spec.title || '').length > MAX_TITLE) {
+    spec.title = String(spec.title).slice(0, MAX_TITLE);
+    notes.push(`The title was cut at ${MAX_TITLE} characters: nobody can read a longer one on a cover.`);
+  }
   const formats = PRESETS.map((p) => p.id);
   const preset = PRESETS.find((p) => p.id === closestOption(spec.format || '', formats)) || PRESETS[0];
   if (spec.format && preset.id !== spec.format) notes.push(`format "${spec.format}" does not exist: used "${preset.id}". Valid: ${formats.join(', ')}.`);

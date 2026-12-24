@@ -18,7 +18,6 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
-  Cpu,
   Cuboid,
   FlipHorizontal,
   Lock,
@@ -90,6 +89,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onReorderLayerExtreme,
     onOpenInspector,
     onAddQuickLayer,
+    onCreateCover,
     onAskAiForLayer,
     onDropImageFile,
     onDrop3dModelFile,
@@ -1233,29 +1233,39 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                 }}
               />
               <div className="empty-stage-card">
-                <div className="empty-stage-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                  <Cpu size={16} /> BloxThumb Agent-First · {scene.width}×{scene.height}
-                </div>
+                <div className="empty-stage-title">Crea una copertina</div>
+                <form
+                  className="empty-stage-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const { title, concept } = Object.fromEntries(new FormData(e.currentTarget));
+                    if (title.trim()) onCreateCover?.({ title: title.trim(), concept: concept.trim() });
+                  }}
+                >
+                  <input className="field-input" name="title" aria-label="Titolo del gioco" placeholder="Titolo del gioco" maxLength={80} required />
+                  <input className="field-input" name="concept" aria-label="Di cosa parla il gioco" placeholder="Di cosa parla? Es. scappi da un mostro nella scuola" maxLength={300} />
+                  <button className="btn btn-primary" type="submit">
+                    <Sparkles size={13} /> Crea
+                  </button>
+                </form>
                 <div className="empty-stage-sub">
                   {bridgeOnline ? (
                     <>
-                      Bridge MCP/CLI <strong>attivo</strong>: chiedi al tuo agente esterno (<strong>Antigravity</strong>,{' '}
-                      <strong>Claude Code</strong>, <strong>Codex</strong>) di costruire la thumbnail qui, oppure trascina screenshot PNG / modelli{' '}
-                      <code>.GLB/.OBJ</code> o premi <strong>Ctrl+V</strong>.
+                      Oppure chiedila al tuo agente AI, o parti da un tuo screenshot: trascinalo qui o premi <strong>Ctrl+V</strong>.
                     </>
                   ) : (
                     <>
-                      Avvia il Bridge locale (<code>npm start</code>) per collegare agenti esterni via <strong>MCP/CLI</strong>, oppure inizia incollando un PNG (<strong>Ctrl+V</strong>):
+                      Oppure parti da un tuo screenshot: trascinalo qui o premi <strong>Ctrl+V</strong>. Per farla creare a un agente AI, installa lo studio sul tuo computer.
                     </>
                   )}
                 </div>
 
                 <div className="empty-stage-actions">
                   <button className="btn btn-outline" onClick={() => emptyUploadRef.current?.click()}>
-                    <Upload size={13} /> Carica Screenshot / PNG
+                    <Upload size={13} /> Carica immagine
                   </button>
                   <button className="btn btn-outline" onClick={() => emptyModelRef.current?.click()}>
-                    <Cuboid size={13} /> Importa .GLB / .OBJ
+                    <Cuboid size={13} /> Importa modello 3D
                   </button>
                   <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('text')}>
                     <Type size={13} /> Titolo 3D

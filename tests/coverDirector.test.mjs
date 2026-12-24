@@ -104,3 +104,10 @@ test('every default hero wears and holds things that exist', () => {
     if (hero.pose === 'hero-slash') assert.notEqual(hero.rightProp, 'none', id);
   }
 });
+
+test('a huge title is cut, not computed', () => {
+  const start = performance.now();
+  const { notes } = directCover({ title: 'a '.repeat(50000) });
+  assert.ok(performance.now() - start < 500);
+  assert.match(notes.join(), /cut at/);
+});

@@ -271,7 +271,7 @@ export function LayersSidebar({
           <div className="layers-list">
             {layersTopDown.length === 0 && (
               <div className="layers-empty-state">
-                Nessun layer sul canvas. Controlla lo Studio da un agente <strong>MCP / CLI</strong> a destra oppure trascina un PNG / <code>.GLB</code>.
+                La tela è vuota. Crea una copertina dal centro, oppure aggiungi un pezzo con i pulsanti qui sopra.
               </div>
             )}
             {layersTopDown.map((layer) => {

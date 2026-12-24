@@ -16,6 +16,8 @@ Each cover above comes from **a title and one sentence**:
 node cli.js cover "Volcano Escape" --concept "obby where you run from lava" --export volcano
 ```
 
+No terminal and no agent needed either: type a title and a sentence on the editor's empty canvas and press **Crea**.
+
 Worlds, characters, creatures and lettering are drawn by the project's own 3D engine: no AI images, no downloaded models. They stay separate layers, so you can change a pose, the title or the scenery without starting over. The editor's interface is in Italian.
 
 ## Does it work with a small model?
@@ -24,7 +26,13 @@ The same three requests, given to **Gemini Helium (low)** with version 7.1 (left
 
 ![Same model, same requests: 7.1 on the left, 8.0 on the right](docs/media/small-model.jpg)
 
-{{TABLE}}
+| Gemini Helium (low), 3 covers | 7.1 | 8.0 |
+| :--- | :--- | :--- |
+| Time per cover | 51-57 s | 16-26 s |
+| Tokens written by the model | 7,300-9,100 | 1,300-1,600 |
+| Tool calls | 11-13 | 2-3 |
+
+Most of the composition is now done by the tool, not by the model.
 
 ## Install
 

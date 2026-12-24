@@ -1384,6 +1384,17 @@ textarea {
   letter-spacing: -0.01em;
 }
 
+.empty-stage-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.empty-stage-form .btn {
+  justify-content: center;
+}
+
 .empty-stage-sub {
   font-size: 11.5px;
   color: var(--text-secondary);

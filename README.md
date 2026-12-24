@@ -20,6 +20,8 @@ Ogni copertina qui sopra nasce da **un titolo e una frase**, per esempio:
 node cli.js cover "Volcano Escape" --concept "obby dove scappi dalla lava" --export volcano
 ```
 
+Senza terminale e senza agente è uguale: nella tela vuota dell'editor scrivi titolo e frase e premi **Crea**, anche nella [versione online](https://andreagiro102-blip.github.io/roblox-thumb-studio/).
+
 Mondi, personaggi, creature e scritte escono dal motore 3D del progetto: niente immagini AI, niente modelli scaricati. Restano livelli separati, quindi puoi cambiare posa, titolo o scenario senza rifare tutto.
 
 ## Funziona anche con un modello piccolo?
@@ -28,9 +30,13 @@ Mondi, personaggi, creature e scritte escono dal motore 3D del progetto: niente 
 
 ![Stesso modello, stesse richieste: 7.1 a sinistra, 8.0 a destra](docs/media/small-model.jpg)
 
-{{TABELLA}}
+| Gemini Helium (low), 3 copertine | 7.1 | 8.0 |
+| :--- | :--- | :--- |
+| Tempo per copertina | 51-57 s | 16-26 s |
+| Token scritti dal modello | 7.300-9.100 | 1.300-1.600 |
+| Chiamate agli strumenti | 11-13 | 2-3 |
 
-Con la 7.1 il modello doveva comporre tutto pezzo per pezzo, e sbagliava: personaggio di spalle, sfondi piatti, proprietà inventate ignorate in silenzio. Ora parte da una copertina già composta, guarda l'immagine e corregge. È una prova piccola, una copertina per richiesta: mostra dove sta la differenza, non è una statistica. Per ripeterla: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
+Il merito non è del modello: gran parte della composizione la fa ora lo strumento. Con la 7.1 il modello doveva comporre tutto pezzo per pezzo, e sbagliava: personaggio di spalle, sfondi piatti, proprietà inventate ignorate in silenzio. Ora parte da una copertina già composta, guarda l'immagine e corregge. È una prova piccola, una copertina per richiesta: mostra dove sta la differenza, non è una statistica. Per ripeterla: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
 
 ## Installazione
 
@@ -40,7 +46,7 @@ Serve [Node.js 20 o successivo](https://nodejs.org/).
 | :--- | :--- |
 | **Senza terminale** | Doppio clic su `Start-BloxThumb.bat` (Windows) o `Start-BloxThumb.command` (macOS) |
 | **Con il terminale** | `npm install` e poi `npm start` |
-| **Docker** | `docker compose up -d`, poi apri `http://127.0.0.1:3847` |
+| **Docker** | `docker compose up -d`, poi apri `http://127.0.0.1:3847`. Nel container non c'è Chrome: tieni aperta la pagina mentre lavora l'agente |
 
 ### Collega il tuo agente
 
