@@ -166,7 +166,7 @@ export default function App() {
     if (!bridgeOnline) return;
     let cancelled = false;
 
-    fetchActiveWorkspace(bridgeUrl)
+    const loaded = fetchActiveWorkspace(bridgeUrl)
       .then((res) => {
         if (!cancelled && res?.exists && res.scene?.layers) {
           const normalized = normalizeScene(res.scene);
@@ -183,12 +183,15 @@ export default function App() {
 
     const unsub = subscribeWorkspaceWatch(bridgeUrl, {
       onConnected: (info) => {
-        // The scene on screen was loaded over HTTP: tell the bridge its pixels are measured too
-        receivedRevisionRef.current = Number(info?.revision) || 0;
-        committedRevisionRef.current = receivedRevisionRef.current;
-        setTimeout(() => {
-          if (!cancelled) postVisualBounds(bridgeUrl, liveVisualBoundsRef.current || {}, committedRevisionRef.current);
-        }, 900);
+        // The scene comes over HTTP: until it is on screen, the pixels measured are those of an empty canvas
+        loaded.then(() => {
+          if (cancelled || receivedRevisionRef.current > Number(info?.revision)) return;
+          receivedRevisionRef.current = Number(info?.revision) || 0;
+          committedRevisionRef.current = receivedRevisionRef.current;
+          setTimeout(() => {
+            if (!cancelled) postVisualBounds(bridgeUrl, liveVisualBoundsRef.current || {}, committedRevisionRef.current);
+          }, 900);
+        });
         if (Array.isArray(info?.recentActivity)) {
           setAgentActivity(info.recentActivity);
         }

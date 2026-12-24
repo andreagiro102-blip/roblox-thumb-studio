@@ -27,7 +27,7 @@ const tool = async (name, args = {}) => {
 };
 
 // Agents and saved prompts rely on these names: removing one is a breaking change
-const TOOLS = ['get_guide', 'list_catalog', 'get_scene', 'audit_scene', 'autofix_scene', 'add_image_file', 'add_model_file', 'generate_image', 'compose_scene', 'set_scene', 'clear_scene', 'set_format', 'add_layer', 'add_character', 'pose_character', 'update_layer', 'align_layer', 'remove_layer', 'reorder_layer', 'batch_edit', 'fetch_roblox_avatar', 'fetch_roblox_asset', 'fetch_roblox_game', 'snapshot', 'render_preview', 'export_thumbnail'];
+const TOOLS = ['create_cover', 'get_guide', 'list_catalog', 'get_scene', 'audit_scene', 'autofix_scene', 'add_image_file', 'add_model_file', 'generate_image', 'compose_scene', 'set_scene', 'clear_scene', 'set_format', 'add_layer', 'add_character', 'pose_character', 'update_layer', 'align_layer', 'remove_layer', 'reorder_layer', 'batch_edit', 'fetch_roblox_avatar', 'fetch_roblox_asset', 'fetch_roblox_game', 'snapshot', 'render_preview', 'export_thumbnail'];
 
 test('MCP exposes every documented tool with a description and a schema', async () => {
   const { tools } = await client.listTools();
@@ -67,7 +67,7 @@ test('CLI and MCP share the same scene', async () => {
 test('CLI explains mistakes and returns a failing exit code', async () => {
   const unknown = await cli(['frobnicate']);
   assert.equal(unknown.code, 1);
-  const offline = await cli(['status'], { ...bridge.env, BLOXTHUMB_BRIDGE_URL: 'http://127.0.0.1:47999' });
+  const offline = await cli(['status'], { ...bridge.env, BLOXTHUMB_BRIDGE_URL: 'http://127.0.0.1:47999', BLOXTHUMB_AUTOSTART: '0' });
   assert.equal(offline.code, 1);
   assert.match(offline.stderr, /not running.*npm start/);
 });

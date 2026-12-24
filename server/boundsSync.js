@@ -5,7 +5,8 @@
  * Every broadcast scene gets a revision; the browser reports which one it has measured.
  */
 export function createBoundsSync({ timeoutMs = 1500 } = {}) {
-  let revision = 0;
+  // The scene found on disk is revision 1: nobody has measured it yet
+  let revision = 1;
   let measured = 0;
   const waiters = new Set();
 
@@ -23,7 +24,7 @@ export function createBoundsSync({ timeoutMs = 1500 } = {}) {
       for (const w of [...waiters]) if (measured >= w.revision) w.done(true);
     },
     /** Resolves true when the current scene has been measured, false without a browser or on timeout. */
-    settled(hasBrowser) {
+    settled(hasBrowser, waitMs = timeoutMs) {
       if (measured >= revision) return Promise.resolve(true);
       if (!hasBrowser) return Promise.resolve(false);
       return new Promise((resolve) => {
@@ -35,7 +36,7 @@ export function createBoundsSync({ timeoutMs = 1500 } = {}) {
             resolve(ok);
           },
         };
-        const timer = setTimeout(() => waiter.done(false), timeoutMs);
+        const timer = setTimeout(() => waiter.done(false), waitMs);
         waiters.add(waiter);
       });
     },

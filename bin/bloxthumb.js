@@ -11,8 +11,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createEmptyScene } from '../shared/sceneCore.js';
+import { ensureInterface } from '../server/bridgeClient.js';
 import { configureMcpTarget, getMcpSetupStatus } from '../server/setupMcp.js';
 
 const __filename = fileURLToPath(import.meta.url);
@@ -110,15 +111,9 @@ async function runStart(flags) {
 
   if (!fs.existsSync(DIST_INDEX)) {
     console.log('[BloxThumb] Prima esecuzione: build dell\'interfaccia Web Studio in corso...');
-    const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const build = spawnSync(npmCmd, ['run', 'build'], {
-      cwd: ROOT_DIR,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
-    if (build.status !== 0) {
+    if (!ensureInterface({ stdio: 'inherit' })) {
       console.error('[BloxThumb] Build fallita. Esegui "npm install" prima di riprovare.');
-      process.exit(build.status || 1);
+      process.exit(1);
     }
   }
 

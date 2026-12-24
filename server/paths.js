@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const ROOT_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const VERSION = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'package.json'), 'utf8')).version;
 
 /** Scenes, projects, exports and caches. Point BLOXTHUMB_DATA_DIR elsewhere to keep them out of the repo. */
 export const DATA_DIR = process.env.BLOXTHUMB_DATA_DIR ? path.resolve(process.env.BLOXTHUMB_DATA_DIR) : ROOT_DIR;

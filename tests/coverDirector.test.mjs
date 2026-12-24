@@ -1,0 +1,62 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { directCover, splitTitle } from '../shared/coverDirector.js';
+import { WORLD_TYPES } from '../shared/sceneCore.js';
+import { analyzeSceneLayout } from '../shared/sceneAnalysis.js';
+
+const byId = (scene, id) => scene.layers.find((l) => l.id === id);
+
+test('the words of the concept choose scenery, action and company', () => {
+  const lava = directCover({ title: 'Volcano Escape', concept: 'obby where you run from rising lava' });
+  assert.equal(lava.choices.world, 'volcano');
+  assert.equal(lava.choices.hero.pose, 'running');
+  const horror = directCover({ title: 'Scuola Maledetta', concept: 'horror: scappi da un mostro nella scuola infestata' });
+  assert.equal(horror.choices.world, 'haunted-hall');
+  assert.deepEqual(horror.choices.creatures, ['monster']);
+  assert.equal(directCover({ title: 'Pet World', concept: 'collect and hatch rare pets' }).choices.creatures.length, 3);
+});
+
+test('what the caller decides wins', () => {
+  const { choices } = directCover({ title: 'X', concept: 'run from lava', world: 'snow', creatures: [], hero: { pose: 'wave', hat: 'crown' }, textStyle: 'cyber-ice' });
+  assert.equal(choices.world, 'snow');
+  assert.equal(choices.hero.pose, 'wave');
+  assert.equal(choices.hero.hat, 'crown');
+  assert.equal(choices.textStyle, 'cyber-ice');
+  assert.deepEqual(choices.creatures, []);
+});
+
+test('every world gives a cover without defects, on both sides and in every format', () => {
+  for (const { id } of WORLD_TYPES) {
+    for (const heroSide of ['right', 'left']) {
+      const { scene, notes } = directCover({ title: 'BOSS RAID', concept: 'x', world: id, heroSide, badge: 'NEW' });
+      const { issues } = analyzeSceneLayout(scene);
+      assert.deepEqual(issues.filter((i) => i.severity === 'error'), [], `${id} ${heroSide}`);
+      assert.deepEqual(notes, [], id);
+      const [title, hero] = [byId(scene, 'title'), byId(scene, 'hero')];
+      assert.equal(title.x < hero.x, heroSide === 'right');
+      assert.equal(scene.layers[0].type, 'world3d');
+      assert.equal(scene.layers.at(-1).type, 'text');
+    }
+  }
+  const icon = directCover({ title: 'BOSS RAID', concept: 'x', format: 'icon-1-1' }).scene;
+  assert.deepEqual([icon.width, icon.height], [512, 512]);
+});
+
+test('the same request gives the same cover', () => {
+  const ask = () => directCover({ title: 'Pet World', concept: 'pets', seed: 3 }).scene.layers.map(({ id, x, y, width, height }) => [id, x, y, width, height]);
+  assert.deepEqual(ask(), ask());
+});
+
+test('unknown names are reported with the valid ones', () => {
+  const { choices, notes } = directCover({ title: 'X', concept: 'y', world: 'qwertyuiop', creatures: ['zzzzzzzz'] });
+  assert.ok(WORLD_TYPES.some((w) => w.id === choices.world));
+  assert.match(notes.join('\n'), /qwertyuiop[\s\S]*volcano/);
+  assert.match(notes.join('\n'), /zzzzzzzz[\s\S]*dragon/);
+});
+
+test('titles break into lines of similar length', () => {
+  assert.equal(splitTitle('Volcano Escape'), 'Volcano\nEscape');
+  assert.equal(splitTitle('The Big Pet World'), 'The Big\nPet World');
+  assert.equal(splitTitle('OBBY'), 'OBBY');
+  assert.equal(splitTitle('A\nB C'), 'A\nB C');
+});

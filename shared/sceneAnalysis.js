@@ -10,7 +10,7 @@
  * pixel-accurate positioning, collision checks, safe-zone checks, and relative alignment.
  */
 
-import { isLabelLayer, isSubjectLayer, LABEL_SHAPES, PARTICLE_VFX, moveBelow } from './layerOrder.js';
+import { isBackdropLayer, isLabelLayer, isSubjectLayer, LABEL_SHAPES, PARTICLE_VFX, moveBelow } from './layerOrder.js';
 import { resolveLayerVisualBounds } from './visualBoundsEstimator.js';
 
 function clamp(v, min, max) {
@@ -34,12 +34,7 @@ function classifyZone(cxNorm, cyNorm, isFullBleed) {
 }
 
 function isFullBleedBackdropImage(layer, sceneW, sceneH) {
-  if (layer.type !== 'image') return false;
-  return (
-    (layer.objectFit === 'cover' || (!layer.robloxUser && !layer.robloxAssetId && !layer.robloxGameId)) &&
-    Number(layer.width) >= sceneW * 0.85 &&
-    Number(layer.height) >= sceneH * 0.85
-  );
+  return layer.type !== 'code' && isBackdropLayer(layer, sceneW, sceneH);
 }
 
 function luminance(hex) {
@@ -82,7 +77,9 @@ function subjectOverflow(vb, W, H) {
 function classifyRole(layer, sceneW, sceneH) {
   const fullBleedVfx = layer.type === 'vfx' && layer.width >= sceneW * 0.7 && layer.height >= sceneH * 0.7;
   if (isFullBleedBackdropImage(layer, sceneW, sceneH)) return 'backdrop-image';
+  if (layer.type === 'world3d') return 'backdrop-image';
   if (layer.type === 'rig3d') return 'character-3d';
+  if (layer.type === 'creature3d') return 'creature-3d';
   if (layer.type === 'model3d') return 'model-3d';
   if (layer.type === 'frame') return 'readability-frame';
   if (layer.type === 'vfx') return fullBleedVfx ? 'atmosphere-vfx' : 'focal-vfx';
@@ -109,7 +106,7 @@ function buildVisualAsciiGrid(visibleEntries, W, H, cols = 16, rows = 9) {
     if (entry.role === 'backdrop-image' || entry.role === 'readability-frame' || entry.role === 'atmosphere-vfx') return null;
     if (entry.layer.type === 'text') return 'T';
     if (entry.layer.type === 'badge') return 'B';
-    if (entry.layer.type === 'image' || entry.layer.type === 'rig3d') return 'H';
+    if (['image', 'rig3d', 'creature3d'].includes(entry.layer.type)) return 'H';
     if (entry.layer.type === 'model3d') return 'M';
     if (entry.layer.type === 'shape') return 'S';
     if (entry.layer.type === 'code') return 'C';
@@ -363,10 +360,9 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
   }
 
   const hasBackdrop =
-    visibleEntries.some((e) => e.role === 'backdrop-image' || (e.layer.type === 'code' && e.box.width >= W * 0.7 && e.box.height >= H * 0.7)) ||
-    Boolean(scene.background?.type === 'gradient' && scene.background?.gradient);
+    visibleEntries.some((e) => e.role === 'backdrop-image' || (e.layer.type === 'code' && e.box.width >= W * 0.7 && e.box.height >= H * 0.7));
   const hasHeroSubject = visibleEntries.some(
-    (e) => e.role === 'subject-hero' || e.role === 'character-3d' || e.role === 'model-3d' || e.role === 'custom-visual'
+    (e) => ['subject-hero', 'character-3d', 'creature-3d', 'model-3d'].includes(e.role) || (e.role === 'custom-visual' && !isBackdropLayer(e.layer, W, H))
   );
   const hasHeadline = visibleLayers.some((l) => l.type === 'text' && (l.text || '').trim().length > 0);
   const hasVfx = visibleLayers.some((l) => l.type === 'vfx');
@@ -385,6 +381,16 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       suggestion: 'Add a poseable 3D Roblox character (bloxthumb_add_character), import a Roblox avatar (bloxthumb_fetch_roblox_avatar), local image (bloxthumb_add_image_file), .GLB/.OBJ model, or bespoke SVG code layer.',
     });
   }
+  if (!hasBackdrop) {
+    score -= 12;
+    issues.push({
+      code: 'NO_BACKDROP',
+      severity: 'warning',
+      message: 'Nothing is behind the subject except a plain gradient.',
+      layerIds: [],
+      suggestion: 'Add a generated 3D world (bloxthumb_add_layer type "world3d"), a screenshot (bloxthumb_add_image_file asBackdrop:true), or start over with bloxthumb_create_cover.',
+    });
+  }
   if (!hasHeadline) {
     score -= 10;
     issues.push({
@@ -393,6 +399,35 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       message: 'No 3D headline text layer found.',
       layerIds: [],
       suggestion: 'Add a bold 2-4 word 3D text title so the thumbnail communicates the hook at Discover size.',
+    });
+  }
+
+  // On a Discover card the cover is about 300px wide: a small title or a small hero is simply not seen
+  const headline = visibleEntries.filter((e) => e.layer.type === 'text' && (e.layer.text || '').trim()).sort((a, b) => b.vb.width * b.vb.height - a.vb.width * a.vb.height);
+  const lettersArea = headline.reduce((sum, e) => sum + rectIntersect(e.vb, { x: 0, y: 0, width: W, height: H }), 0) / (W * H);
+  if (headline.length > 0 && aspect === '16:9' && lettersArea < 0.06) {
+    score -= 8;
+    issues.push({
+      code: 'TITLE_TOO_SMALL',
+      severity: 'warning',
+      message: `The lettering covers only ${Math.round(lettersArea * 100)}% of the cover: it disappears on a Discover card.`,
+      layerIds: [headline[0].layer.id],
+      suggestion: `Make "${headline[0].layer.id}" about ${Math.round(W * 0.46)}px wide and ${Math.round(H * 0.4)}px high, with a fontSize large enough to fill that box.`,
+    });
+  }
+  const people = visibleEntries.filter((e) => ['character-3d', 'subject-hero', 'model-3d', 'creature-3d'].includes(e.role));
+  const tallest = people.reduce((best, e) => {
+    const height = (Math.min(H, e.vb.bottom) - Math.max(0, e.vb.y)) / H;
+    return !best || height > best.height ? { height, layer: e.layer } : best;
+  }, null);
+  if (tallest && aspect === '16:9' && tallest.height < 0.62) {
+    score -= 8;
+    issues.push({
+      code: 'SUBJECT_TOO_SMALL',
+      severity: 'warning',
+      message: `The biggest subject, "${tallest.layer.name}" (${tallest.layer.id}), is only ${Math.round(tallest.height * 100)}% of the canvas height.`,
+      layerIds: [tallest.layer.id],
+      suggestion: `Scale "${tallest.layer.id}" up to 75-100% of the canvas height; its feet may leave the bottom edge.`,
     });
   }
 
@@ -510,7 +545,7 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       }
     }
 
-    if (Array.isArray(vb.cutSides) && vb.cutSides.length > 0 && ['text', 'rig3d', 'model3d'].includes(l.type)) {
+    if (Array.isArray(vb.cutSides) && vb.cutSides.length > 0 && ['text', 'rig3d', 'creature3d', 'model3d'].includes(l.type)) {
       score -= 14;
       issues.push({
         code: 'LAYER_CONTENT_CUT',
@@ -521,7 +556,7 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       });
     }
 
-    if (role === 'subject-hero' || role === 'character-3d' || role === 'model-3d') {
+    if (['subject-hero', 'character-3d', 'creature-3d', 'model-3d'].includes(role)) {
       const over = subjectOverflow(vb, W, H);
       // Half-length framing (cut at the bottom) is a normal choice; a sliced head, arm or prop is not
       const sides = [
@@ -541,20 +576,18 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
           suggestion: `Move "${l.id}" inside the frame, lower its zoom, or pick a pose/prop that fits.`,
         });
       }
-      const visibleH = Math.min(H, vb.bottom) - Math.max(0, vb.y);
-      if (visibleH < H * 0.34 && visibleEntries.filter((e) => e.role === role).length === 1) {
-        score -= 6;
-        issues.push({
-          code: 'SUBJECT_TOO_SMALL',
-          severity: 'warning',
-          message: `Subject "${l.name}" (${l.id}) is only ${Math.round((visibleH / H) * 100)}% of the canvas height and will vanish on a small Discover card.`,
-          layerIds: [l.id],
-          suggestion: `Scale "${l.id}" up to at least 55% of the canvas height.`,
-        });
-      }
     }
 
-    if (l.type === 'rig3d' && Number.isFinite(vb.faceVisible) && vb.faceVisible < 0.5) {
+    if (['rig3d', 'creature3d'].includes(l.type) && Number.isFinite(vb.faceVisible) && vb.faceVisible < 0.12) {
+      score -= 30;
+      issues.push({
+        code: 'BACK_TO_VIEWER',
+        severity: 'error',
+        message: `"${l.name}" (${l.id}) turns its back or fully hides its face (yaw ${Number(l.yaw ?? 0).toFixed(2)} rad).`,
+        layerIds: [l.id],
+        suggestion: `Set yaw between -0.6 and 0.6 on "${l.id}" (radians, 0 = facing the viewer) and headYaw near 0.`,
+      });
+    } else if (l.type === 'rig3d' && Number.isFinite(vb.faceVisible) && vb.faceVisible < 0.5) {
       score -= 10;
       issues.push({
         code: 'FACE_HIDDEN',
@@ -636,7 +669,7 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
   const textAndBadge = visibleEntries.filter(
     (e) => e.layer.type === 'text' || e.layer.type === 'badge' || (e.layer.type === 'shape' && LABEL_SHAPES.has(e.layer.shapeType))
   );
-  const heroSubjects = visibleEntries.filter((e) => e.role === 'subject-hero' || e.role === 'model-3d' || e.role === 'character-3d');
+  const heroSubjects = visibleEntries.filter((e) => ['subject-hero', 'model-3d', 'character-3d', 'creature-3d'].includes(e.role));
 
   for (const t of textAndBadge) {
     const tArea = Math.max(1, t.vb.width * t.vb.height);
@@ -823,7 +856,7 @@ function applyMechanicalFixes(scene, liveVisualBounds, audit) {
 
   // 2c. Bring a sliced subject back into the frame when it fits
   for (const l of next.layers) {
-    if (l.visible === false || l.locked || !['rig3d', 'model3d', 'image'].includes(l.type) || isFullBleedBackdropImage(l, W, H)) continue;
+    if (l.visible === false || l.locked || !['rig3d', 'creature3d', 'model3d', 'image'].includes(l.type) || isFullBleedBackdropImage(l, W, H)) continue;
     const vb = resolveLayerVisualBounds(l, liveVisualBounds);
     if (vb.source !== 'pixel') continue;
     const over = subjectOverflow(vb, W, H);

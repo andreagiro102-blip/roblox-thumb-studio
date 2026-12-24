@@ -23,7 +23,7 @@ export async function startBridge({ env: extraEnv = {}, args = [] } = {}) {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), 'bloxthumb-test-'));
   const port = await freePort();
   const url = `http://127.0.0.1:${port}`;
-  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', BLOXTHUMB_DATA_DIR: dataDir, BLOXTHUMB_BRIDGE_URL: url, ...extraEnv };
+  const env = { ...process.env, PORT: String(port), HOST: '127.0.0.1', BLOXTHUMB_DATA_DIR: dataDir, BLOXTHUMB_BRIDGE_URL: url, BLOXTHUMB_HEADLESS: '0', ...extraEnv };
   const child = spawn(process.execPath, ['server/index.js', ...args], { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
   let log = '';
   child.stdout.on('data', (d) => (log += d));
