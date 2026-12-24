@@ -1,0 +1,118 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>World and creature gallery</title>
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }
+</script>
+<style>
+  body { margin: 0; background: #14161d; display: flex; flex-wrap: wrap; gap: 6px; font: 12px monospace; color: #fff; }
+  figure { margin: 0; position: relative; overflow: hidden; }
+  figcaption { position: absolute; left: 4px; top: 4px; background: #000a; padding: 2px 5px; }
+</style>
+<!--
+  Contact sheet drawn by the real engine, to judge the scenery by eye. Query:
+  worlds=a,b | creatures=a,b | rigs={json list}   seeds=1,2  focus=right,left  time=auto,night  w=1920 h=1080
+  show=0.33 (size on the page)  hero=1 (character in front)  title=1  label=0
+-->
+<script type="module">
+  import { renderCharacterToCanvas } from '/src/engine/characterCanvas.js';
+  import { renderWorldToLayerCanvas } from '/src/engine/worldCanvas.js';
+  import { renderProTextToCanvas } from '/src/engine/ProTextEngine.js';
+  import { createDefaultLayer } from '/shared/sceneCore.js';
+  import { bleedDrawRect, getCanvasBleed } from '/shared/layerBleed.js';
+  import { CREATURE_TYPES, WORLD_TYPES } from '/shared/worldCatalog.js';
+
+  const q = new URLSearchParams(location.search);
+  const list = (name, fallback) => (q.get(name) || fallback).split(',').filter(Boolean);
+  const num = (name, fallback) => Number(q.get(name) ?? fallback);
+  const W = num('w', 1920);
+  const H = num('h', 1080);
+  const show = num('show', 0.33);
+  const newCanvas = (w = 64, h = 64) => Object.assign(document.createElement('canvas'), { width: w, height: h });
+
+  function place(ctx, layer, render) {
+    const c = newCanvas();
+    render(c, newCanvas(), layer);
+    const d = bleedDrawRect(getCanvasBleed(c), layer.width, layer.height);
+    ctx.drawImage(c, layer.x + d.x, layer.y + d.y, d.width, d.height);
+  }
+
+  function add(canvas, text) {
+    const fig = document.createElement('figure');
+    // crop=x,y,w,h,zoom looks closely at a detail
+    const crop = list('crop', '').map(Number);
+    if (crop.length === 5) {
+      const [x, y, w, h, zoom] = crop;
+      const part = newCanvas(w * zoom, h * zoom);
+      const ctx = part.getContext('2d');
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(canvas, x, y, w, h, 0, 0, w * zoom, h * zoom);
+      canvas = part;
+    }
+    canvas.style.cssText = `display:block;width:${Math.round(canvas.width * (crop.length ? 1 : show))}px`;
+    fig.append(canvas);
+    if (q.get('label') !== '0') fig.append(Object.assign(document.createElement('figcaption'), { textContent: text }));
+    document.body.append(fig);
+  }
+
+  const hero = (focus) => {
+    const s = Math.min(W / 1920, H / 1080) * (W < H ? 1.35 : 1);
+    const width = 820 * s;
+    const height = 980 * s;
+    const cx = W * (focus === 'left' ? 0.26 : focus === 'center' ? 0.5 : 0.745);
+    return createDefaultLayer('rig3d', {
+      x: cx - width / 2, y: H - height * 1.02, width, height, pose: q.get('pose') || 'hero-idle', hat: q.get('hat') || 'hair-spiky', rightProp: q.get('prop') || 'none', expression: 'excited',
+      strokeWidth: 7 * s, rimLightSize: 18 * s,
+    });
+  };
+
+  const worlds = q.get('worlds') === 'all' ? WORLD_TYPES.map((w) => w.id) : list('worlds', '');
+  for (const world of worlds) {
+    for (const focus of list('focus', 'right')) {
+      for (const time of list('time', 'auto')) {
+        for (const seed of list('seeds', '7')) {
+          const canvas = newCanvas(W, H);
+          const t = performance.now();
+          const layer = createDefaultLayer('world3d', { world, seed: Number(seed), focus, time, width: W, height: H, blur: num('blur', 0.35) });
+          renderWorldToLayerCanvas(canvas, layer);
+          canvas.getContext('2d').getImageData(0, 0, 1, 1);
+          const ms = Math.round(performance.now() - t);
+          const ctx = canvas.getContext('2d');
+          if (q.get('hero')) place(ctx, hero(focus), renderCharacterToCanvas);
+          if (q.get('title')) {
+            place(ctx, createDefaultLayer('text', { text: 'EPIC\n[BATTLE]', x: focus === 'left' ? W * 0.46 : W * 0.03, y: H * 0.22, width: W * 0.5, height: H * 0.5, fontSize: 230 * (W / 1920) }), (c, _raw, l) => renderProTextToCanvas(c, l));
+          }
+          add(canvas, `${world} s${seed} ${focus} ${time} ${ms}ms`);
+          console.log(`${world} s${seed}: ${ms}ms`);
+        }
+      }
+    }
+  }
+
+  const creatures = q.get('creatures') === 'all' ? CREATURE_TYPES.map((c) => c.id) : list('creatures', '');
+  const drawSubject = (layer, render, text) => {
+    const c = newCanvas();
+    render(c, newCanvas(), layer);
+    const out = newCanvas(c.width, c.height);
+    const ctx = out.getContext('2d');
+    ctx.fillStyle = q.get('bg') || '#5b6a86';
+    ctx.fillRect(0, 0, c.width, c.height);
+    ctx.drawImage(c, 0, 0);
+    add(out, text);
+  };
+  if (creatures.length) {
+    const { renderCreatureToCanvas } = await import('/src/engine/creatureCanvas.js');
+    for (const creature of creatures) {
+      for (const expression of list('expressions', 'default')) {
+        for (const yaw of list('yaw', '-0.4')) {
+          const layer = createDefaultLayer('creature3d', { creature, yaw: Number(yaw), width: W, height: H, ...(expression === 'default' ? {} : { expression }) });
+          drawSubject(layer, renderCreatureToCanvas, `${creature} ${expression}`);
+        }
+      }
+    }
+  }
+  for (const props of JSON.parse(q.get('rigs') || '[]')) {
+    drawSubject(createDefaultLayer('rig3d', { width: W, height: H, ...props }), renderCharacterToCanvas, Object.values(props).join(' '));
+  }
+  document.title = 'done';
+</script>

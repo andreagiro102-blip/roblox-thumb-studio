@@ -53,10 +53,14 @@ export function measureFaceVisibility(face, root, camera) {
   });
   const ray = new THREE.Raycaster();
   let seen = 0;
-  for (const [angle, y] of FACE_SAMPLES) {
+  // A face can bring its own sample points (flat faces of the creatures); the default is the curved head
+  const samples = face.userData.samples || FACE_SAMPLES.map(([angle, y]) => {
     const normal = new THREE.Vector3(Math.sin(angle), 0, Math.cos(angle));
-    const point = face.localToWorld(normal.clone().multiplyScalar(0.6).setY(y));
-    normal.transformDirection(face.matrixWorld);
+    return { point: normal.clone().multiplyScalar(0.6).setY(y), normal };
+  });
+  for (const sample of samples) {
+    const point = face.localToWorld(sample.point.clone());
+    const normal = sample.normal.clone().transformDirection(face.matrixWorld);
     const toPoint = point.clone().sub(eye);
     const distance = toPoint.length();
     toPoint.normalize();
@@ -65,7 +69,7 @@ export function measureFaceVisibility(face, root, camera) {
     ray.far = distance - 0.02;
     if (ray.intersectObjects(blockers, false).length === 0) seen++;
   }
-  return seen / FACE_SAMPLES.length;
+  return seen / samples.length;
 }
 
 /**
