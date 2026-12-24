@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { directCover, splitTitle } from '../shared/coverDirector.js';
 import { WORLD_TYPES } from '../shared/sceneCore.js';
+import { cleanLayerProps } from '../shared/layerInput.js';
 import { analyzeSceneLayout } from '../shared/sceneAnalysis.js';
 
 const byId = (scene, id) => scene.layers.find((l) => l.id === id);
@@ -84,4 +85,21 @@ test('the hero asked for wins over the default look, aliases included', () => {
 test('a pointing hero is never mirrored', () => {
   const { scene } = directCover({ title: 'Pizza Shop', heroSide: 'left', hero: { pose: 'point-right' } });
   assert.ok(!scene.layers.find((l) => l.id === 'hero').flipX);
+});
+
+test('the place decides the scenery before the kind of game', () => {
+  const world = (title, concept) => directCover({ title, concept }).choices.world;
+  assert.equal(world('Pizza Tycoon', 'build your pizzeria and get rich'), 'shop-street');
+  assert.equal(world('Ice Climb', 'climb the snow mountain'), 'snow');
+  assert.equal(world('Candy Rush', 'race in the candy land'), 'candy');
+  assert.equal(world('Mega Tycoon', ''), 'factory');
+});
+
+test('every default hero wears and holds things that exist', () => {
+  for (const { id } of WORLD_TYPES) {
+    const hero = byId(directCover({ title: 'A B', concept: 'q', world: id }).scene, 'hero');
+    const { notes } = cleanLayerProps('rig3d', hero);
+    assert.deepEqual(notes, [], id);
+    if (hero.pose === 'hero-slash') assert.notEqual(hero.rightProp, 'none', id);
+  }
 });
