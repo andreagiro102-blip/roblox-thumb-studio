@@ -97,6 +97,8 @@ export default function App() {
   const historyIndexRef = useRef(historyIndex);
   historyIndexRef.current = historyIndex;
   const saveTimerRef = useRef(null);
+  /** Number of the last edit, and of the last one the bridge has: they differ while something is unsaved. */
+  const editsRef = useRef({ made: 0, saved: 0 });
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -106,9 +108,18 @@ export default function App() {
   const persistWorkspace = useCallback(
     (nextScene) => {
       if (!bridgeOnline) return;
+      const edit = ++editsRef.current.made;
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
-        saveActiveWorkspace(bridgeUrl, nextScene).catch(() => {});
+        saveActiveWorkspace(bridgeUrl, nextScene)
+          .then(({ revision }) => {
+            editsRef.current.saved = Math.max(editsRef.current.saved, edit);
+            // The bridge renumbers the scene when it passes this edit on to its hidden page
+            if (editsRef.current.made !== edit || !(revision > receivedRevisionRef.current)) return;
+            receivedRevisionRef.current = revision;
+            committedRevisionRef.current = revision;
+          })
+          .catch(() => {});
       }, 380);
     },
     [bridgeOnline, bridgeUrl]
@@ -196,7 +207,13 @@ export default function App() {
           ? fetchActiveWorkspace(bridgeUrl).then((res) => {
               const latest = normalizeScene(res?.scene);
               if (cancelled || !latest || JSON.stringify(latest) === JSON.stringify(sceneRef.current)) return;
+              const mine = sceneRef.current;
+              const unsaved = editsRef.current.made > editsRef.current.saved;
               commitScene(latest, { saveDisk: false });
+              if (!unsaved) return;
+              // Edited while the bridge was away: the user's work stays, the other version is one undo behind
+              setTimeout(() => !cancelled && commitScene(mine), 50);
+              showToast('Modifiche recuperate. Annulla per vedere la versione salvata');
             })
           : loaded;
         onScreen.catch(() => {}).then(() => {
@@ -410,9 +427,10 @@ export default function App() {
   const handleCreateCover = useCallback(
     (spec) => {
       const { width, height } = sceneRef.current;
-      const preset = PRESETS.find((p) => p.width === width && p.height === height);
-      const { scene: cover } = directCover({ ...spec, format: preset?.id });
-      commitScene(cover);
+      const shape = (p) => Math.abs(Math.log(p.width / p.height / (width / height)));
+      const preset = PRESETS.find((p) => p.width === width && p.height === height) || [...PRESETS].sort((a, b) => shape(a) - shape(b))[0];
+      const { scene: cover } = directCover({ ...spec, format: preset.id });
+      commitScene(cover.width === width && cover.height === height ? cover : reflowSceneToSize(cover, width, height));
       setSelectedId(null);
       setZoomMode('fit');
       showToast('Copertina creata: ogni pezzo si può cambiare');

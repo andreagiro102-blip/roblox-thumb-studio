@@ -523,6 +523,7 @@ app.post('/api/workspace/active', (req, res) => {
     ok: true,
     path: 'thumbnails/active.scene.json',
     bytes: Buffer.byteLength(JSON.stringify(saved), 'utf8'),
+    revision: boundsSync.current(),
   });
 });
 

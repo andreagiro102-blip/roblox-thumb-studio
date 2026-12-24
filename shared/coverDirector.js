@@ -201,7 +201,11 @@ export function directCover(input = {}) {
   const mirror = spec.heroSide === 'left';
   const seed = Number.isFinite(Number(spec.seed)) ? Math.round(Number(spec.seed)) : 7;
 
-  const creatures = pickCreatures(spec, brief, worldId, notes);
+  // Two pursuers would stand in the same place, one inside the other
+  const looms = (id) => id === 'golem' || CREATURE_TYPES.find((c) => c.id === id).scary;
+  const picked = pickCreatures(spec, brief, worldId, notes);
+  const creatures = picked.filter((id, i) => !looms(id) || picked.findIndex(looms) === i);
+  if (creatures.length < picked.length) notes.push(`Only one big creature fits behind the hero: kept "${creatures.find(looms)}". Add others with add_layer.`);
   const chased = creatures.some((id) => CREATURE_TYPES.find((c) => c.id === id).scary || id === 'golem');
 
   const scene = createEmptyScene(W, H, spec.name || spec.title || 'Copertina Roblox');

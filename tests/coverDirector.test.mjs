@@ -111,3 +111,9 @@ test('a huge title is cut, not computed', () => {
   assert.ok(performance.now() - start < 500);
   assert.match(notes.join(), /cut at/);
 });
+
+test('two pursuers never share the same place', () => {
+  const { choices, notes } = directCover({ title: 'Ghost Town', creatures: ['ghost', 'monster', 'golem'] });
+  assert.deepEqual(choices.creatures, ['ghost']);
+  assert.match(notes.join(), /Only one big creature/);
+});

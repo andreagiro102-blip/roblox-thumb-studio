@@ -218,6 +218,10 @@ export function cleanLayerProps(type, input = {}) {
       for (const [key, value] of Object.entries(look)) props[key] ??= value;
     } else notes.push(`Unknown text style "${styleId}". Valid: ${ids(TEXT_STYLE_PRESETS).join(', ')}.`);
   }
+  if (type === 'world3d' && props.palette !== undefined && !(Array.isArray(props.palette) && props.palette.every((c) => /^#[0-9a-f]{3,8}$/i.test(c)))) {
+    delete props.palette;
+    notes.push('palette must be a list of hex colors [sky, horizon, ground, blocks, light]: ignored.');
+  }
   if (type === 'rig3d' && props.joints) props.joints = cleanJoints(props.joints, notes);
 
   for (const [key, options] of Object.entries(ENUMS[type] || {})) {

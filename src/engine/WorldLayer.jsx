@@ -4,7 +4,7 @@ import { renderWorldToLayerCanvas } from './worldCanvas.js';
 /** Generated 3D scenery (`world3d`). Redrawn only when something visible changes, never while it is moved. */
 export function WorldLayer({ layer }) {
   const canvasRef = useRef(null);
-  const paletteKey = (layer.palette || []).join();
+  const paletteKey = Array.isArray(layer.palette) ? layer.palette.join() : '';
 
   useEffect(() => {
     if (canvasRef.current) renderWorldToLayerCanvas(canvasRef.current, layer);

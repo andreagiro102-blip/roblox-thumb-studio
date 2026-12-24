@@ -70,3 +70,11 @@ test('label on a badge, colors with a style, private notes and joints', () => {
   assert.deepEqual(rig.props.joints, { headYaw: 180 });
   assert.equal(rig.notes.length, 2);
 });
+
+test('a palette that is not a list of colors never reaches the page', () => {
+  for (const palette of ['#ff0000', { sky: '#ff0000' }, ['red']]) {
+    const { props, notes } = cleanLayerProps('world3d', { palette });
+    assert.equal(props.palette, undefined);
+    assert.match(notes.join(), /palette/);
+  }
+});

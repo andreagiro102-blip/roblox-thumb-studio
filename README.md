@@ -94,6 +94,7 @@ node cli.js export --name icona
 | Variabile | Serve a |
 | :--- | :--- |
 | `PORT` / `HOST` | Porta e indirizzo (predefiniti `3847` e `127.0.0.1`) |
+| `BLOXTHUMB_BRIDGE_URL` | Indirizzo dello studio per MCP e riga di comando. Se cambi `PORT` in un solo terminale, qui va lo stesso numero |
 | `BLOXTHUMB_DATA_DIR` | Cartella di progetti, immagini caricate ed esportazioni |
 | `BLOXTHUMB_CHROME` | Programma da usare come Chrome nascosto |
 | `BLOXTHUMB_HEADLESS=0` | Non aprire mai il Chrome nascosto |

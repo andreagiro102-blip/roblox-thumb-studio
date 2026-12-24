@@ -1386,6 +1386,7 @@ export function normalizeScene(raw, fallbackWidth = 1920, fallbackHeight = 1080)
             id: l.id || uid(type || `l${idx}`),
             shadow: { ...defaults.shadow, ...(l.shadow || {}) },
             ...(type === 'rig3d' ? { joints: resolveCharacterPoseJoints(l.pose || defaults.pose, l.joints) } : {}),
+            ...(type === 'world3d' && !Array.isArray(l.palette) ? { palette: defaults.palette } : {}),
           };
         })
     : [];

@@ -528,7 +528,7 @@ async function main() {
         format: flags.format || 'png',
         pixelRatio: flags.ratio ? Number(flags.ratio) : 0.65,
         withGuides: Boolean(flags.guides),
-        outPath: flags.out || '',
+        outPath: flags.out ? path.resolve(flags.out) : '',
         agentName: AGENT_NAME,
       },
     });

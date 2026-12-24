@@ -5,7 +5,7 @@ import path from 'node:path';
 import { isLoopbackHost, tokenHeaders } from './accessToken.js';
 import { ROOT_DIR } from './paths.js';
 
-export const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
+export const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || `http://127.0.0.1:${process.env.PORT || 3847}`).replace(/\/$/, '');
 const START_MS = 20000;
 let starting = null;
 
