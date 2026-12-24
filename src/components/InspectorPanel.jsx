@@ -22,6 +22,7 @@ import { resolveApiUrl } from '../services/bridgeApi';
 import { TypographyDesigner } from './TypographyDesigner';
 import { LightingGradePanel } from './LightingGradePanel';
 import { CharacterPosePanel } from './CharacterPosePanel';
+import { CreaturePanel, WorldPanel } from './WorldCreaturePanels';
 
 function NumInput({ label, value, onChange, step = 1, min, max }) {
   return (
@@ -252,6 +253,10 @@ export function InspectorPanel({
       {layer.type === 'rig3d' && (
         <CharacterPosePanel layer={layer} bridgeUrl={bridgeUrl} onUpdate={(patch) => upd(patch)} />
       )}
+
+      {/* ---- GENERATED 3D WORLD AND CREATURES ---- */}
+      {layer.type === 'world3d' && <WorldPanel layer={layer} onUpdate={(patch) => upd(patch)} />}
+      {layer.type === 'creature3d' && <CreaturePanel layer={layer} onUpdate={(patch) => upd(patch)} />}
 
       {/* ---- EXTERNAL 3D MODEL (.GLB / .OBJ) INSPECTOR ---- */}
       {(layer.type === 'model3d' || layer.type === 'prop3d') && (

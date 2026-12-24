@@ -8,8 +8,10 @@ import {
   FilePlus2,
   Gem,
   Grid,
+  Mountain,
   Package,
   Palette,
+  PawPrint,
   Save,
   Search,
   Sparkles,
@@ -20,6 +22,7 @@ import {
   ICONIC_ROBLOX_ASSETS,
   PRESETS,
 } from '../engine/sceneSchema';
+import { CREATURE_TYPES, WORLD_TYPES } from '../../shared/worldCatalog.js';
 
 export function CommandPalette({
   open,
@@ -160,6 +163,27 @@ export function CommandPalette({
         run: () => onAddLayer?.('model3d', { name: '3D Model (.GLB/.OBJ)' }),
       },
     ];
+
+    for (const w of WORLD_TYPES) {
+      list.push({
+        id: `world-${w.id}`,
+        group: 'Mondi 3D',
+        label: `+ Mondo: ${w.label}`,
+        sub: 'Sfondo 3D generato, con il posto per il personaggio',
+        icon: Mountain,
+        run: () => onAddLayer?.('world3d', { world: w.id, name: `Mondo · ${w.label}` }),
+      });
+    }
+    for (const c of CREATURE_TYPES) {
+      list.push({
+        id: `creature-${c.id}`,
+        group: 'Creature 3D',
+        label: `+ Creatura: ${c.label}`,
+        sub: c.scary ? 'Per copertine horror' : 'Animale, compagno o boss',
+        icon: PawPrint,
+        run: () => onAddLayer?.('creature3d', { creature: c.id }),
+      });
+    }
 
     // Iconic Roblox Catalog UGC Assets
     for (const a of ICONIC_ROBLOX_ASSETS) {

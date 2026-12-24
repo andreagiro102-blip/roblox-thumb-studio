@@ -18,6 +18,8 @@ import {
   Layers,
   LayoutGrid,
   Lock,
+  Mountain,
+  PawPrint,
   Save,
   Search,
   Shapes,
@@ -42,6 +44,8 @@ import { InspectorPanel } from './InspectorPanel';
 
 const LAYER_ICONS = {
   rig3d: User,
+  world3d: Mountain,
+  creature3d: PawPrint,
   model3d: Cuboid,
   image: ImageIcon,
   text: Type,
@@ -231,9 +235,15 @@ export function LayersSidebar({
 
       {activeTab === 'layers' && (
         <>
-          <div className="add-layer-strip cols-4">
+          <div className="add-layer-strip cols-5">
             <button className="add-layer-btn" onClick={() => onAddLayer('rig3d')} title="Personaggio 3D Posabile con giunti e pose">
               <User size={13} /> Omino 3D
+            </button>
+            <button className="add-layer-btn" onClick={() => onAddLayer('world3d')} title="Scenario 3D generato: vulcano, prato, città, spazio...">
+              <Mountain size={13} /> Mondo
+            </button>
+            <button className="add-layer-btn" onClick={() => onAddLayer('creature3d')} title="Animale, mostro o boss 3D">
+              <PawPrint size={13} /> Creatura
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('text')}>
               <Type size={13} /> Testo
