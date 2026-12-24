@@ -43,11 +43,17 @@ function wordsOf(text) {
   return ` ${String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, ' ')} `;
 }
 
-/** Ids whose keywords appear in the text, best match first. Later words in the list weigh the same. */
+/** They name a kind of game, not a place: a "pizza tycoon" happens in the pizzeria. */
+const GENRE_WORDS = new Set([
+  'tycoon', 'simulator', 'simulatore', 'build', 'costruisci', 'idle', 'clicker', 'adventure', 'avventura', 'survival', 'sopravvivenza', 'roleplay', 'explore',
+  'money', 'soldi', 'rich', 'ricco', 'battle', 'battaglia', 'fight', 'lotta', 'hero', 'legend', 'legends', 'cute', 'jump', 'climb', 'salto', 'race', 'racing', 'gara', 'corsa',
+]);
+
+/** Ids whose keywords appear in the text, best match first. */
 export function rankByKeywords(list, text) {
   const words = wordsOf(text);
   return list
-    .map((item, order) => ({ id: item.id, order, hits: item.keywords.filter((k) => words.includes(` ${k} `)).length }))
+    .map((item, order) => ({ id: item.id, order, hits: item.keywords.filter((k) => words.includes(` ${k} `)).reduce((sum, k) => sum + (GENRE_WORDS.has(k) ? 0.2 : 1), 0) }))
     .filter((m) => m.hits > 0)
     .sort((a, b) => b.hits - a.hits || a.order - b.order)
     .map((m) => m.id);

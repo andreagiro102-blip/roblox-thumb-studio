@@ -66,6 +66,7 @@ test('titles break into lines of similar length', () => {
   assert.equal(splitTitle('Volcano Escape'), 'Volcano\nEscape');
   assert.equal(splitTitle('The Big Pet World'), 'The Big\nPet World');
   assert.equal(splitTitle('OBBY'), 'OBBY');
+  assert.equal(splitTitle('The Strongest Battlegrounds Simulator'), 'The Strongest\nBattlegrounds\nSimulator');
   assert.equal(splitTitle('A\nB C'), 'A\nB C');
 });
 

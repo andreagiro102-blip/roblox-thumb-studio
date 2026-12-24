@@ -604,7 +604,7 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
         (e) =>
           e.idx > idx &&
           isLabelLayer(e.layer) &&
-          samples.filter((s) => s.x >= e.vb.x && s.x <= e.vb.right && s.y >= e.vb.y && s.y <= e.vb.bottom).length >= 3
+          samples.filter((s) => s.x >= e.vb.x && s.x <= e.vb.right && s.y >= e.vb.y && s.y <= e.vb.bottom).length >= 5
       );
       if (!label) continue;
       score -= 5;
