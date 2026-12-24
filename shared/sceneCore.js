@@ -1,5 +1,9 @@
 import { planSquareIcon } from './iconReflow.js';
 import { isSubjectLayer, moveBelow } from './layerOrder.js';
+import { CREATURE_TYPES, WORLD_TIMES, WORLD_TYPES } from './worldCatalog.js';
+
+export { CREATURE_TYPES, WORLD_TIMES, WORLD_TYPES };
+
 export const PRESETS = [
   { id: 'thumb-16-9', label: 'Thumbnail 16:9', shortLabel: '1920×1080', width: 1920, height: 1080 },
   { id: 'icon-1-1', label: 'Game Icon 1:1', shortLabel: '512×512', width: 512, height: 512 },
@@ -175,6 +179,34 @@ export const LAYER_FIELD_GUIDE = {
       'bloomStrength (0..1.4)',
       'rimLightColor',
       'rimLight2Color',
+      'rimLightSize (0..56)',
+      'strokeWidth (0..18)',
+      'strokeColor',
+    ],
+  },
+  world3d: {
+    purpose:
+      'Generated 3D Roblox-style scenery that fills the canvas (put it at the bottom). Every seed gives a different arrangement; the side where the hero stands is kept clear.',
+    keyProps: [
+      `world (${WORLD_TYPES.map((w) => w.id).join('|')})`,
+      `time (${WORLD_TIMES.join('|')})`,
+      'seed (any integer: another arrangement of the same world)',
+      'focus (left|right|center: where the hero stands)',
+      'palette ([sky top, sky bottom, ground, blocks, accent] hex colours, optional)',
+      'blur (0..1 depth of field)',
+    ],
+  },
+  creature3d: {
+    purpose: 'Blocky 3D creature: pet, companion, monster or boss, with outline and glow like the character.',
+    keyProps: [
+      `creature (${CREATURE_TYPES.map((c) => c.id).join('|')})`,
+      'bodyColor',
+      'accentColor',
+      'expression (happy|angry|shocked)',
+      'yaw (radians, 0 = facing the viewer)',
+      'pitch',
+      'zoom (0.55..2.2)',
+      'rimLightColor',
       'rimLightSize (0..56)',
       'strokeWidth (0..18)',
       'strokeColor',
@@ -1045,6 +1077,55 @@ export function createDefaultLayer(type, overrides = {}) {
     };
   }
 
+  if (normalizedType === 'world3d') {
+    return {
+      ...base,
+      name: 'Mondo 3D',
+      x: 0,
+      y: 0,
+      width: 1920,
+      height: 1080,
+      world: 'meadow',
+      time: 'auto',
+      seed: 7,
+      focus: 'right',
+      palette: null,
+      blur: 0.35,
+      ...overrides,
+      type: 'world3d',
+    };
+  }
+
+  if (normalizedType === 'creature3d') {
+    const kind = CREATURE_TYPES.find((c) => c.id === overrides.creature) || CREATURE_TYPES[0];
+    return {
+      ...base,
+      name: `Creatura · ${kind.label}`,
+      x: 1180,
+      y: 480,
+      width: 520,
+      height: 520,
+      creature: kind.id,
+      bodyColor: kind.body,
+      accentColor: kind.accent,
+      expression: kind.scary ? 'angry' : 'happy',
+      yaw: -0.4,
+      pitch: 0.08,
+      roll: 0,
+      zoom: 1,
+      exposure: 1.06,
+      bloomStrength: 0.16,
+      rimLightColor: '#38e8ff',
+      rimLight2Color: '#facc15',
+      rimLightSize: 16,
+      strokeWidth: 6,
+      strokeColor: '#ffffff',
+      shadow: { enabled: true, color: 'rgba(0,0,0,0.72)', blur: 28, offsetX: 0, offsetY: 16 },
+      ...overrides,
+      type: 'creature3d',
+    };
+  }
+
   if (normalizedType === 'model3d') {
     return {
       ...base,
@@ -1289,7 +1370,7 @@ export function normalizeScene(raw, fallbackWidth = 1920, fallbackHeight = 1080)
         })
         .map((l, idx) => {
           const type = l.type === 'prop3d' ? 'model3d' : l.type || 'text';
-          const defaults = createDefaultLayer(type, type === 'rig3d' ? { pose: l.pose, joints: l.joints } : {});
+          const defaults = createDefaultLayer(type, type === 'rig3d' ? { pose: l.pose, joints: l.joints } : type === 'creature3d' ? { creature: l.creature } : {});
           return {
             ...defaults,
             ...l,
@@ -1415,6 +1496,7 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
 
     const isFullBleed =
       layer.type === 'frame' ||
+      layer.type === 'world3d' ||
       (layer.type === 'image' && layer.objectFit === 'cover' && lw >= oldW * 0.85 && lh >= oldH * 0.85) ||
       (layer.type === 'vfx' && lw >= oldW * 0.72 && lh >= oldH * 0.72);
 
@@ -1500,7 +1582,7 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
         nextCy = newH * 0.52;
       }
     } else if (isWideToSquare) {
-      if (layer.type === 'image' || layer.type === 'model3d' || layer.type === 'rig3d') {
+      if (layer.type === 'image' || layer.type === 'model3d' || ['rig3d', 'creature3d'].includes(layer.type)) {
         nextCx = clamp(cxNorm, 0.28, 0.72) * newW;
         nextCy = clamp(cyNorm, 0.26, 0.72) * newH;
       } else {
@@ -1512,8 +1594,8 @@ export function reflowSceneToSize(scene, nextWidth, nextHeight) {
     let x = Math.round(nextCx - w / 2);
     let y = Math.round(nextCy - h / 2);
 
-    const allowBleedX = layer.type === 'image' || layer.type === 'model3d' || layer.type === 'rig3d' || layer.type === 'vfx' ? Math.round(w * 0.18) : Math.round(newW * 0.02);
-    const allowBleedY = layer.type === 'image' || layer.type === 'model3d' || layer.type === 'rig3d' || layer.type === 'vfx' ? Math.round(h * 0.18) : Math.round(newH * 0.02);
+    const allowBleedX = layer.type === 'image' || layer.type === 'model3d' || ['rig3d', 'creature3d'].includes(layer.type) || layer.type === 'vfx' ? Math.round(w * 0.18) : Math.round(newW * 0.02);
+    const allowBleedY = layer.type === 'image' || layer.type === 'model3d' || ['rig3d', 'creature3d'].includes(layer.type) || layer.type === 'vfx' ? Math.round(h * 0.18) : Math.round(newH * 0.02);
     x = clamp(x, -allowBleedX, Math.max(-allowBleedX, newW - w + allowBleedX));
     y = clamp(y, -allowBleedY, Math.max(-allowBleedY, newH - h + allowBleedY));
 
