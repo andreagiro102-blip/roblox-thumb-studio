@@ -465,8 +465,8 @@ function addHatMesh(headGroup, hat, hatColor = '#facc15', accentColor = '#38e8ff
     );
     lens.position.y = 0.08;
     g.add(lens);
-  } else {
-    HATS[hat]?.(g, { box: createBeveledBoxGeometry, mat: makePlasticMat, color: liftDarkColor(hatColor || '#1e1b4b', 0.02), accent: accentColor || '#38e8ff' });
+  } else if (Object.hasOwn(HATS, hat)) {
+    HATS[hat](g, { box: createBeveledBoxGeometry, mat: makePlasticMat, color: liftDarkColor(hatColor || '#1e1b4b', 0.02), accent: accentColor || '#38e8ff' });
   }
 
   headGroup.add(g);
@@ -640,8 +640,8 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.2, 0.56, 20), goldMat);
     cup.position.set(0, 0.78, 0.35);
     g.add(cup);
-  } else {
-    PROPS[propType]?.(g, { box: createBeveledBoxGeometry, mat: makePlasticMat, color: propColor || '#22c55e', accent: accentColor || '#38e8ff' });
+  } else if (Object.hasOwn(PROPS, propType)) {
+    PROPS[propType](g, { box: createBeveledBoxGeometry, mat: makePlasticMat, color: propColor || '#22c55e', accent: accentColor || '#38e8ff' });
   }
 
   handAnchor.add(g);
