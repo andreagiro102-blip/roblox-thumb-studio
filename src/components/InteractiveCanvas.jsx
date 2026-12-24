@@ -381,7 +381,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         const hits = scene.layers
           .filter((l) => {
             if (!l.visible || l.locked) return false;
-            if (l.type === 'frame') return false;
+            if (l.type === 'frame' || l.type === 'world3d') return false;
             if (l.type === 'image' && l.objectFit === 'cover' && l.width >= scene.width * 0.85 && l.height >= scene.height * 0.85) return false;
             if (l.type === 'vfx' && l.width >= scene.width * 0.72 && l.height >= scene.height * 0.72) return false;
             const vb = resolveLayerVisualBounds(l, liveVisualBoundsRef.current);
@@ -1159,7 +1159,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
               {/* Layer TIGHT visualBounds Boxes + IDs for non-full-bleed visible layers */}
               {scene.layers.map((layer, idx) => {
                 if (layer.visible === false) return null;
-                if (layer.type === 'frame') return null;
+                if (layer.type === 'frame' || layer.type === 'world3d') return null;
                 if (layer.type === 'image' && layer.objectFit === 'cover' && layer.width >= scene.width * 0.85 && layer.height >= scene.height * 0.85) return null;
                 if (layer.type === 'vfx' && layer.width >= scene.width * 0.7 && layer.height >= scene.height * 0.7) {
                   return null;

@@ -1082,8 +1082,12 @@ textarea {
 
 
 /* ---- v3 AI-First Polish: Floating Quick Bar, Rich Assets & Direct Agent Panel ---- */
-.add-layer-strip.cols-4 {
-  grid-template-columns: repeat(4, 1fr);
+.add-layer-strip.cols-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+.add-layer-strip.cols-5 .add-layer-btn {
+  min-width: 0;
+  padding: 6px 1px;
 }
 
 .floating-action-bar {

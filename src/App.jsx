@@ -1,4 +1,5 @@
 import { insertLayer } from '../shared/layerOrder.js';
+import { heroSide, insertBackdrop } from './engine/backdrop.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Command, Cpu, Settings, Sparkles } from 'lucide-react';
 import {
@@ -557,6 +558,15 @@ export default function App() {
             width: Math.round(cur.width * 0.44),
             height: Math.round(cur.height * 0.85),
           }
+        : type === 'world3d'
+        ? { x: 0, y: 0, width: cur.width, height: cur.height, focus: heroSide(cur) }
+        : type === 'creature3d'
+        ? {
+            x: Math.round(cur.width * 0.36),
+            y: Math.round(cur.height * 0.46),
+            width: Math.round(Math.min(cur.width, cur.height) * 0.48),
+            height: Math.round(Math.min(cur.width, cur.height) * 0.48),
+          }
         : type === 'model3d' || type === 'prop3d'
         ? {
             x: Math.round(cur.width * 0.44),
@@ -574,7 +584,8 @@ export default function App() {
         : {};
 
     const layer = createDefaultLayer(type, { ...fullCanvasDefaults, ...overrides });
-    commitScene({ ...cur, layers: insertLayer(cur.layers, layer, cur.width, cur.height) });
+    const layers = type === 'world3d' ? insertBackdrop(cur, layer) : insertLayer(cur.layers, layer, cur.width, cur.height);
+    commitScene({ ...cur, layers });
     setSelectedId(layer.id);
     setSelectedIds([layer.id]);
     setLeftTab('inspector');

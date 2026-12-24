@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ThreePropLayer } from './ThreePropLayer';
 import { CharacterRigLayer } from './CharacterRigLayer';
+import { CreatureLayer } from './CreatureLayer';
+import { WorldLayer } from './WorldLayer';
 import { ProTextLayer } from './ProTextLayer';
 import { VfxLayer } from './VfxLayer';
 import { renderLitSubjectToCanvas } from './ProCutoutEngine';
@@ -595,6 +597,14 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
 
   if (layer.type === 'rig3d') {
     return <CharacterRigLayer layer={layer} />;
+  }
+
+  if (layer.type === 'creature3d') {
+    return <CreatureLayer layer={layer} />;
+  }
+
+  if (layer.type === 'world3d') {
+    return <WorldLayer layer={layer} />;
   }
 
   if (layer.type === 'model3d' || layer.type === 'prop3d') {

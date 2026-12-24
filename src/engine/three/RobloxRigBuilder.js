@@ -92,7 +92,7 @@ export function liftDarkColor(color, minLuminance = 0.034) {
   return c.multiplyScalar(minLuminance / lum);
 }
 
-function makePlasticMat(color, { roughness = 0.28, metalness = 0.04, clearcoat = 0.42, emissive = null, emissiveIntensity = 0 } = {}) {
+export function makePlasticMat(color, { roughness = 0.28, metalness = 0.04, clearcoat = 0.42, emissive = null, emissiveIntensity = 0 } = {}) {
   return new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(color || '#ffffff'),
     roughness,

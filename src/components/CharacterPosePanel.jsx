@@ -12,7 +12,7 @@ import {
 } from '../engine/sceneSchema';
 import { resolveApiUrl } from '../services/bridgeApi';
 
-function MiniSlider({ label, value, min, max, step = 1, suffix = '°', onChange }) {
+export function MiniSlider({ label, value, min, max, step = 1, suffix = '°', onChange }) {
   return (
     <div className="prop-field">
       <label>{label}</label>
@@ -34,7 +34,7 @@ function MiniSlider({ label, value, min, max, step = 1, suffix = '°', onChange 
   );
 }
 
-function MiniColor({ label, value, onChange }) {
+export function MiniColor({ label, value, onChange }) {
   const safeHex = /^#[0-9a-fA-F]{6}$/.test(value || '') ? value : '#ffffff';
   return (
     <div className="prop-field">
