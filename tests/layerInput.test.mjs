@@ -61,3 +61,12 @@ test('wrong ids and types name the valid ones', () => {
   assert.throws(() => addLayer(scene, { type: 'hologram' }), /Valid:.*world3d/);
   assert.equal(reorderLayer(scene, 'title', { position: 'up' }).index, 0);
 });
+
+test('label on a badge, colors with a style, private notes and joints', () => {
+  assert.equal(cleanLayerProps('badge', { label: 'NEW' }).props.text, 'NEW');
+  assert.equal(cleanLayerProps('text', { textStyle: 'gold-mythic', color: '#ff0000' }).props.fillMid, '#ff0000');
+  assert.equal(cleanLayerProps('image', { _originalSrc: 'x.png' }).props._originalSrc, 'x.png');
+  const rig = cleanLayerProps('rig3d', { joints: { rightArm: -150, headYaw: 900 } });
+  assert.deepEqual(rig.props.joints, { headYaw: 180 });
+  assert.equal(rig.notes.length, 2);
+});

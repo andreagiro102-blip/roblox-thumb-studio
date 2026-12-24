@@ -67,3 +67,21 @@ test('titles break into lines of similar length', () => {
   assert.equal(splitTitle('OBBY'), 'OBBY');
   assert.equal(splitTitle('A\nB C'), 'A\nB C');
 });
+
+test('an accent on several words survives the line break', () => {
+  const { scene } = directCover({ title: 'STEAL A [GOLDEN BRAINROT]' });
+  for (const line of scene.layers.find((l) => l.type === 'text').text.split('\n')) {
+    assert.equal((line.match(/\[/g) || []).length, (line.match(/\]/g) || []).length, line);
+  }
+});
+
+test('the hero asked for wins over the default look, aliases included', () => {
+  const { scene } = directCover({ title: 'Ninja Battle', hero: { prop: 'trophy', shirt: '#00ff00', accessory: 'crown' } });
+  const hero = scene.layers.find((l) => l.id === 'hero');
+  assert.deepEqual([hero.rightProp, hero.shirtColor, hero.hat], ['trophy', '#00ff00', 'crown']);
+});
+
+test('a pointing hero is never mirrored', () => {
+  const { scene } = directCover({ title: 'Pizza Shop', heroSide: 'left', hero: { pose: 'point-right' } });
+  assert.ok(!scene.layers.find((l) => l.id === 'hero').flipX);
+});

@@ -6,6 +6,7 @@
  * are converted, values outside their range are clamped, and every correction comes back as a note.
  */
 import {
+  DEFAULT_RIG_JOINTS,
   CHARACTER_EXPRESSIONS,
   CHARACTER_EYEWEAR,
   CHARACTER_HATS,
@@ -77,7 +78,7 @@ const ALIASES = {
 };
 
 /** Properties the engine reads that neither the defaults nor the field guide list. */
-const EXTRA_PROPS = ['type', 'id', 'name', 'shadow', 'joints', 'blendMode', 'thickness', 'metalness', 'roughness', 'objectPosition', 'cutoutTolerance', 'glowColor', 'glowBlur', 'label', 'fontFamily', 'fontSize'];
+const EXTRA_PROPS = ['type', 'id', 'name', 'shadow', 'joints', 'blendMode', 'thickness', 'metalness', 'roughness', 'objectPosition', 'cutoutTolerance', 'glowColor', 'glowBlur', 'fontFamily', 'fontSize'];
 
 const RANGES = Object.fromEntries(
   Object.entries(LAYER_FIELD_GUIDE).map(([type, { keyProps }]) => [
@@ -148,6 +149,7 @@ function expandSingleColors(type, props, notes) {
     for (const key of ['color', 'fill', 'textColor', 'fillColor']) delete props[key];
     const start = props.fillStart;
     const end = props.fillEnd;
+    if (single && (start || props.fillMid || end)) notes.push(`"color" ${single} is ignored because fillStart/fillMid/fillEnd are given.`);
     if (single && !start && !props.fillMid && !end) {
       Object.assign(props, { fillStart: mix(single, '#ffffff', 0.6), fillMid: single, fillEnd: mix(single, '#000000', 0.3) });
       notes.push(`text has no single "color": used ${single} for fillStart/fillMid/fillEnd.`);
@@ -167,6 +169,22 @@ function expandSingleColors(type, props, notes) {
   }
 }
 
+function cleanJoints(joints, notes) {
+  const names = Object.keys(DEFAULT_RIG_JOINTS);
+  const out = {};
+  for (const [key, given] of Object.entries(joints)) {
+    const value = Number(given);
+    if (!names.includes(key) || !Number.isFinite(value)) {
+      const near = names.filter((n) => n.toLowerCase().startsWith(key.toLowerCase()));
+      notes.push(`joint "${key}" ${names.includes(key) ? 'must be a number' : 'does not exist'}: ignored. Valid: ${(near.length ? near : names).join(', ')}.`);
+      continue;
+    }
+    out[key] = Math.max(-180, Math.min(180, value));
+    if (out[key] !== value) notes.push(`joint ${key} ${value} is outside -180..180 degrees: used ${out[key]}.`);
+  }
+  return out;
+}
+
 /**
  * @param type layer type
  * @param input properties sent by the caller (never modified)
@@ -178,14 +196,7 @@ export function cleanLayerProps(type, input = {}) {
   const props = { ...input };
 
   const styleId = type === 'text' && (props.textStyle ?? props.stylePreset ?? props.preset ?? props.style);
-  if (styleId) {
-    for (const key of ['textStyle', 'stylePreset', 'preset', 'style']) delete props[key];
-    const style = TEXT_STYLE_PRESETS.find((s) => s.id === closestOption(styleId, ids(TEXT_STYLE_PRESETS)));
-    if (style) {
-      const { id: _id, name: _name, ...look } = style;
-      for (const [key, value] of Object.entries(look)) props[key] ??= value;
-    } else notes.push(`Unknown text style "${styleId}". Valid: ${ids(TEXT_STYLE_PRESETS).join(', ')}.`);
-  }
+  if (styleId) for (const key of ['textStyle', 'stylePreset', 'preset', 'style']) delete props[key];
 
   const aliases = { ...COMMON_ALIASES, ...ALIASES[type] };
   const known = knownProps(type);
@@ -198,6 +209,16 @@ export function cleanLayerProps(type, input = {}) {
     delete props[alias];
   }
   expandSingleColors(type, props, notes);
+
+  // After the caller's own colors: a style fills the gaps, it does not repaint
+  if (styleId) {
+    const style = TEXT_STYLE_PRESETS.find((s) => s.id === closestOption(styleId, ids(TEXT_STYLE_PRESETS)));
+    if (style) {
+      const { id: _id, name: _name, ...look } = style;
+      for (const [key, value] of Object.entries(look)) props[key] ??= value;
+    } else notes.push(`Unknown text style "${styleId}". Valid: ${ids(TEXT_STYLE_PRESETS).join(', ')}.`);
+  }
+  if (type === 'rig3d' && props.joints) props.joints = cleanJoints(props.joints, notes);
 
   for (const [key, options] of Object.entries(ENUMS[type] || {})) {
     const value = props[key];
@@ -235,7 +256,8 @@ export function cleanLayerProps(type, input = {}) {
   }
 
   for (const key of Object.keys(props)) {
-    if (known.has(key)) continue;
+    // Names starting with _ are private notes of the editor, like the picture before the cutout
+    if (known.has(key) || key.startsWith('_')) continue;
     const near = closestOption(key, [...known]);
     delete props[key];
     notes.push(`${type} layers have no "${key}"${near ? ` (did you mean "${near}"?)` : ''}: ignored.`);

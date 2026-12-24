@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { promisify } from 'node:util';
-import { ROOT, startBridge } from './helpers/bridge.mjs';
+import { ROOT, startBridge, freePort } from './helpers/bridge.mjs';
 import { isAllowedOrigin, parseAllowedOrigins } from '../server/originGuard.js';
 import { loginUrl, resolveAccessToken } from '../server/accessToken.js';
 import { detectImageExtension } from '../server/paths.js';
@@ -120,8 +120,8 @@ test('SVG detection accepts real prologs and stays fast on hostile ones', () => 
 });
 
 test('a chosen token is not printed, the launcher gets a link that works once', async () => {
-  const { port } = new URL(bridge.url);
-  const env = { ...bridge.env, PORT: String(Number(port) + 1) };
+  const port = await freePort();
+  const env = { ...bridge.env, PORT: String(port) };
   const child = fork('server/index.js', { cwd: ROOT, env, silent: true });
   let log = '';
   child.stdout.on('data', (d) => (log += d));

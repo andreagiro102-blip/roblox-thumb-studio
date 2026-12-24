@@ -12,12 +12,42 @@ let starting = null;
 const offline = (err) => ['ECONNREFUSED', 'ECONNRESET'].includes(err?.cause?.code);
 export const offlineMessage = `BloxThumb is not running at ${BRIDGE_URL}. Start it with: npm start`;
 
-/** The interface is built once, on first use. Returns false when the build tools are not installed. */
+const DIST = path.join(ROOT_DIR, 'dist');
+
+/** When the newest file of the interface was changed. */
+function newestSource(entry) {
+  const stat = fs.statSync(entry);
+  if (!stat.isDirectory()) return stat.mtimeMs;
+  return Math.max(0, ...fs.readdirSync(entry).map((name) => newestSource(path.join(entry, name))));
+}
+
+/** An old build does not know the layers of a newer version, and draws covers with holes. */
+function isBuilt() {
+  const built = path.join(DIST, 'index.html');
+  if (!fs.existsSync(built)) return false;
+  const sources = ['src', 'shared', 'index.html', 'vite.config.js'].map((name) => path.join(ROOT_DIR, name)).filter((file) => fs.existsSync(file));
+  return Math.max(...sources.map(newestSource)) <= fs.statSync(built).mtimeMs;
+}
+
+/** Builds the interface on first use and after an update. Returns false when there is none to show. */
 export function ensureInterface({ stdio = 'ignore' } = {}) {
-  if (fs.existsSync(path.join(ROOT_DIR, 'dist', 'index.html'))) return true;
+  if (isBuilt()) return true;
   const vite = path.join(ROOT_DIR, 'node_modules', 'vite', 'bin', 'vite.js');
-  if (!fs.existsSync(vite)) return false;
-  return spawnSync(process.execPath, [vite, 'build'], { cwd: ROOT_DIR, stdio, windowsHide: true }).status === 0;
+  const usable = () => fs.existsSync(path.join(DIST, 'index.html'));
+  if (!fs.existsSync(vite)) return usable();
+  // Built aside and then swapped: two agents starting together must not empty each other's folder
+  const fresh = `${DIST}-${process.pid}`;
+  try {
+    const { status } = spawnSync(process.execPath, [vite, 'build', '--outDir', fresh, '--emptyOutDir'], { cwd: ROOT_DIR, stdio, windowsHide: true });
+    if (status !== 0) return usable();
+    fs.rmSync(DIST, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 });
+    fs.renameSync(fresh, DIST);
+  } catch {
+    // Another process has just put its own build there
+  } finally {
+    fs.rmSync(fresh, { recursive: true, force: true });
+  }
+  return usable();
 }
 
 async function startBridge() {
@@ -57,6 +87,7 @@ export async function bridgeRequest(endpoint, { method = 'GET', body } = {}) {
     res = await send();
   }
   const data = await res.json().catch(() => ({}));
+  if (res.status === 404 && !data.error) throw new Error(`The studio running at ${BRIDGE_URL} is an older version. Close it, then try again.`);
   if (!res.ok || data.ok === false) throw Object.assign(new Error(data.error || `Bridge HTTP ${res.status}`), { status: res.status });
   return data;
 }

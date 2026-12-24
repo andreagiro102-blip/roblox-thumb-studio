@@ -420,7 +420,7 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
     const height = (Math.min(H, e.vb.bottom) - Math.max(0, e.vb.y)) / H;
     return !best || height > best.height ? { height, layer: e.layer } : best;
   }, null);
-  if (tallest && aspect === '16:9' && tallest.height < 0.62) {
+  if (tallest && tallest.height < (aspect === '16:9' ? 0.62 : 0.34)) {
     score -= 8;
     issues.push({
       code: 'SUBJECT_TOO_SMALL',

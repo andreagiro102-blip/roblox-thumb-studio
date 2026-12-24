@@ -12,6 +12,7 @@ import {
   CHARACTER_POSE_PRESETS,
   DEFAULT_RIG_JOINTS,
   ICONIC_ROBLOX_ASSETS,
+  LAYER_FIELD_GUIDE,
   PRESETS,
   createEmptyScene,
   reflowSceneToSize,
@@ -130,7 +131,9 @@ export function registerAgentRoutes(app, studio) {
     if (!Array.isArray(target.layers)) throw fail(400, 'Valid scene object with layers[] is required');
     const notes = [];
     const layers = target.layers.map((layer) => {
-      if (!layer?.type) return layer;
+      if (!LAYER_FIELD_GUIDE[layer?.type] && layer?.type !== 'prop3d') {
+        throw fail(400, `Unknown layer type "${layer?.type}" (${layer?.id || 'no id'}). Valid: ${Object.keys(LAYER_FIELD_GUIDE).join(', ')}`);
+      }
       const cleaned = cleanLayerProps(layer.type, layer);
       notes.push(...cleaned.notes.map((n) => `${layer.id || layer.type}: ${n}`));
       return { ...cleaned.props, type: layer.type };
@@ -219,10 +222,9 @@ export function registerAgentRoutes(app, studio) {
     const { name, slot = 'hero-right', robloxUser, layerProps = {}, agentName: _agent, ...look } = body;
     const colors = await avatarColors(robloxUser);
     return change(agentName, 'add_character', (scene) => {
-      const { joints, ...rest } = look;
-      const { layer, notes } = addLayer(scene, { type: 'rig3d', slot, props: { pose: 'hero-idle', ...colors, ...rest, ...layerProps } });
+      const { layer, notes } = addLayer(scene, { type: 'rig3d', slot, props: { pose: 'hero-idle', ...colors, ...look, ...layerProps } });
       const preset = CHARACTER_POSE_PRESETS.find((p) => p.id === layer.pose);
-      if (joints) layer.joints = resolveCharacterPoseJoints(layer.pose, joints);
+      layer.joints = resolveCharacterPoseJoints(layer.pose, look.joints || layerProps.joints ? layer.joints : undefined);
       layer.name = name || `${colors.robloxUser || 'Personaggio 3D'} (${preset?.label || layer.pose})`;
       return { layer, notes, detail: `${layer.name} [${layer.pose}]` };
     });
@@ -326,9 +328,9 @@ export function registerAgentRoutes(app, studio) {
   });
 
   // ---- Review and history ----
-  app.get('/api/agent/audit', async (_req, res) => {
+  route('get', '/api/agent/audit', async () => {
     await settled({ wait: true });
-    res.json({ ok: true, audit: analyzeSceneLayout(readScene(), bounds()) });
+    return { audit: analyzeSceneLayout(readScene(), bounds()) };
   });
 
   route('post', '/api/agent/autofix', async ({ agentName }) => {
@@ -360,9 +362,8 @@ export function registerAgentRoutes(app, studio) {
 }
 
 async function generateImage({ prompt, provider, apiKey, aspectRatio }) {
-  const key = (name, env) => (provider === name ? apiKey || process.env[env] : provider === 'auto' ? process.env[env] : '');
-  const geminiKey = key('gemini', 'GEMINI_API_KEY') || (provider === 'auto' ? apiKey : '');
-  const openaiKey = key('openai', 'OPENAI_API_KEY');
+  const geminiKey = provider === 'openai' ? '' : apiKey || process.env.GEMINI_API_KEY;
+  const openaiKey = provider === 'openai' ? apiKey || process.env.OPENAI_API_KEY : provider === 'auto' ? process.env.OPENAI_API_KEY : '';
 
   if (geminiKey) {
     const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/imagen-3.0-generate-002:predict', {

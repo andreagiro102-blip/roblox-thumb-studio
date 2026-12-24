@@ -93,6 +93,13 @@ export async function fetchBridgeHealth(bridgeUrl) {
   }
 }
 
+/** Which AI programs are installed and signed in. Slow: each one is started to ask. */
+export async function fetchProviders(bridgeUrl) {
+  const res = await fetch(resolveApiUrl(bridgeUrl, '/api/providers'));
+  if (!res.ok) throw new Error(`HTTP ${res.status}`);
+  return (await res.json()).providers;
+}
+
 export async function fetchAgentStatus(bridgeUrl) {
   const res = await fetch(resolveApiUrl(bridgeUrl, '/api/agent/status'));
   if (!res.ok) throw new Error(`HTTP ${res.status}`);

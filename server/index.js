@@ -76,12 +76,22 @@ const SERVE_DIST = process.argv.includes('--serve-dist') || process.env.SERVE_DI
 
 const app = express();
 
+/** Express 4 does not catch the errors of async handlers: one bad request would end the whole bridge. */
+const safely = (handler) => (req, res) =>
+  Promise.resolve(handler(req, res)).catch((err) => {
+    if (!res.headersSent) return res.status(500).json({ ok: false, error: err.message });
+    res.end(`event: error\ndata: ${JSON.stringify({ error: err.message })}\n\n`);
+  });
+
+/** Not the 'close' of the request: that one fires as soon as its body has been read. */
+const onClientGone = (res, action) => res.on('close', () => !res.writableFinished && action());
+
 // Started by an agent: nobody will close it, so it leaves when it has not been used for a while
 const IDLE_EXIT_MS = 30 * 60 * 1000;
 let lastRequest = Date.now();
 if (process.argv.includes('--idle-exit')) {
   setInterval(() => {
-    const inUse = watcherClients.size > (headless.running() ? 1 : 0);
+    const inUse = watcherClients.size > hiddenClients().length;
     if (!inUse && Date.now() - lastRequest > IDLE_EXIT_MS) process.exit(0);
   }, 60000).unref();
 }
@@ -227,9 +237,9 @@ function recordActivity(agent, action, detail = '') {
   return entry;
 }
 
-function broadcastScene(scene, source = 'disk', meta = {}) {
+function broadcastScene(scene, source = 'disk', meta = {}, clients = watcherClients) {
   const payload = JSON.stringify({ scene, source, ...meta, revision: boundsSync.next(), updatedAt: Date.now() });
-  for (const res of watcherClients) {
+  for (const res of clients) {
     try {
       res.write(`event: scene_updated\ndata: ${payload}\n\n`);
     } catch {
@@ -238,15 +248,16 @@ function broadcastScene(scene, source = 'disk', meta = {}) {
   }
 }
 
+/** A file that cannot be read may be half written by another program: it is never replaced on reading. */
 function readCurrentScene() {
   if (fs.existsSync(ACTIVE_SCENE_FILE)) {
     try {
-      const raw = fs.readFileSync(ACTIVE_SCENE_FILE, 'utf8');
-      const parsed = normalizeScene(JSON.parse(raw));
+      const parsed = normalizeScene(JSON.parse(fs.readFileSync(ACTIVE_SCENE_FILE, 'utf8')));
       if (parsed) return parsed;
     } catch {
-      // fall back to blank canvas
+      // see below
     }
+    return lastSavedText ? normalizeScene(JSON.parse(lastSavedText)) : createEmptyScene();
   }
   const fallback = createEmptyScene();
   writeCurrentScene(fallback, { broadcast: false });
@@ -263,13 +274,30 @@ function writeCurrentScene(
   if (!normalized) throw new Error('Invalid scene object');
   const serialized = JSON.stringify(normalized, null, 2);
   lastSavedText = serialized;
+  keepUnreadableScene();
   fs.mkdirSync(THUMB_DIR, { recursive: true });
   fs.writeFileSync(ACTIVE_SCENE_FILE, serialized, 'utf8');
   if (broadcast) {
     forgetChangedBounds(previous, normalized);
     broadcastScene(normalized, source, { agentName });
+  } else if (headless.ready()) {
+    // The user's own tab already shows this scene; the hidden page has to be told
+    broadcastScene(normalized, source, {}, hiddenClients());
   }
   return normalized;
+}
+
+const hiddenClients = () => [...watcherClients].filter((res) => res.isHiddenPage);
+
+/** Before writing over a scene with a typing error, puts it aside: it may be hours of somebody's work. */
+function keepUnreadableScene() {
+  if (!fs.existsSync(ACTIVE_SCENE_FILE)) return;
+  const content = fs.readFileSync(ACTIVE_SCENE_FILE, 'utf8');
+  try {
+    if (content.trim()) JSON.parse(content);
+  } catch {
+    fs.writeFileSync(ACTIVE_SCENE_FILE.replace(/\.json$/, `.unreadable-${Date.now()}.json`), content);
+  }
 }
 
 /** A pose or a font can change without moving the box: old pixels must not describe the new layer. */
@@ -291,7 +319,7 @@ async function saveEdit(scene, { agentName, action, detail, recordUndo = true })
 function liveState(scene) {
   return {
     bridgeUrl: `http://127.0.0.1:${PORT}`,
-    studioTabOpen: watcherClients.size > 0 && !headless.running(),
+    studioTabOpen: watcherClients.size > hiddenClients().length,
     rendererConnected: watcherClients.size > 0,
     canvas: `${scene.width}x${scene.height}`,
     layerCount: scene.layers.length,
@@ -331,12 +359,15 @@ function summarizeScene(scene) {
 /** Uses the open tab; if there is none, or it does not answer (a minimised tab stops drawing), the hidden one. */
 async function requestRender(options) {
   if (watcherClients.size > 0) {
-    await boundsSettled(headless.running() ? 8000 : undefined);
+    const hiddenAnswers = headless.ready();
+    await boundsSettled(hiddenAnswers ? 8000 : undefined);
     headless.touch();
     try {
-      return await requestBrowserRender(options);
+      return await requestBrowserRender({ ...options, timeoutMs: hiddenAnswers ? 30000 : 12000 });
     } catch (err) {
-      if (headless.running() || process.env.BLOXTHUMB_HEADLESS === '0') throw err;
+      if (process.env.BLOXTHUMB_HEADLESS === '0') throw err;
+      // It was asked too and failed: start a fresh one
+      if (hiddenAnswers) headless.stop();
     }
   }
   await headless.ensure();
@@ -425,16 +456,14 @@ try {
 // ---- Health & CLI Discovery ----
 app.get('/api/ping', (_req, res) => res.json({ ok: true, version: VERSION, pid: process.pid }));
 
-app.get('/api/health', async (_req, res) => {
-  const providers = await detectProviders();
-  const readyCount = Object.values(providers).filter((p) => p.status === 'ready').length;
+// Answers at once: pages wait for this before connecting. Asking the AI programs takes seconds, see /api/providers
+app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'bloxthumb-bridge',
     version: VERSION,
     port: PORT,
     workspaceFile: 'thumbnails/active.scene.json',
-    readyCount,
     rendererClients: watcherClients.size,
     paths: {
       rootDir: ROOT_DIR,
@@ -444,7 +473,6 @@ app.get('/api/health', async (_req, res) => {
       sceneFile: ACTIVE_SCENE_FILE,
       exportsDir: EXPORTS_DIR,
     },
-    providers,
   });
 });
 
@@ -474,10 +502,10 @@ app.post('/api/setup/mcp', (req, res) => {
   }
 });
 
-app.get('/api/providers', async (_req, res) => {
+app.get('/api/providers', safely(async (_req, res) => {
   const providers = await detectProviders();
   res.json({ ok: true, providers });
-});
+}));
 
 // ---- Active Scene Sync ----
 app.get('/api/workspace/active', (_req, res) => {
@@ -512,7 +540,8 @@ app.get('/api/workspace/watch', (req, res) => {
     })}\n\n`
   );
   watcherClients.add(res);
-  if (String(req.headers['user-agent']).includes(RENDERER_MARK)) headless.connected();
+  res.isHiddenPage = String(req.headers['user-agent']).includes(RENDERER_MARK);
+  if (res.isHiddenPage) headless.connected();
 
   const keepAlive = setInterval(() => {
     try {
@@ -526,6 +555,7 @@ app.get('/api/workspace/watch', (req, res) => {
   req.on('close', () => {
     clearInterval(keepAlive);
     watcherClients.delete(res);
+    if (res.isHiddenPage && hiddenClients().length === 0) headless.disconnected();
   });
 });
 
@@ -870,7 +900,7 @@ app.get('/api/roblox/asset-img/:assetId/:size.png', async (req, res) => {
 });
 
 // ---- Unified AI Chat Endpoint (Supports BOTH Account CLI AND Direct API Keys!) ----
-app.post('/api/ai/chat', async (req, res) => {
+app.post('/api/ai/chat', safely(async (req, res) => {
   const {
     mode = 'cli',
     provider = 'codex',
@@ -885,8 +915,11 @@ app.post('/api/ai/chat', async (req, res) => {
     syncWorkspace = true,
   } = req.body || {};
 
-  if (!message.trim()) {
+  if (typeof message !== 'string' || !message.trim()) {
     return res.status(400).json({ ok: false, error: 'Prompt message is required' });
+  }
+  if (currentScene && !Array.isArray(currentScene.layers)) {
+    return res.status(400).json({ ok: false, error: 'currentScene must have layers[]' });
   }
 
   let savedPreviewPath = null;
@@ -918,7 +951,7 @@ app.post('/api/ai/chat', async (req, res) => {
 
   if (mode === 'api') {
     const controller = new AbortController();
-    req.on('close', () => controller.abort());
+    onClientGone(res, () => controller.abort());
 
     const userPrompt = buildScenePrompt({
       userMessage: message.trim(),
@@ -963,13 +996,11 @@ app.post('/api/ai/chat', async (req, res) => {
     previewImagePath: savedPreviewPath,
   });
 
+  let gone = false;
   let activeChild = null;
-  req.on('close', () => {
-    if (activeChild && !activeChild.killed) {
-      try {
-        activeChild.kill();
-      } catch {}
-    }
+  onClientGone(res, () => {
+    gone = true;
+    activeChild?.kill();
   });
 
   activeChild = await runProviderStream({
@@ -1003,7 +1034,8 @@ app.post('/api/ai/chat', async (req, res) => {
       res.end();
     },
   });
-});
+  if (gone) activeChild?.kill();
+}));
 
 // Serve static production bundle
 const distDir = path.join(ROOT_DIR, 'dist');

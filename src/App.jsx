@@ -29,6 +29,7 @@ import {
   deleteProjectVariant,
   fetchActiveWorkspace,
   fetchBridgeHealth,
+  fetchProviders,
   fetchProjects,
   getInitialBridgeUrl,
   loadApiConfig,
@@ -132,7 +133,7 @@ export default function App() {
         const data = await fetchBridgeHealth(targetUrl);
         if (data?.ok) {
           setBridgeOnline(true);
-          setCliProviders(data.providers || null);
+          fetchProviders(targetUrl).then(setCliProviders).catch(() => setCliProviders(null));
           setBridgePaths(data.paths || null);
           return true;
         }
@@ -143,7 +144,7 @@ export default function App() {
             if (fb?.ok) {
               setBridgeUrl('http://127.0.0.1:3847');
               setBridgeOnline(true);
-              setCliProviders(fb.providers || null);
+              fetchProviders('http://127.0.0.1:3847').then(setCliProviders).catch(() => setCliProviders(null));
               setBridgePaths(fb.paths || null);
               return true;
             }
@@ -167,6 +168,7 @@ export default function App() {
     if (!bridgeOnline) return;
     let cancelled = false;
 
+    let connectedBefore = false;
     const loaded = fetchActiveWorkspace(bridgeUrl)
       .then((res) => {
         if (!cancelled && res?.exists && res.scene?.layers) {
@@ -185,8 +187,18 @@ export default function App() {
     const unsub = subscribeWorkspaceWatch(bridgeUrl, {
       onConnected: (info) => {
         // The scene comes over HTTP: until it is on screen, the pixels measured are those of an empty canvas
-        loaded.then(() => {
-          if (cancelled || receivedRevisionRef.current > Number(info?.revision)) return;
+        const again = connectedBefore;
+        connectedBefore = true;
+        // After a lost connection the bridge may hold newer work, or be another process that counts from the start
+        const onScreen = again
+          ? fetchActiveWorkspace(bridgeUrl).then((res) => {
+              const latest = normalizeScene(res?.scene);
+              if (cancelled || !latest || JSON.stringify(latest) === JSON.stringify(sceneRef.current)) return;
+              commitScene(latest, { saveDisk: false });
+            })
+          : loaded;
+        onScreen.catch(() => {}).then(() => {
+          if (cancelled || (!again && receivedRevisionRef.current > Number(info?.revision))) return;
           receivedRevisionRef.current = Number(info?.revision) || 0;
           committedRevisionRef.current = receivedRevisionRef.current;
           setTimeout(() => {

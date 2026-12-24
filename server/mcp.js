@@ -72,29 +72,30 @@ const text = (value) => ({ type: 'text', text: typeof value === 'string' ? value
 const picture = (data) => ({ type: 'image', data: data.base64, mimeType: data.mimeType || 'image/png' });
 const edit = (endpoint) => async (args) => briefEdit(await post(endpoint, args));
 
+/** Without the preview pictures: hundreds of thousands of characters each. */
+const briefProjects = ({ projects }) => projects.map(({ id, name, width, height, layerCount }) => ({ id, name, size: `${width}x${height}`, layers: layerCount }));
+
 const SNAPSHOT = {
   undo: async () => briefEdit(await post('/api/agent/undo')),
   redo: async () => briefEdit(await post('/api/agent/redo')),
-  list: () => bridgeRequest('/api/projects'),
-  save: async ({ id, name }) => (await post('/api/projects', { id, name })).project,
+  list: async () => briefProjects(await bridgeRequest('/api/projects')),
+  save: async ({ id, name }) => briefProjects({ projects: [(await post('/api/projects', { id, name })).project] })[0],
   load: async ({ id }) => briefEdit(await post(`/api/projects/${encodeURIComponent(id)}/load`)),
-  delete: async ({ id }) => {
-    const { projects } = await bridgeRequest(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' });
-    return { ok: true, projects };
-  },
+  delete: async ({ id }) => briefProjects(await bridgeRequest(`/api/projects/${encodeURIComponent(id)}`, { method: 'DELETE' })),
 };
 
 /** Each handler returns a value to print, or a ready list of content blocks. */
 const HANDLERS = {
   async create_cover(args) {
     const data = await post('/api/agent/cover', args);
-    const answer = { ...briefEdit(data), layers: briefLayers(data.summary) };
-    delete answer.order;
+    const { choices, notes } = briefEdit(data);
+    const describe = ({ summary, audit }) => ({ choices, notes, canvas: `${summary.width}x${summary.height}`, ...briefAudit(audit), layers: briefLayers(summary) });
     try {
       const render = await post('/api/agent/render', { format: 'jpg', pixelRatio: 0.5 });
-      return [text({ ...answer, ...briefAudit((await bridgeRequest('/api/agent/audit')).audit) }), picture(render)];
+      // Read again: only now have the pixels been measured
+      return [text(describe(await bridgeRequest('/api/agent/scene'))), picture(render)];
     } catch (err) {
-      return [text({ ...answer, picture: `not available: ${err.message}` })];
+      return [text({ ...describe(data), picture: `not available: ${err.message}` })];
     }
   },
   async get_guide() {

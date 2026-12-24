@@ -43,6 +43,11 @@ async function api(endpoint, options) {
   }
 }
 
+/** Without the preview pictures, which would fill the terminal. */
+function printProjects({ projects }) {
+  console.log(JSON.stringify(projects.map(({ previewDataUrl: _picture, ...info }) => info), null, 2));
+}
+
 function printHelp() {
   console.log(`BloxThumb Studio CLI v${VERSION} (Bridge: ${BRIDGE_URL})
 
@@ -309,7 +314,7 @@ async function main() {
 
   if (cmd === 'project' || cmd === 'snapshot') {
     if (!sub || sub === 'list') {
-      console.log(JSON.stringify(await api('/api/projects'), null, 2));
+      printProjects(await api('/api/projects'));
       return;
     }
     if (sub === 'save') {
@@ -332,7 +337,7 @@ async function main() {
         console.error('Usage: node cli.js project delete <id>');
         process.exit(1);
       }
-      console.log(JSON.stringify(await api(`/api/projects/${encodeURIComponent(arg3)}`, { method: 'DELETE' }), null, 2));
+      printProjects(await api(`/api/projects/${encodeURIComponent(arg3)}`, { method: 'DELETE' }));
       return;
     }
   }

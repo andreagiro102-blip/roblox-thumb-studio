@@ -130,3 +130,24 @@ test('survives the loss of its scenes folder', async () => {
     await own.stop();
   }
 });
+
+test('bad requests and a broken scene file do no harm', async () => {
+  const own = await startBridge();
+  try {
+    assert.equal((await own.call('POST', '/api/ai/chat', { message: 123 })).status, 400);
+    assert.equal((await own.call('POST', '/api/ai/chat', { message: 'x', mode: 'api', currentScene: { layers: 5 } })).status, 400);
+    assert.equal((await own.call('PUT', '/api/agent/scene', { scene: { width: 1920, height: 1080, layers: [{ type: 'character', id: 'a' }] } })).status, 400);
+
+    const dir = path.join(own.dataDir, 'thumbnails');
+    const file = path.join(dir, 'active.scene.json');
+    const broken = '{"name":"mine","layers":[],}';
+    fs.writeFileSync(file, broken);
+    await own.call('GET', '/api/agent/scene');
+    assert.equal(fs.readFileSync(file, 'utf8'), broken);
+    await own.call('POST', '/api/agent/layers', { type: 'text', props: { text: 'HI' } });
+    const kept = fs.readdirSync(dir).find((name) => name.includes('unreadable'));
+    assert.equal(fs.readFileSync(path.join(dir, kept), 'utf8'), broken);
+  } finally {
+    await own.stop();
+  }
+});

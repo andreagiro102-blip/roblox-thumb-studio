@@ -13,7 +13,7 @@ import path from 'node:path';
 export const RENDERER_MARK = 'BloxThumbRenderer';
 const PROFILE_PREFIX = 'bloxthumb-chrome-';
 const IDLE_MS = 5 * 60 * 1000;
-const START_MS = 25000;
+const START_MS = 40000;
 
 export function findBrowser(env = process.env, platform = process.platform) {
   if (env.BLOXTHUMB_CHROME) return fs.existsSync(env.BLOXTHUMB_CHROME) ? env.BLOXTHUMB_CHROME : '';
@@ -58,11 +58,13 @@ export function createHeadlessRenderer({ getUrl, canServe, env = process.env }) 
   let idleTimer = null;
   let starting = null;
   let onPage = null;
+  let pageOpen = false;
 
   function stop() {
     clearTimeout(idleTimer);
     const [running, folder] = [child, profile];
     child = null;
+    pageOpen = false;
     if (!running) return;
     running.once('exit', () => fs.rm(folder, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 }, () => {}));
     running.kill();
@@ -115,7 +117,10 @@ export function createHeadlessRenderer({ getUrl, canServe, env = process.env }) 
       onPage = () => done();
       started.once('error', (err) => done(new Error(`The hidden browser did not start: ${err.message}`)));
       started.once('exit', () => {
-        if (child === started) child = null;
+        if (child === started) {
+          child = null;
+          pageOpen = false;
+        }
         if (onPage) done(new Error('The hidden browser closed while starting.'));
       });
     });
@@ -126,12 +131,23 @@ export function createHeadlessRenderer({ getUrl, canServe, env = process.env }) 
   return {
     /** Resolves when the hidden page is connected. */
     async ensure() {
+      if (child && !pageOpen && !starting) {
+        // The page reconnects by itself after a hiccup. If it does not, it has crashed
+        for (let i = 0; i < 20 && !pageOpen; i++) await new Promise((r) => setTimeout(r, 200));
+        if (!pageOpen && !starting) stop();
+      }
       if (!child || starting) await (starting ||= launch().finally(() => (starting = null)));
       keepAlive();
     },
     /** The bridge calls this when a page with RENDERER_MARK starts listening. */
-    connected: () => onPage?.(),
-    running: () => Boolean(child),
+    connected() {
+      pageOpen = true;
+      onPage?.();
+    },
+    disconnected() {
+      pageOpen = false;
+    },
+    ready: () => pageOpen,
     touch: () => child && keepAlive(),
     stop,
   };

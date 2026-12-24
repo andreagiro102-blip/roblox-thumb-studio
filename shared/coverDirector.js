@@ -53,7 +53,10 @@ const hasWord = (text, words) => rankByKeywords([{ id: 'x', keywords: words }], 
 
 /** 2-4 word titles read best on two lines of similar length. Accents and line breaks from the caller win. */
 export function splitTitle(title) {
-  const text = String(title || '').trim();
+  // An accent on several words becomes one accent per word, so that a line can end between them
+  const text = String(title || '')
+    .trim()
+    .replace(/\[([^\]\n]+)\]/g, (_, words) => words.trim().split(/\s+/).map((w) => `[${w}]`).join(' '));
   if (!text || text.includes('\n')) return text;
   const words = text.split(/\s+/);
   if (words.length === 1) return text;
@@ -208,16 +211,19 @@ export function directCover(spec = {}) {
     const look = { ...HERO_LOOKS[worldId] };
     const action = ACTIONS.find((a) => hasWord(brief, a.words));
     if (action) Object.assign(look, action.look);
-    if (chased && !spec.hero?.pose) Object.assign(look, look.pose === 'hero-slash' ? {} : { pose: 'running', expression: 'shocked' });
+    // First the caller's words, with their aliases, then the gaps: the other way round the defaults would win
+    const asked = cleanLayerProps('rig3d', spec.hero || {});
+    notes.push(...asked.notes);
+    if (chased && !asked.props.pose) Object.assign(look, look.pose === 'hero-slash' ? {} : { pose: 'running', expression: 'shocked' });
+    Object.assign(look, asked.props);
     // A raised weapon needs a pose that swings it, and a slash needs a weapon
-    if (look.pose === 'hero-slash' && !ARMED.has(look.rightProp)) look.rightProp = 'sword';
-    if (ARMED.has(spec.hero?.rightProp || look.rightProp)) look.propColor = '#e4efff';
-    if (look.pose === 'running' && ['cash-stack', 'pizza', 'pickaxe'].includes(look.rightProp)) look.rightProp = 'none';
-    const cleaned = cleanLayerProps('rig3d', { ...look, ...(spec.hero || {}) });
-    notes.push(...cleaned.notes.filter((n) => Object.values(spec.hero || {}).some((v) => n.includes(`"${v}"`)) || /radians|outside/.test(n)));
+    if (look.pose === 'hero-slash' && !ARMED.has(look.rightProp) && !asked.props.rightProp) look.rightProp = 'sword';
+    if (ARMED.has(look.rightProp)) look.propColor ??= '#e4efff';
+    if (look.pose === 'running' && !asked.props.rightProp && ['cash-stack', 'pizza', 'pickaxe'].includes(look.rightProp)) look.rightProp = 'none';
     const box = chased ? [0.6, 0.12, 0.4, 0.9] : creatures.length ? [0.55, 0.05, 0.42, 0.93] : [0.52, 0.06, 0.46, 1];
-    const hero = add('rig3d', { name: 'Protagonista', ...place(box, W, H, mirror), rimLightSize: 18, strokeWidth: 7, ...cleaned.props, id: 'hero' });
-    if (mirror && spec.hero?.yaw === undefined) hero.flipX = true;
+    const hero = add('rig3d', { name: 'Protagonista', ...place(box, W, H, mirror), rimLightSize: 18, strokeWidth: 7, ...look, id: 'hero' });
+    // The poses look towards a title on the left. Pointing is about a real direction: never mirrored
+    if (mirror && asked.props.yaw === undefined && !/^point-/.test(look.pose)) hero.flipX = true;
   }
 
   if (spec.badge) {

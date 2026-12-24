@@ -19,7 +19,8 @@ export function createBoundsSync({ timeoutMs = 1500 } = {}) {
     current: () => revision,
     /** Call when the browser reports settled measurements of a revision. */
     report(rev) {
-      if (!Number.isFinite(rev) || rev <= measured) return;
+      // A number higher than ours comes from a page that was following another bridge
+      if (!Number.isFinite(rev) || rev <= measured || rev > revision) return;
       measured = rev;
       for (const w of [...waiters]) if (measured >= w.revision) w.done(true);
     },
