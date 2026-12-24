@@ -159,10 +159,10 @@ export const LAYER_FIELD_GUIDE = {
       'joints ({ headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftArmYaw, leftElbowBend, rightArmPitch, rightArmRoll, rightArmYaw, rightElbowBend, leftLegPitch, leftLegRoll, leftKneeBend, rightLegPitch, rightLegRoll, rightKneeBend, bodyY } in degrees)',
       'expression (happy|shocked|smug|cool|angry|excited|nervous)',
       'outfit (jacket|hoodie|suit|engineer|armor|classic)',
-      'hat (none|hard-hat|crown|headphones|cap|hair-spiky|visor)',
+      'hat (none|hard-hat|crown|headphones|cap|hair-spiky|visor|ninja-mask|chef-hat|witch-hat|pirate-hat)',
       'eyewear (none|shades|cyber-glasses)',
-      'rightProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy)',
-      'leftProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy)',
+      'rightProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy|katana|pizza|flashlight|pickaxe)',
+      'leftProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy|katana|pizza|flashlight|pickaxe)',
       'robloxUser (optional username to sync Roblox body colors)',
       'skinColor',
       'shirtColor',
@@ -709,6 +709,10 @@ export const CHARACTER_HATS = [
   { id: 'cap', label: 'Cappellino' },
   { id: 'hair-spiky', label: 'Capelli Anime' },
   { id: 'visor', label: 'Visiera Neon' },
+  { id: 'ninja-mask', label: 'Maschera Ninja' },
+  { id: 'chef-hat', label: 'Cappello da Chef' },
+  { id: 'witch-hat', label: 'Cappello da Strega' },
+  { id: 'pirate-hat', label: 'Cappello da Pirata' },
 ];
 
 export const CHARACTER_EYEWEAR = [
@@ -735,6 +739,10 @@ export const CHARACTER_PROPS = [
   { id: 'tablet', label: 'Tablet Holo' },
   { id: 'hammer', label: 'Ban Hammer' },
   { id: 'trophy', label: 'Trofeo Oro' },
+  { id: 'katana', label: 'Katana' },
+  { id: 'pizza', label: 'Trancio di Pizza' },
+  { id: 'flashlight', label: 'Torcia' },
+  { id: 'pickaxe', label: 'Piccone' },
 ];
 
 export function resolveCharacterPoseJoints(poseId = 'hero-idle', customJoints = {}) {

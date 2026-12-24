@@ -8,9 +8,11 @@
 <!-- Draws each layer type with the real engine and reports the strongest alpha found on every canvas edge. -->
 <script type="module">
   import { renderCharacterToCanvas } from '/src/engine/characterCanvas.js';
+  import { renderCreatureToCanvas } from '/src/engine/creatureCanvas.js';
   import { renderLitSubjectToCanvas } from '/src/engine/ProCutoutEngine.js';
   import { renderProTextToCanvas } from '/src/engine/ProTextEngine.js';
   import { createDefaultLayer } from '/shared/sceneCore.js';
+  import { CREATURE_TYPES } from '/shared/worldCatalog.js';
 
   const newCanvas = (w = 64, h = 64) => Object.assign(document.createElement('canvas'), { width: w, height: h });
 
@@ -45,12 +47,26 @@
     'icon glow 60': { ...icon, rimLightSize: 60 },
     'icon glow, no outline': { ...icon, strokeWidth: 0 },
     'icon shadow': { ...icon, rimLightColor: '', rimLightSize: 0, shadow: small },
+    // The accessories that stick out most
+    'ninja, katana': { ...icon, hat: 'ninja-mask', rightProp: 'katana' },
+    'chef, pizza': { ...icon, pose: 'flex-rich', hat: 'chef-hat', rightProp: 'pizza' },
+    'witch, flashlight': { ...icon, pose: 'victory-jump', hat: 'witch-hat', rightProp: 'flashlight' },
+    'pirate, pickaxe': { ...icon, pose: 'hero-idle', hat: 'pirate-hat', rightProp: 'pickaxe', leftProp: 'pickaxe' },
   };
   try {
     for (const [name, props] of Object.entries(characters)) {
       const canvas = newCanvas();
       renderCharacterToCanvas(canvas, newCanvas(), createDefaultLayer('rig3d', props));
       results[`character: ${name}`] = edges(canvas);
+    }
+
+    for (const { id } of CREATURE_TYPES) {
+      const box = { creature: id, width: 300, height: 300, strokeColor: '#ffffff', strokeWidth: 4 };
+      for (const [name, props] of Object.entries({ glow: { ...box, rimLightColor: '#22e6ff', rimLightSize: 24 }, shadow: { ...box, rimLightColor: '', rimLightSize: 0, flipX: true, yaw: 0.7, shadow: small } })) {
+        const canvas = newCanvas();
+        renderCreatureToCanvas(canvas, newCanvas(), createDefaultLayer('creature3d', props));
+        results[`creature: ${id} ${name}`] = edges(canvas);
+      }
     }
 
     const square = newCanvas(400, 400);

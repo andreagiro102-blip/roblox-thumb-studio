@@ -1,0 +1,53 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>3D worlds</title>
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }
+</script>
+<pre id="out">running</pre>
+<!-- Draws every world with the real engine: twice with one seed, once with another, and compares the pixels. -->
+<script type="module">
+  import { renderWorldToLayerCanvas } from '/src/engine/worldCanvas.js';
+  import { createDefaultLayer } from '/shared/sceneCore.js';
+  import { WORLD_TYPES } from '/shared/worldCatalog.js';
+
+  function draw(world, seed) {
+    const canvas = document.createElement('canvas');
+    renderWorldToLayerCanvas(canvas, createDefaultLayer('world3d', { world, seed, width: 320, height: 180 }));
+    return { size: [canvas.width, canvas.height], data: canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data };
+  }
+
+  /** Mean difference per channel, 0..255. */
+  function difference(a, b) {
+    let sum = 0;
+    for (let i = 0; i < a.length; i++) sum += Math.abs(a[i] - b[i]);
+    return sum / (a.length * 0.75);
+  }
+
+  function describe(data) {
+    const average = [0, 0, 0];
+    const n = data.length / 4;
+    let minAlpha = 255;
+    for (let i = 0; i < data.length; i += 4) {
+      for (let c = 0; c < 3; c++) average[c] += data[i + c] / n;
+      if (data[i + 3] < minAlpha) minAlpha = data[i + 3];
+    }
+    let spread = 0;
+    for (let i = 0; i < data.length; i += 4) for (let c = 0; c < 3; c++) spread += Math.abs(data[i + c] - average[c]) / (n * 3);
+    return { average: average.map((v) => Math.round(v * 10) / 10), minAlpha, spread };
+  }
+
+  try {
+    const results = {};
+    for (const { id } of WORLD_TYPES) {
+      const first = draw(id, 7);
+      // Another seed in between: nothing of it may leak into the repeat
+      const other = draw(id, 8);
+      const again = draw(id, 7);
+      results[id] = { size: first.size, ...describe(first.data), sameSeed: difference(first.data, again.data), otherSeed: difference(first.data, other.data) };
+    }
+    document.getElementById('out').textContent = JSON.stringify({ results });
+  } catch (error) {
+    document.getElementById('out').textContent = JSON.stringify({ error: String(error?.stack || error) });
+  }
+</script>
