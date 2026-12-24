@@ -134,7 +134,7 @@ export function createSky() {
           if (uSky.w > 0.0) {
             // Space nebula: two soft layers in the glow colour
             float n = wNoise(p * 3.1 + uSeed) * 0.6 + wNoise(p * 7.3 - uSeed) * 0.4;
-            c += uGlow * uSky.w * smoothstep(0.46, 0.9, n) * 0.5;
+            c += mix(uGlow, vec3(0.75, 0.08, 0.6), 0.8) * uSky.w * smoothstep(0.42, 0.9, n) * 0.6;
             c += uBottom * uSky.w * smoothstep(0.5, 0.85, wNoise(p * 4.2 - uSeed * 2.0)) * 0.7;
           }
           if (uSky.y > 0.0) {
