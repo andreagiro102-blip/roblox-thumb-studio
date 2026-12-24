@@ -43,6 +43,13 @@ function estimateTextLineWidth(line, fontSize, fontFamily, letterSpacing) {
  * browser pixel measurements are unavailable.
  */
 export function estimateLayerVisualBounds(layer) {
+  const bounds = estimateInk(layer);
+  // Without a browser nobody has seen the face, but a character turned more than a quarter shows its back
+  const turned = ['rig3d', 'creature3d'].includes(layer?.type) && Math.cos(Number(layer.yaw) || 0) < -0.1;
+  return turned ? { ...bounds, faceVisible: 0 } : bounds;
+}
+
+function estimateInk(layer) {
   const boxX = Math.round(Number(layer?.x) || 0);
   const boxY = Math.round(Number(layer?.y) || 0);
   const boxW = Math.max(1, Math.round(Number(layer?.width) || 100));

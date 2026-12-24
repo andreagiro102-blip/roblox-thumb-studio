@@ -1,4 +1,5 @@
 import { insertLayer } from '../shared/layerOrder.js';
+import { heroSide, insertBackdrop } from './engine/backdrop.js';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Command, Cpu, Settings, Sparkles } from 'lucide-react';
 import {
@@ -9,9 +10,11 @@ import {
   createDefaultLayer,
   createEmptyScene,
   normalizeScene,
+  PRESETS,
   reflowSceneToSize,
   uid,
 } from './engine/sceneSchema';
+import { directCover } from '../shared/coverDirector.js';
 import { InteractiveCanvas } from './components/InteractiveCanvas';
 import { LayersSidebar } from './components/LayersSidebar';
 import { AiStudioPanel } from './components/AiStudioPanel';
@@ -28,6 +31,7 @@ import {
   deleteProjectVariant,
   fetchActiveWorkspace,
   fetchBridgeHealth,
+  fetchProviders,
   fetchProjects,
   getInitialBridgeUrl,
   loadApiConfig,
@@ -93,6 +97,8 @@ export default function App() {
   const historyIndexRef = useRef(historyIndex);
   historyIndexRef.current = historyIndex;
   const saveTimerRef = useRef(null);
+  /** Number of the last edit, and of the last one the bridge has: they differ while something is unsaved. */
+  const editsRef = useRef({ made: 0, saved: 0 });
 
   const showToast = useCallback((msg) => {
     setToast(msg);
@@ -102,9 +108,18 @@ export default function App() {
   const persistWorkspace = useCallback(
     (nextScene) => {
       if (!bridgeOnline) return;
+      const edit = ++editsRef.current.made;
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = setTimeout(() => {
-        saveActiveWorkspace(bridgeUrl, nextScene).catch(() => {});
+        saveActiveWorkspace(bridgeUrl, nextScene)
+          .then(({ revision }) => {
+            editsRef.current.saved = Math.max(editsRef.current.saved, edit);
+            // The bridge renumbers the scene when it passes this edit on to its hidden page
+            if (editsRef.current.made !== edit || !(revision > receivedRevisionRef.current)) return;
+            receivedRevisionRef.current = revision;
+            committedRevisionRef.current = revision;
+          })
+          .catch(() => {});
       }, 380);
     },
     [bridgeOnline, bridgeUrl]
@@ -131,7 +146,7 @@ export default function App() {
         const data = await fetchBridgeHealth(targetUrl);
         if (data?.ok) {
           setBridgeOnline(true);
-          setCliProviders(data.providers || null);
+          fetchProviders(targetUrl).then(setCliProviders).catch(() => setCliProviders(null));
           setBridgePaths(data.paths || null);
           return true;
         }
@@ -142,7 +157,7 @@ export default function App() {
             if (fb?.ok) {
               setBridgeUrl('http://127.0.0.1:3847');
               setBridgeOnline(true);
-              setCliProviders(fb.providers || null);
+              fetchProviders('http://127.0.0.1:3847').then(setCliProviders).catch(() => setCliProviders(null));
               setBridgePaths(fb.paths || null);
               return true;
             }
@@ -166,7 +181,8 @@ export default function App() {
     if (!bridgeOnline) return;
     let cancelled = false;
 
-    fetchActiveWorkspace(bridgeUrl)
+    let connectedBefore = false;
+    const loaded = fetchActiveWorkspace(bridgeUrl)
       .then((res) => {
         if (!cancelled && res?.exists && res.scene?.layers) {
           const normalized = normalizeScene(res.scene);
@@ -183,12 +199,31 @@ export default function App() {
 
     const unsub = subscribeWorkspaceWatch(bridgeUrl, {
       onConnected: (info) => {
-        // The scene on screen was loaded over HTTP: tell the bridge its pixels are measured too
-        receivedRevisionRef.current = Number(info?.revision) || 0;
-        committedRevisionRef.current = receivedRevisionRef.current;
-        setTimeout(() => {
-          if (!cancelled) postVisualBounds(bridgeUrl, liveVisualBoundsRef.current || {}, committedRevisionRef.current);
-        }, 900);
+        // The scene comes over HTTP: until it is on screen, the pixels measured are those of an empty canvas
+        const again = connectedBefore;
+        connectedBefore = true;
+        // After a lost connection the bridge may hold newer work, or be another process that counts from the start
+        const onScreen = again
+          ? fetchActiveWorkspace(bridgeUrl).then((res) => {
+              const latest = normalizeScene(res?.scene);
+              if (cancelled || !latest || JSON.stringify(latest) === JSON.stringify(sceneRef.current)) return;
+              const mine = sceneRef.current;
+              const unsaved = editsRef.current.made > editsRef.current.saved;
+              commitScene(latest, { saveDisk: false });
+              if (!unsaved) return;
+              // Edited while the bridge was away: the user's work stays, the other version is one undo behind
+              setTimeout(() => !cancelled && commitScene(mine), 50);
+              showToast('Modifiche recuperate. Annulla per vedere la versione salvata');
+            })
+          : loaded;
+        onScreen.catch(() => {}).then(() => {
+          if (cancelled || (!again && receivedRevisionRef.current > Number(info?.revision))) return;
+          receivedRevisionRef.current = Number(info?.revision) || 0;
+          committedRevisionRef.current = receivedRevisionRef.current;
+          setTimeout(() => {
+            if (!cancelled) postVisualBounds(bridgeUrl, liveVisualBoundsRef.current || {}, committedRevisionRef.current);
+          }, 900);
+        });
         if (Array.isArray(info?.recentActivity)) {
           setAgentActivity(info.recentActivity);
         }
@@ -389,6 +424,20 @@ export default function App() {
     [commitScene, showToast]
   );
 
+  const handleCreateCover = useCallback(
+    (spec) => {
+      const { width, height } = sceneRef.current;
+      const shape = (p) => Math.abs(Math.log(p.width / p.height / (width / height)));
+      const preset = PRESETS.find((p) => p.width === width && p.height === height) || [...PRESETS].sort((a, b) => shape(a) - shape(b))[0];
+      const { scene: cover } = directCover({ ...spec, format: preset.id });
+      commitScene(cover.width === width && cover.height === height ? cover : reflowSceneToSize(cover, width, height));
+      setSelectedId(null);
+      setZoomMode('fit');
+      showToast('Copertina creata: ogni pezzo si può cambiare');
+    },
+    [commitScene, showToast]
+  );
+
   // Smart Aspect-Ratio Format Reflow — NEVER breaks layout when switching 16:9 <-> 1:1 <-> 9:16!
   const handleResizeScene = useCallback(
     (nextW, nextH, label = '') => {
@@ -554,6 +603,15 @@ export default function App() {
             width: Math.round(cur.width * 0.44),
             height: Math.round(cur.height * 0.85),
           }
+        : type === 'world3d'
+        ? { x: 0, y: 0, width: cur.width, height: cur.height, focus: heroSide(cur) }
+        : type === 'creature3d'
+        ? {
+            x: Math.round(cur.width * 0.36),
+            y: Math.round(cur.height * 0.46),
+            width: Math.round(Math.min(cur.width, cur.height) * 0.48),
+            height: Math.round(Math.min(cur.width, cur.height) * 0.48),
+          }
         : type === 'model3d' || type === 'prop3d'
         ? {
             x: Math.round(cur.width * 0.44),
@@ -571,7 +629,8 @@ export default function App() {
         : {};
 
     const layer = createDefaultLayer(type, { ...fullCanvasDefaults, ...overrides });
-    commitScene({ ...cur, layers: insertLayer(cur.layers, layer, cur.width, cur.height) });
+    const layers = type === 'world3d' ? insertBackdrop(cur, layer) : insertLayer(cur.layers, layer, cur.width, cur.height);
+    commitScene({ ...cur, layers });
     setSelectedId(layer.id);
     setSelectedIds([layer.id]);
     setLeftTab('inspector');
@@ -1005,6 +1064,7 @@ export default function App() {
             onReorderLayerExtreme={handleReorderLayerExtreme}
             onOpenInspector={() => setLeftTab('inspector')}
             onAddQuickLayer={(type) => handleAddLayer(type)}
+            onCreateCover={handleCreateCover}
             onAskAiForLayer={handleAskAiForLayer}
             onDropImageFile={handleUploadImageFile}
             onDrop3dModelFile={handleUpload3dModelFile}

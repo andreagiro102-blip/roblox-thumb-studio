@@ -126,8 +126,8 @@ export function localRectToSceneBounds(layer, localRect) {
   let lx2 = localRect.right * sx;
   let ly2 = localRect.bottom * sy;
 
-  // Account for flipX / flipY if applied via CSS on non-baked canvases (model3d / rig3d)
-  if (layer.type === 'model3d' || layer.type === 'prop3d' || layer.type === 'rig3d') {
+  // Account for flipX / flipY if applied via CSS on non-baked canvases (3D subjects)
+  if (['model3d', 'prop3d', 'rig3d', 'creature3d'].includes(layer.type)) {
     if (layer.flipX) {
       const nl1 = boxW - lx2;
       const nl2 = boxW - lx1;
@@ -223,7 +223,7 @@ export function measureStageVisualBounds(scene, stageEl) {
   if (!scene?.layers) return map;
 
   for (const layer of scene.layers) {
-    if (layer.visible === false || layer.type === 'frame' || layer.type === 'vfx') continue;
+    if (layer.visible === false || ['frame', 'vfx', 'world3d'].includes(layer.type)) continue;
 
     const host = stageEl?.querySelector?.(`[data-layer-id="${CSS.escape(layer.id)}"]`);
     const canvas = host?.querySelector?.('canvas');

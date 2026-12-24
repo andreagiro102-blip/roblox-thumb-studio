@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * BloxThumb Studio — Direct Agent-First CLI v7.0
+ * BloxThumb Studio — CLI for agents and scripts
  *
  * Allows any terminal-capable AI agent (Codex, Claude Code, Antigravity, scripts)
  * to inspect real pixel visualBounds, load local PNGs/.GLB/.OBJ, fetch Roblox official
@@ -8,9 +8,9 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
-import { tokenHeaders } from './server/accessToken.js';
+import { BRIDGE_URL, bridgeRequest } from './server/bridgeClient.js';
+import { VERSION } from './server/paths.js';
 
-const BRIDGE_URL = (process.env.BLOXTHUMB_BRIDGE_URL || 'http://127.0.0.1:3847').replace(/\/$/, '');
 const AGENT_NAME = process.env.BLOXTHUMB_AGENT_NAME || 'CLI Agent';
 
 function parseFlags(argv) {
@@ -34,22 +34,28 @@ function parseFlags(argv) {
   return { pos, flags };
 }
 
-async function api(endpoint, { method = 'GET', body } = {}) {
-  const res = await fetch(`${BRIDGE_URL}${endpoint}`, {
-    method,
-    headers: { ...tokenHeaders(), ...(body ? { 'Content-Type': 'application/json' } : {}) },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const data = await res.json().catch(() => ({}));
-  if (!res.ok || data.ok === false) {
-    console.error(`Error (${res.status}): ${data.error || 'Request failed'}`);
+async function api(endpoint, options) {
+  try {
+    return await bridgeRequest(endpoint, options);
+  } catch (err) {
+    console.error(err.status ? `Error (${err.status}): ${err.message}` : err.message);
     process.exit(1);
   }
-  return data;
+}
+
+/** Without the preview pictures, which would fill the terminal. */
+function printProjects({ projects }) {
+  console.log(JSON.stringify(projects.map(({ previewDataUrl: _picture, ...info }) => info), null, 2));
 }
 
 function printHelp() {
-  console.log(`BloxThumb Studio Agent-First CLI v7.1 (Bridge: ${BRIDGE_URL})
+  console.log(`BloxThumb Studio CLI v${VERSION} (Bridge: ${BRIDGE_URL})
+
+A whole cover in one command:
+  cover "VOLCANO ESCAPE" --concept "obby where you run from lava" [--world volcano] [--time sunset]
+        [--pose running] [--expression shocked] [--hat cap] [--prop sword] [--creatures dragon,cat]
+        [--style lava-boss] [--title-color #38bdf8] [--creature-color #dc2626] [--badge "UPDATE"] [--format icon-1-1] [--user TanqR] [--left] [--seed 3]
+        [--background shot.png] [--json '{...}'] [--export file]
 
 Orientation & Real Visual Bounds Audit:
   guide                                   Full agent manual, visualBounds rules, slots & live state
@@ -98,8 +104,46 @@ async function main() {
     return;
   }
 
+  if (cmd === 'cover') {
+    const given = (props) => Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined));
+    const extra = flags.json ? JSON.parse(flags.json) : {};
+    const hero = given({ pose: flags.pose, expression: flags.expression, outfit: flags.outfit, hat: flags.hat, eyewear: flags.eyewear, rightProp: flags.prop });
+    const data = await api('/api/agent/cover', {
+      method: 'POST',
+      body: {
+        ...given({
+          title: sub || flags.title,
+          concept: flags.concept,
+          world: flags.world,
+          time: flags.time,
+          creatures: typeof flags.creatures === 'string' ? flags.creatures.split(',') : undefined,
+          creatureColor: flags['creature-color'],
+          textStyle: flags.style,
+          titleColor: flags['title-color'],
+          badge: flags.badge,
+          tagline: flags.tagline,
+          format: flags.format,
+          robloxUser: flags.user,
+          heroSide: flags.left ? 'left' : undefined,
+          seed: flags.seed === undefined ? undefined : Number(flags.seed),
+          backgroundImage: flags.background ? path.resolve(flags.background) : undefined,
+          heroImage: flags['hero-image'] ? path.resolve(flags['hero-image']) : undefined,
+        }),
+        ...extra,
+        hero: { ...hero, ...(extra.hero || {}) },
+        agentName: AGENT_NAME,
+      },
+    });
+    console.log(JSON.stringify({ choices: data.choices, notes: data.notes, layerIds: data.layerIds, score: data.audit.score, issues: data.audit.issues }, null, 2));
+    if (flags.export) {
+      const filename = flags.export === true ? '' : String(flags.export);
+      const file = await api('/api/agent/export', { method: 'POST', body: { filename, format: /\.jpe?g$/i.test(filename) ? 'jpg' : 'png', agentName: AGENT_NAME } });
+      console.log(`Saved: ${file.path}`);
+    }
+    return;
+  }
   if (cmd === 'guide') {
-    console.log(JSON.stringify(await api('/api/agent/guide'), null, 2));
+    console.log((await api('/api/agent/guide')).guide);
     return;
   }
   if (cmd === 'status') {
@@ -270,7 +314,7 @@ async function main() {
 
   if (cmd === 'project' || cmd === 'snapshot') {
     if (!sub || sub === 'list') {
-      console.log(JSON.stringify(await api('/api/projects'), null, 2));
+      printProjects(await api('/api/projects'));
       return;
     }
     if (sub === 'save') {
@@ -293,7 +337,7 @@ async function main() {
         console.error('Usage: node cli.js project delete <id>');
         process.exit(1);
       }
-      console.log(JSON.stringify(await api(`/api/projects/${encodeURIComponent(arg3)}`, { method: 'DELETE' }), null, 2));
+      printProjects(await api(`/api/projects/${encodeURIComponent(arg3)}`, { method: 'DELETE' }));
       return;
     }
   }
@@ -484,7 +528,7 @@ async function main() {
         format: flags.format || 'png',
         pixelRatio: flags.ratio ? Number(flags.ratio) : 0.65,
         withGuides: Boolean(flags.guides),
-        outPath: flags.out || '',
+        outPath: flags.out ? path.resolve(flags.out) : '',
         agentName: AGENT_NAME,
       },
     });
@@ -508,7 +552,6 @@ async function main() {
 }
 
 main().catch((err) => {
-  const offline = err.cause?.code === 'ECONNREFUSED';
-  console.error(offline ? `BloxThumb is not running at ${BRIDGE_URL}. Start it with: npm start` : err.message || err);
+  console.error(err.message || err);
   process.exit(1);
 });

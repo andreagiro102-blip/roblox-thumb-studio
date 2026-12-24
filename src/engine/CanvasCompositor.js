@@ -14,6 +14,7 @@ import { badgeTextPadding, fitLabelFontSize, labelStroke } from './labelFit.js';
 import { applyProColorGradingToCanvas } from './ColorGradingEngine.js';
 import { renderProTextToCanvas } from './ProTextEngine.js';
 import { renderProVfxToCanvas } from './ProVfxEngine.js';
+import { renderWorldToLayerCanvas } from './worldCanvas.js';
 import { measureStageVisualBounds } from './VisualBoundsEngine.js';
 import { bleedDrawRect, getCanvasBleed } from '../../shared/layerBleed.js';
 
@@ -437,7 +438,7 @@ function drawAgentGuidesNative(ctx, scene, visualBoundsMap = {}) {
 
   // Layer TIGHT visualBounds boxes (solid bright) + faint outer box if padded
   scene.layers.forEach((l, idx) => {
-    if (l.visible === false || l.type === 'frame' || l.type === 'vfx') return;
+    if (l.visible === false || ['frame', 'vfx', 'world3d'].includes(l.type)) return;
     if (l.type === 'image' && l.objectFit === 'cover' && l.width >= W * 0.85 && l.height >= H * 0.85) return;
 
     const col = GUIDE_COLORS[idx % GUIDE_COLORS.length];
@@ -544,8 +545,13 @@ export async function compositeSceneToDataUrl(
       const host = stageEl?.querySelector?.(`[data-layer-id="${CSS.escape(layer.id)}"]`);
       const liveCanvas = host?.querySelector?.('canvas');
 
-      if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
-        if (layer.type === 'rig3d') {
+      if (layer.type === 'world3d' && (ratio > 1.05 || !liveCanvas?.width)) {
+        // 4K export: draw the scenery again with more pixels instead of enlarging the one on the stage
+        const tmp = document.createElement('canvas');
+        renderWorldToLayerCanvas(tmp, layer, { scale: Math.max(1, ratio) });
+        ctx.drawImage(tmp, 0, 0, layer.width, layer.height);
+      } else if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
+        if (layer.type === 'rig3d' || layer.type === 'creature3d') {
           if (layer.flipX || layer.flipY) {
             ctx.translate(layer.flipX ? layer.width : 0, layer.flipY ? layer.height : 0);
             ctx.scale(layer.flipX ? -1 : 1, layer.flipY ? -1 : 1);

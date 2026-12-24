@@ -68,17 +68,23 @@ function compositeStickerFinish(targetCanvas, rawCanvas, layer) {
   ctx.restore();
 }
 
+/** Draws a `rig3d` layer on `canvas`. */
+export function renderCharacterToCanvas(canvas, raw, layer) {
+  return renderSubjectLayer(canvas, raw, layer, buildRobloxCharacterRig, { width: 820, height: 980, zoom: 1.05, yaw: -0.34 });
+}
+
 /**
- * Draws a `rig3d` layer on `canvas`: 4-point studio lighting, sticker outline, glow or shadow.
+ * Draws any 3D subject (character, creature) on `canvas`: 4-point studio lighting, sticker outline, glow or shadow.
+ * `build(layer)` returns a group whose `userData.face` is the mesh of its face; `defaults` fill missing props.
  * `raw` is a scratch canvas. Returns the bleed, i.e. how far the drawing exceeds the layer box.
  */
-export function renderCharacterToCanvas(canvas, raw, layer) {
-  const w = Math.max(64, Math.round(layer.width || 820));
-  const h = Math.max(64, Math.round(layer.height || 980));
+export function renderSubjectLayer(canvas, raw, layer, build, defaults) {
+  const w = Math.max(64, Math.round(layer.width || defaults.width));
+  const h = Math.max(64, Math.round(layer.height || defaults.height));
 
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
-  const zoom = Math.max(0.5, Math.min(2.4, Number(layer.zoom ?? 1.05)));
+  const zoom = Math.max(0.5, Math.min(2.4, Number(layer.zoom ?? defaults.zoom)));
   camera.position.set(0, 0.65, 12.2 / zoom);
   camera.lookAt(0, 0.38, 0);
 
@@ -116,12 +122,12 @@ export function renderCharacterToCanvas(canvas, raw, layer) {
   root.rotation.order = 'YXZ';
   root.rotation.set(
     Number(layer.pitch ?? 0.06),
-    Number(layer.yaw ?? -0.34),
+    Number(layer.yaw ?? defaults.yaw),
     Number(layer.roll ?? 0)
   );
   scene.add(root);
 
-  const rig = buildRobloxCharacterRig(layer);
+  const rig = build(layer);
   root.add(rig);
   clearHeadFromProps(root, camera);
 

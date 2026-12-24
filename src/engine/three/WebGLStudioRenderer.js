@@ -17,10 +17,10 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer.js';
-import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { WorldScenePass } from './WorldScenePass.js';
 import { bloomBlur } from '../../../shared/layerBleed.js';
 
 const CINEMATIC_POST_SHADER = {
@@ -125,12 +125,13 @@ class SharedWebGLStudio {
     this.roomEnvRT = null;
     this.studioEnvRT = null;
     this.composer = null;
-    this.renderPass = null;
+    this.worldPass = null;
     this.bloomPass = null;
     this.postPass = null;
     this.outputPass = null;
     this.curW = 0;
     this.curH = 0;
+    this.composerSize = '';
     this.tempCanvasA = null;
     this.tempCanvasB = null;
     this.contextLost = false;
@@ -202,32 +203,39 @@ class SharedWebGLStudio {
       this.renderer.setSize(w, h, false);
       this.curW = w;
       this.curH = h;
-      this.rebuildComposer(w, h);
     }
 
     return { renderer: this.renderer, w, h };
   }
 
-  rebuildComposer(w, h) {
-    if (this.composer) {
-      this.composer.dispose();
-      this.composer = null;
-    }
+  /** Post-processing buffers, only for worlds: characters and props never pay for them. */
+  ensureComposer(w, h) {
+    if (this.composer && this.composerSize === `${w}x${h}`) return;
+    this.disposeComposer();
+    this.composerSize = `${w}x${h}`;
 
     const rt = new THREE.WebGLRenderTarget(w, h, {
       type: THREE.HalfFloatType,
-      samples: 4,
+      depthBuffer: false,
     });
     this.composer = new EffectComposer(this.renderer, rt);
-    this.renderPass = new RenderPass(new THREE.Scene(), new THREE.PerspectiveCamera());
+    this.worldPass = new WorldScenePass(w, h);
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.48, 0.55, 0.82);
     this.postPass = new ShaderPass(CINEMATIC_POST_SHADER);
     this.outputPass = new OutputPass();
 
-    this.composer.addPass(this.renderPass);
+    this.composer.addPass(this.worldPass);
     this.composer.addPass(this.bloomPass);
     this.composer.addPass(this.postPass);
     this.composer.addPass(this.outputPass);
+  }
+
+  disposeComposer() {
+    // The composer frees only its own two buffers, not the ones of its passes
+    for (const pass of this.composer?.passes || []) pass.dispose?.();
+    this.composer?.dispose?.();
+    this.composer = null;
+    this.composerSize = '';
   }
 
   getEnvironment(mode = 'studio') {
@@ -244,9 +252,7 @@ class SharedWebGLStudio {
     const targetW = Math.max(64, Math.round(options.width || targetCanvas.width || 1920));
     const targetH = Math.max(64, Math.round(options.height || targetCanvas.height || 1080));
 
-    // Cap internal WebGL render resolution for silky-smooth interactive performance
-    // while keeping crisp detail (up to 1920x1080).
-    const maxDim = options.highRes ? 1920 : 1600;
+    const maxDim = options.maxDim || (options.highRes ? 1920 : 1600);
     const scale = Math.min(1, maxDim / Math.max(targetW, targetH));
     const renderW = Math.max(64, Math.round(targetW * scale));
     const renderH = Math.max(64, Math.round(targetH * scale));
@@ -260,25 +266,27 @@ class SharedWebGLStudio {
 
     renderer.setClearColor(0x050711, 1);
     renderer.toneMappingExposure = Number(options.exposure ?? 1.25);
+    // Same choice as the characters: 'neutral' keeps saturated colours, ACES bleaches them
+    renderer.toneMapping = options.toneMapping === 'neutral' ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
 
-    const useBloom = (options.bloomStrength ?? 0.45) > 0.01;
-    if (useBloom && this.composer) {
-      this.renderPass.scene = scene;
-      this.renderPass.camera = camera;
-      this.bloomPass.strength = Math.max(0, Math.min(2.2, Number(options.bloomStrength ?? 0.48)));
-      this.bloomPass.radius = Math.max(0.1, Math.min(1.2, Number(options.bloomRadius ?? 0.58)));
-      this.bloomPass.threshold = Math.max(0.2, Math.min(1.8, Number(options.bloomThreshold ?? 0.78)));
+    this.ensureComposer(renderW, renderH);
+    this.worldPass.scene = scene;
+    this.worldPass.camera = camera;
+    this.worldPass.configure({ blur: options.blur ?? 0, blurRange: options.blurRange, ao: options.ao ?? 1 });
+    this.bloomPass.enabled = (options.bloomStrength ?? 0.45) > 0.01;
+    this.bloomPass.strength = Math.max(0, Math.min(2.2, Number(options.bloomStrength ?? 0.48)));
+    this.bloomPass.radius = Math.max(0.1, Math.min(1.2, Number(options.bloomRadius ?? 0.58)));
+    this.bloomPass.threshold = Math.max(0.2, Math.min(1.8, Number(options.bloomThreshold ?? 0.78)));
 
-      this.postPass.uniforms.uVignette.value = Number(options.vignette ?? 0.24);
-      this.postPass.uniforms.uChromatic.value = Number(options.chromatic ?? 0.0012);
-      this.postPass.uniforms.uSaturation.value = Number(options.saturation ?? 1.08);
-      this.postPass.uniforms.uContrast.value = Number(options.contrast ?? 1.04);
-      this.postPass.uniforms.uWarmth.value = Number(options.warmth ?? 0);
+    this.postPass.uniforms.uVignette.value = Number(options.vignette ?? 0.24);
+    this.postPass.uniforms.uChromatic.value = Number(options.chromatic ?? 0.0012);
+    this.postPass.uniforms.uSaturation.value = Number(options.saturation ?? 1.08);
+    this.postPass.uniforms.uContrast.value = Number(options.contrast ?? 1.04);
+    this.postPass.uniforms.uWarmth.value = Number(options.warmth ?? 0);
 
-      this.composer.render();
-    } else {
-      renderer.render(scene, camera);
-    }
+    this.composer.render();
+    renderer.setRenderTarget(null);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
 
     if (targetCanvas.width !== targetW || targetCanvas.height !== targetH) {
       targetCanvas.width = targetW;
@@ -372,7 +380,7 @@ class SharedWebGLStudio {
 
   dispose() {
     try {
-      this.composer?.dispose?.();
+      this.disposeComposer();
       this.roomEnvRT?.dispose?.();
       this.studioEnvRT?.dispose?.();
       this.renderer?.dispose?.();
@@ -397,6 +405,8 @@ export const webglStudio = new SharedWebGLStudio();
 export function disposeSceneGraph(root) {
   if (!root) return;
   root.traverse((obj) => {
+    // Frees the shadow map: without this every redraw leaked one
+    if (obj.isLight) obj.dispose?.();
     if (obj.geometry && !obj.geometry.userData?.cached) {
       obj.geometry.dispose();
     }

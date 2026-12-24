@@ -31,7 +31,14 @@ export function isLabelLayer(layer) {
 }
 
 export function isSubjectLayer(layer) {
-  return layer.type === 'rig3d' || layer.type === 'model3d' || (layer.type === 'image' && layer.objectFit !== 'cover');
+  return ['rig3d', 'creature3d', 'model3d'].includes(layer.type) || (layer.type === 'image' && layer.objectFit !== 'cover');
+}
+
+/** Whatever paints the whole canvas behind everything: generated world, photo, or hand-written SVG. */
+export function isBackdropLayer(layer, sceneW, sceneH) {
+  if (layer.type === 'world3d') return true;
+  if (Number(layer.width) < sceneW * 0.85 || Number(layer.height) < sceneH * 0.85) return false;
+  return layer.type === 'code' || (layer.type === 'image' && (layer.objectFit === 'cover' || (!layer.robloxUser && !layer.robloxAssetId && !layer.robloxGameId)));
 }
 
 export function isFullFrameParticles(layer, sceneW, sceneH) {
@@ -49,7 +56,7 @@ export function defaultInsertIndex(layers, layer, sceneW, sceneH) {
   const bigSubject = isSubjectLayer(layer) && Number(layer.height) >= sceneH * 0.5;
   if (!particles && !bigSubject) return layers.length;
   // Anything below the backdrop would not be seen at all
-  const backdrop = layers.findLastIndex((l) => l.visible !== false && l.type === 'image' && l.objectFit === 'cover');
+  const backdrop = layers.findLastIndex((l) => l.visible !== false && isBackdropLayer(l, sceneW, sceneH));
   const first = layers.findIndex((l, i) => i > backdrop && l.visible !== false && (isLabelLayer(l) || (particles && isSubjectLayer(l))));
   return first === -1 ? layers.length : first;
 }

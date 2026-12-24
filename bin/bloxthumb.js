@@ -11,15 +11,15 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { spawn, spawnSync } from 'node:child_process';
+import { spawn } from 'node:child_process';
 import { createEmptyScene } from '../shared/sceneCore.js';
+import { ACTIVE_SCENE_FILE } from '../server/paths.js';
+import { ensureInterface } from '../server/bridgeClient.js';
 import { configureMcpTarget, getMcpSetupStatus } from '../server/setupMcp.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const ROOT_DIR = path.resolve(__dirname, '..');
-const DIST_INDEX = path.join(ROOT_DIR, 'dist', 'index.html');
-const ACTIVE_SCENE_FILE = path.join(ROOT_DIR, 'thumbnails', 'active.scene.json');
 
 function openBrowser(url) {
   const plat = process.platform;
@@ -108,18 +108,9 @@ async function runStart(flags) {
     console.log('[BloxThumb] Canvas resettato a vuoto (1920x1080).');
   }
 
-  if (!fs.existsSync(DIST_INDEX)) {
-    console.log('[BloxThumb] Prima esecuzione: build dell\'interfaccia Web Studio in corso...');
-    const npmCmd = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-    const build = spawnSync(npmCmd, ['run', 'build'], {
-      cwd: ROOT_DIR,
-      stdio: 'inherit',
-      shell: process.platform === 'win32',
-    });
-    if (build.status !== 0) {
-      console.error('[BloxThumb] Build fallita. Esegui "npm install" prima di riprovare.');
-      process.exit(build.status || 1);
-    }
+  if (!ensureInterface({ stdio: 'inherit' })) {
+    console.error('[BloxThumb] Interfaccia non disponibile. Esegui "npm install" e riprova.');
+    process.exit(1);
   }
 
   console.log(`[BloxThumb] Avvio Studio & Local Bridge su ${url} ...`);
@@ -204,7 +195,6 @@ if (first === 'mcp') {
   child.on('exit', (code) => process.exit(code ?? 0));
 } else if (first === 'cli') {
   const child = spawn(process.execPath, [path.join(ROOT_DIR, 'cli.js'), ...rawArgs.slice(1)], {
-    cwd: ROOT_DIR,
     stdio: 'inherit',
   });
   child.on('exit', (code) => process.exit(code ?? 0));

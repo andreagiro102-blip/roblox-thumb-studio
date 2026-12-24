@@ -6,11 +6,12 @@
  * - Authentic lathe-sculpted Roblox dome head + crisp 512x512 procedural expression textures
  * - Full kinematic joint hierarchy (Head, Torso, Shoulders, Elbows, Hips, Knees)
  * - 6 sculpted 3D outfits (jacket, hoodie, suit, engineer, armor, classic)
- * - 6 3D hats + 2 3D eyewear styles + 7 3D hand props attached to hand bones
+ * - 10 3D hats + 2 3D eyewear styles + 11 3D hand props attached to hand bones (the newer ones in rigAccessories.js)
  */
 import * as THREE from 'three';
 import { resolveCharacterPoseJoints } from '../../../shared/sceneCore.js';
 import { createBendableLimbGeometry, createLimbCurve } from './limbGeometry.js';
+import { HATS, PROPS } from './rigAccessories.js';
 
 const DEG = Math.PI / 180;
 
@@ -92,7 +93,7 @@ export function liftDarkColor(color, minLuminance = 0.034) {
   return c.multiplyScalar(minLuminance / lum);
 }
 
-function makePlasticMat(color, { roughness = 0.28, metalness = 0.04, clearcoat = 0.42, emissive = null, emissiveIntensity = 0 } = {}) {
+export function makePlasticMat(color, { roughness = 0.28, metalness = 0.04, clearcoat = 0.42, emissive = null, emissiveIntensity = 0 } = {}) {
   return new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(color || '#ffffff'),
     roughness,
@@ -464,6 +465,8 @@ function addHatMesh(headGroup, hat, hatColor = '#facc15', accentColor = '#38e8ff
     );
     lens.position.y = 0.08;
     g.add(lens);
+  } else if (Object.hasOwn(HATS, hat)) {
+    HATS[hat](g, { box: createBeveledBoxGeometry, mat: makePlasticMat, color: liftDarkColor(hatColor || '#1e1b4b', 0.02), accent: accentColor || '#38e8ff' });
   }
 
   headGroup.add(g);
@@ -637,6 +640,8 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
     const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.2, 0.56, 20), goldMat);
     cup.position.set(0, 0.78, 0.35);
     g.add(cup);
+  } else if (Object.hasOwn(PROPS, propType)) {
+    PROPS[propType](g, { box: createBeveledBoxGeometry, mat: makePlasticMat, color: propColor || '#22c55e', accent: accentColor || '#38e8ff' });
   }
 
   handAnchor.add(g);
@@ -855,14 +860,14 @@ export function buildRobloxCharacterRig(layer) {
 
     const top = 0.4;
     const sleeveLength = 1.84;
-    const curve = createLimbCurve({ length: sleeveLength, bendAt: 1.0, bend: -elbowBend * DEG, zone: 0.62 });
+    const curve = createLimbCurve({ length: sleeveLength, bendAt: 1.0, bend: -elbowBend * DEG, zone: 0.24 });
     const sleeve = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.84, depth: 0.88, radius: 0.1 }), sleeveMat);
     sleeve.position.y = top;
     sleeve.castShadow = true;
     sleeve.receiveShadow = true;
     shoulder.add(sleeve);
 
-    // Everything past the elbow hangs from the end of the curved sleeve
+    // Everything past the elbow hangs from the end of the folded sleeve
     const wrist = new THREE.Group();
     const end = curve.pointAt(sleeveLength);
     wrist.position.set(0, top + end.y, end.z);
@@ -871,20 +876,20 @@ export function buildRobloxCharacterRig(layer) {
     bones[isLeft ? 'leftWrist' : 'rightWrist'] = wrist;
 
     if (outfit !== 'classic') {
-      const cuff = new THREE.Mesh(createBeveledBoxGeometry(0.9, 0.17, 0.94, 0.07, 0.03), cuffMat);
+      const cuff = new THREE.Mesh(createBeveledBoxGeometry(0.88, 0.16, 0.92, 0.04, 0.025), cuffMat);
       cuff.position.set(0, 0.03, 0);
       cuff.castShadow = true;
       wrist.add(cuff);
     }
 
-    const palm = new THREE.Mesh(createBeveledBoxGeometry(0.72, 0.46, 0.76, 0.14, 0.07), skinMat);
+    const palm = new THREE.Mesh(createBeveledBoxGeometry(0.74, 0.46, 0.78, 0.07, 0.04), skinMat);
     palm.position.set(0, -0.24, 0);
     palm.castShadow = true;
     palm.receiveShadow = true;
     wrist.add(palm);
 
     // Thumb on the inner side: enough to read as a hand and to close around a prop
-    const thumb = new THREE.Mesh(createBeveledBoxGeometry(0.22, 0.34, 0.26, 0.08, 0.05), skinMat);
+    const thumb = new THREE.Mesh(createBeveledBoxGeometry(0.2, 0.32, 0.26, 0.05, 0.03), skinMat);
     thumb.position.set(isLeft ? -0.36 : 0.36, -0.2, 0.26);
     thumb.rotation.z = isLeft ? -0.22 : 0.22;
     thumb.castShadow = true;
@@ -917,7 +922,7 @@ export function buildRobloxCharacterRig(layer) {
 
     const top = 0.2;
     const legLength = 2.0;
-    const curve = createLimbCurve({ length: legLength, bendAt: 1.16, bend: kneeBend * DEG, zone: 0.66 });
+    const curve = createLimbCurve({ length: legLength, bendAt: 1.16, bend: kneeBend * DEG, zone: 0.24 });
     const leg = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.92, depth: 0.94, radius: 0.1 }), pantsMat);
     leg.position.y = top;
     leg.castShadow = true;

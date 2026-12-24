@@ -18,7 +18,6 @@ import {
   ArrowDown,
   ArrowUp,
   Copy,
-  Cpu,
   Cuboid,
   FlipHorizontal,
   Lock,
@@ -66,6 +65,12 @@ function buildColorGradeFilter(grade) {
   return parts.length ? parts.join(' ') : undefined;
 }
 
+/** A picture that does not load leaves a hole instead of failing the whole export. */
+const MISSING_IMAGE = {
+  imagePlaceholder: 'data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==',
+  onImageErrorHandler: () => {},
+};
+
 export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   {
     scene,
@@ -84,6 +89,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
     onReorderLayerExtreme,
     onOpenInspector,
     onAddQuickLayer,
+    onCreateCover,
     onAskAiForLayer,
     onDropImageFile,
     onDrop3dModelFile,
@@ -221,6 +227,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         pixelRatio,
         cacheBust: false,
         includeQueryParams: true,
+        ...MISSING_IMAGE,
         backgroundColor: scene.background?.color || '#090b12',
         style: { transform: 'scale(1)', transformOrigin: 'top left' },
       };
@@ -286,6 +293,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
           pixelRatio: ratio,
           cacheBust: false,
           includeQueryParams: true,
+          ...MISSING_IMAGE,
           backgroundColor: scene.background?.color || '#090b12',
           style: { transform: 'scale(1)', transformOrigin: 'top left' },
         };
@@ -373,7 +381,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
         const hits = scene.layers
           .filter((l) => {
             if (!l.visible || l.locked) return false;
-            if (l.type === 'frame') return false;
+            if (l.type === 'frame' || l.type === 'world3d') return false;
             if (l.type === 'image' && l.objectFit === 'cover' && l.width >= scene.width * 0.85 && l.height >= scene.height * 0.85) return false;
             if (l.type === 'vfx' && l.width >= scene.width * 0.72 && l.height >= scene.height * 0.72) return false;
             const vb = resolveLayerVisualBounds(l, liveVisualBoundsRef.current);
@@ -1151,7 +1159,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
               {/* Layer TIGHT visualBounds Boxes + IDs for non-full-bleed visible layers */}
               {scene.layers.map((layer, idx) => {
                 if (layer.visible === false) return null;
-                if (layer.type === 'frame') return null;
+                if (layer.type === 'frame' || layer.type === 'world3d') return null;
                 if (layer.type === 'image' && layer.objectFit === 'cover' && layer.width >= scene.width * 0.85 && layer.height >= scene.height * 0.85) return null;
                 if (layer.type === 'vfx' && layer.width >= scene.width * 0.7 && layer.height >= scene.height * 0.7) {
                   return null;
@@ -1225,29 +1233,39 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                 }}
               />
               <div className="empty-stage-card">
-                <div className="empty-stage-title" style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
-                  <Cpu size={16} /> BloxThumb Agent-First · {scene.width}×{scene.height}
-                </div>
+                <div className="empty-stage-title">Crea una copertina</div>
+                <form
+                  className="empty-stage-form"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const { title, concept } = Object.fromEntries(new FormData(e.currentTarget));
+                    if (title.trim()) onCreateCover?.({ title: title.trim(), concept: concept.trim() });
+                  }}
+                >
+                  <input className="field-input" name="title" aria-label="Titolo del gioco" placeholder="Titolo del gioco" maxLength={80} required />
+                  <input className="field-input" name="concept" aria-label="Di cosa parla il gioco" placeholder="Di cosa parla? Es. scappi da un mostro nella scuola" maxLength={300} />
+                  <button className="btn btn-primary" type="submit">
+                    <Sparkles size={13} /> Crea
+                  </button>
+                </form>
                 <div className="empty-stage-sub">
                   {bridgeOnline ? (
                     <>
-                      Bridge MCP/CLI <strong>attivo</strong>: chiedi al tuo agente esterno (<strong>Antigravity</strong>,{' '}
-                      <strong>Claude Code</strong>, <strong>Codex</strong>) di costruire la thumbnail qui, oppure trascina screenshot PNG / modelli{' '}
-                      <code>.GLB/.OBJ</code> o premi <strong>Ctrl+V</strong>.
+                      Oppure chiedila al tuo agente AI, o parti da un tuo screenshot: trascinalo qui o premi <strong>Ctrl+V</strong>.
                     </>
                   ) : (
                     <>
-                      Avvia il Bridge locale (<code>npm start</code>) per collegare agenti esterni via <strong>MCP/CLI</strong>, oppure inizia incollando un PNG (<strong>Ctrl+V</strong>):
+                      Oppure parti da un tuo screenshot: trascinalo qui o premi <strong>Ctrl+V</strong>. Per farla creare a un agente AI, installa lo studio sul tuo computer.
                     </>
                   )}
                 </div>
 
                 <div className="empty-stage-actions">
                   <button className="btn btn-outline" onClick={() => emptyUploadRef.current?.click()}>
-                    <Upload size={13} /> Carica Screenshot / PNG
+                    <Upload size={13} /> Carica immagine
                   </button>
                   <button className="btn btn-outline" onClick={() => emptyModelRef.current?.click()}>
-                    <Cuboid size={13} /> Importa .GLB / .OBJ
+                    <Cuboid size={13} /> Importa modello 3D
                   </button>
                   <button className="btn btn-outline" onClick={() => onAddQuickLayer?.('text')}>
                     <Type size={13} /> Titolo 3D

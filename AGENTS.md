@@ -1,70 +1,71 @@
-# BloxThumb Studio v7.1 — Agent-First Playbook
+# BloxThumb Studio: playbook for agents
 
-BloxThumb Studio is an **Agent-First** Roblox Thumbnail & Game Icon Studio.
-Combine real visuals (Roblox Studio screenshots, AI-generated renders, custom SVG/HTML artwork, official Roblox avatars/assets, or external `.GLB`/`.OBJ` models) with our **Articulated 3D Poseable Roblox Character Rig (`rig3d`)**, **Pro 3D Extruded Roblox Typography**, **22 2D VFX**, and **12 Color Grading LUTs** — all aligned using **REAL pixel `visualBounds`**.
+Makes Roblox thumbnails and game icons. Work through the MCP server (`node server/mcp.js`, 27 tools) or the CLI (`node cli.js help`).
+Both start the studio by themselves if it is not running, and draw in a hidden Chrome when no tab is open.
 
----
+## The short way
 
-## 1. Real Visual Bounds Rule (CRITICAL!)
+1. `bloxthumb_create_cover { "title": "VOLCANO ESCAPE", "concept": "obby where you run from rising lava" }`
+   builds the whole cover and returns a picture. Everything else is optional: `world`, `time`, `hero { pose, expression, outfit, hat, rightProp, shirtColor, pantsColor }`, `creatures`, `creatureColor`, `textStyle`, `titleColor`, `badge`, `format`, `heroSide`, `robloxUser`, `backgroundImage`, `seed`.
+2. **Look at the picture.** Fix only what is wrong with `bloxthumb_update_layer`, `bloxthumb_pose_character` or `bloxthumb_batch_edit`. The layers are called `world`, `fade`, `fx-1`, `creature-1`, `hero`, `badge`, `title`, `tagline`.
+3. `bloxthumb_render_preview { "withGuides": false }`, look again. One or two rounds are enough.
+4. `bloxthumb_export_thumbnail`. For the icon, call `bloxthumb_set_format { "preset": "icon-1-1" }` first.
 
-- Text layers, image cutouts, `rig3d` characters, and `.GLB`/`.OBJ` models live inside manually resizable outer boxes (`x, y, width, height`) that contain transparent padding.
-- **NEVER judge spacing or alignment by the raw outer `box`!**
-- Always read **`visualBounds`** (measured directly from the live canvas alpha channel!) returned by `bloxthumb_audit_scene`, `bloxthumb_get_scene`, and `bloxthumb_render_preview`.
-- Use **`bloxthumb_align_layer`** with `relativeTo`, `relation` (`below | above | left-of | right-of | align-left | align-right | align-center-x | align-top | align-bottom | align-center-y`), and `gap` (px) to align elements by their **TRUE visible pixel edges**!
+If the user already put something on the canvas (`bloxthumb_get_scene`), build around it instead: `create_cover` replaces the scene (`bloxthumb_snapshot { "action": "undo" }` brings it back).
+A real screenshot of the game beats any generated world: pass its path as `backgroundImage`.
 
----
+## What makes a cover work
+Players see it about 300 px wide, among many others.
+- One subject, large (75-100% of the height), face visible, opposite the title.
+- 2-3 words on two lines, 40-50% of the width.
+- Hero, background and title in different colors.
+- Do not draw backgrounds or characters as SVG in a `code` layer: they look flat next to the 3D ones.
+- Claim only what is true: no invented player counts, prices or free Robux.
 
-## 2. Recommended Agent-First Workflow
+## Units and traps
+- `yaw`, `pitch`, `roll` are **radians**: 0 faces the viewer, stay within -0.6..0.6. `joints` are degrees.
+- `x, y, width, height` are a box with empty margins. `visualBounds` (`ink` in MCP answers) are the pixels really drawn: align with `bloxthumb_align_layer { id, relativeTo, relation, gap }`, not by arithmetic on boxes.
+- `layers[0]` is the back. New layers find their own depth unless you pass `index`.
+- `notes` in an answer means a name, a unit or a value was corrected or ignored. Read it.
+- `\n` breaks a line, `[WORD]` gives it the accent color.
 
-1. **Orient** — Call `bloxthumb_get_guide` or `bloxthumb_get_scene` to check `rendererConnected`, canvas size, existing user screenshots/layers, and current `visualBounds`.
-2. **Stage Visuals & Poseable 3D Characters**:
-   - Articulated 3D Poseable Roblox Character (`rig3d`): `bloxthumb_add_character` & `bloxthumb_pose_character` (12 dynamic poses, per-joint degree overrides, 7 facial expressions, 6 outfits, 7 hats, eyewear, 8 hand props, live Roblox username color sync!)
-   - Local screenshot / PNG / AI-generated render from disk: `bloxthumb_add_image_file({ filePath, asBackdrop: true })`
-   - Built-in optional AI Image Gen (if `GEMINI_API_KEY` or `OPENAI_API_KEY` set): `bloxthumb_generate_image({ prompt, asBackdrop: true })`
-   - External `.GLB`/`.GLTF`/`.OBJ` from Roblox Studio or Blender: `bloxthumb_add_model_file({ filePath, slot })`
-   - Official Roblox Assets: `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_asset`, `bloxthumb_fetch_roblox_game`
-   - Bespoke custom illustrations / themed backdrops: `bloxthumb_add_layer({ type: "code", props: { html: "<svg ...>...</svg>" } })`
-3. **Add Typography & GFX** — Add Pro 3D extruded `text` ("le scritte" with warps, metallic/gold/lava/ice fills, sparkles, `[ACCENT]` highlighting), `badge`, readability `frame` (ALWAYS behind text!), HUD `shape`, 2D `vfx`, and `colorGrade` via `bloxthumb_batch_edit` or `bloxthumb_compose_scene`.
-4. **Inspect Real Pixels & Align** — Call `bloxthumb_audit_scene` + `bloxthumb_render_preview({ withGuides: true })`. Guided screenshots draw **SOLID tight boxes around actual visible pixels** and return the exact `visualBounds` map. Stack titles/badges cleanly with `bloxthumb_align_layer({ id, relativeTo, relation, gap })`.
-5. **Clean Verification & Export** — Inspect clean artwork with `bloxthumb_render_preview({ withGuides: false })`, save variants with `bloxthumb_snapshot`, and export full-res PNG/JPG with `bloxthumb_export_thumbnail`.
+## Tools
+- **Whole cover**: `create_cover` · older scaffold without scenery: `compose_scene`
+- **Look**: `render_preview`, `audit_scene`, `get_scene`, `autofix_scene`
+- **Change**: `update_layer`, `pose_character`, `batch_edit`, `align_layer`, `reorder_layer`, `remove_layer`, `set_format`, `set_scene`, `clear_scene`
+- **Add**: `add_layer` (`world3d`, `creature3d`, `text`, `badge`, `shape`, `frame`, `vfx`, `code`), `add_character`, `add_image_file`, `add_model_file`, `generate_image` (needs an API key), `fetch_roblox_avatar`, `fetch_roblox_asset`, `fetch_roblox_game`
+- **Finish**: `export_thumbnail`, `snapshot` (save, load, undo, redo)
+- **Names**: `get_guide`, `list_catalog`
 
----
-
-## 3. MCP Tools — 26 Tools (Server: `node server/mcp.js`)
-
-- **Orientation & Real-Pixel Audit (5)**: `bloxthumb_get_guide`, `bloxthumb_list_catalog`, `bloxthumb_get_scene`, `bloxthumb_audit_scene`, `bloxthumb_autofix_scene`
-- **Poseable 3D Character Rig (2)**: `bloxthumb_add_character`, `bloxthumb_pose_character`
-- **Visual Sources (6)**: `bloxthumb_add_image_file`, `bloxthumb_add_model_file`, `bloxthumb_generate_image`, `bloxthumb_fetch_roblox_avatar`, `bloxthumb_fetch_roblox_asset`, `bloxthumb_fetch_roblox_game`
-- **Composition & Precision Edits (10)**: `bloxthumb_compose_scene`, `bloxthumb_batch_edit`, `bloxthumb_add_layer`, `bloxthumb_update_layer`, `bloxthumb_align_layer` (supports `relativeTo`/`relation`/`gap` on real `visualBounds`!), `bloxthumb_remove_layer`, `bloxthumb_reorder_layer`, `bloxthumb_clear_scene`, `bloxthumb_set_scene`, `bloxthumb_set_format`
-- **Variants, Guided Vision & Export (3)**: `bloxthumb_snapshot`, `bloxthumb_render_preview`, `bloxthumb_export_thumbnail`
-
----
-
-## 4. Shell Agent CLI (`node cli.js`)
+All names start with `bloxthumb_`.
 
 ```bash
-node cli.js guide
-node cli.js image ./screenshot.png --backdrop
-node cli.js character --pose victory-jump --expression excited --hat crown --prop sword --user TanqR --slot hero-right
-node cli.js pose rig3d_id --pose hero-slash --mirror
-node cli.js model ./asset.glb --slot hero-right
-node cli.js avatar TanqR --slot hero-right --add
-node cli.js layer align subtitle-id --rel title-id --relation below --gap 14
+node cli.js cover "VOLCANO ESCAPE" --concept "obby where you run from lava" --export volcano
+node cli.js pose hero --pose victory-jump --expression excited
+node cli.js layer patch title --json '{"text":"VOLCANO\n[RUN]"}'
+node cli.js render --out .bloxthumb/look.png
 node cli.js audit
-node cli.js render --guides --out .bloxthumb/guided.png
-node cli.js export --name final-thumb --format png
 ```
 
 ## Reading the audit
-The score starts at 100 and loses points for each known layout defect. It says the layout has no known defect, NOT that the cover is good or will be clicked: always look at the render too.
+The score starts at 100 and loses points for each known defect. **It does not say that the cover is good**: look at the picture.
 
 | Code | What to do |
 | --- | --- |
+| `BACK_TO_VIEWER`, `FACE_HIDDEN` | `yaw` near 0, or another pose |
+| `TITLE_TOO_SMALL`, `SUBJECT_TOO_SMALL` | Enlarge: the title 40-50% of the width, the hero 75-100% of the height |
+| `NO_BACKDROP` | Add a `world3d` layer or a screenshot |
 | `SUBJECT_CLIPPED`, `LAYER_CONTENT_CUT` | Move the subject inside, or lower `zoom` / enlarge its box |
-| `FACE_HIDDEN`, `PROP_COVERED` | Change pose or hand; move the label to a free corner |
-| `TEXT_OVERLAPS_SUBJECT`, `TEXT_COLLISION` | `bloxthumb_align_layer` with `relation` and `gap` |
-| `TEXT_COVERED` | The subject hides the letters: reorder it below them. New big subjects already land there unless you pass `index` |
-| `VFX_OVER_TEXT`, `VFX_OVER_SUBJECT` | Reorder the effect below. New particle layers already land there unless you pass `index` |
-| `LOW_TEXT_CONTRAST`, `TOO_MANY_WORDS` | Light fill + dark stroke; 2-4 words |
+| `PROP_COVERED` | Change hand or pose; move the label to a free corner |
+| `TEXT_OVERLAPS_SUBJECT`, `TEXT_COLLISION` | `align_layer` with `relation` and `gap` |
+| `TEXT_COVERED` | The subject hides the letters: reorder it below them |
+| `VFX_OVER_TEXT`, `VFX_OVER_SUBJECT` | Reorder the effect below |
+| `LOW_TEXT_CONTRAST`, `TOO_MANY_WORDS` | Light fill and dark stroke; 2-4 words |
 
 `bloxthumb_autofix_scene` keeps its changes only when the score does not drop.
+
+## Working on this repository
+- `shared/` is used by browser, server and tests: no DOM, no Node modules. Scene format and names: `sceneCore.js`, `worldCatalog.js`. Edits: `sceneOps.js`. Cleaning of wrong input: `layerInput.js`. Choices of a cover: `coverDirector.js`. Defects: `sceneAnalysis.js`.
+- `server/` is the local bridge: `agentRoutes.js` (HTTP), `mcp.js` + `mcpTools.js` (MCP), `headless.js` (hidden Chrome).
+- `src/engine/` draws: every layer type has one drawing function used both on screen and in exports.
+- `npm test` (about 10 s), `npm run build`. Tests use their own data folder and never touch your scenes.

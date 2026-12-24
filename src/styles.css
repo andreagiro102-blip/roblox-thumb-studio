@@ -1082,8 +1082,12 @@ textarea {
 
 
 /* ---- v3 AI-First Polish: Floating Quick Bar, Rich Assets & Direct Agent Panel ---- */
-.add-layer-strip.cols-4 {
-  grid-template-columns: repeat(4, 1fr);
+.add-layer-strip.cols-5 {
+  grid-template-columns: repeat(5, 1fr);
+}
+.add-layer-strip.cols-5 .add-layer-btn {
+  min-width: 0;
+  padding: 6px 1px;
 }
 
 .floating-action-bar {
@@ -1378,6 +1382,17 @@ textarea {
   font-weight: 600;
   color: var(--text);
   letter-spacing: -0.01em;
+}
+
+.empty-stage-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.empty-stage-form .btn {
+  justify-content: center;
 }
 
 .empty-stage-sub {
