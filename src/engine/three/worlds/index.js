@@ -12,18 +12,35 @@ import { createRng, WorldKit } from './kit.js';
 import { haunted } from './halls.js';
 import { meadow } from './nature.js';
 import { volcano } from './fantasy.js';
+import { candy, skyObby, space } from './dreams.js';
+import { arena, dojo } from './battle.js';
+import { city, factory, shopStreet } from './urban.js';
+import { vault } from './vault.js';
+import { island, jungle, snow } from './wild.js';
 
 const BUILDERS = {
   volcano,
   meadow,
   'haunted-hall': haunted,
+  candy,
+  space,
+  'sky-obby': skyObby,
+  jungle,
+  island,
+  snow,
+  'city-night': city,
+  'shop-street': shopStreet,
+  factory,
+  vault,
+  dojo,
+  arena,
 };
 
 export const CAMERA_Z = 10;
 
 export function buildWorld({ world = 'meadow', seed = 7, focus = 'right', palette = null, time = 'auto', aspect = 16 / 9 } = {}) {
   const entry = WORLD_TYPES.find((w) => w.id === world) || WORLD_TYPES.find((w) => w.id === 'meadow');
-  const definition = BUILDERS[entry.id] || meadow;
+  const definition = BUILDERS[entry.id];
   const pal = entry.palette.map((c, i) => (/^#[0-9a-f]{6}$/i.test(palette?.[i] || '') ? palette[i] : c));
   const mood = resolveMood(definition, pal, time);
 
