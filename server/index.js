@@ -263,6 +263,7 @@ function writeCurrentScene(
   if (!normalized) throw new Error('Invalid scene object');
   const serialized = JSON.stringify(normalized, null, 2);
   lastSavedText = serialized;
+  fs.mkdirSync(THUMB_DIR, { recursive: true });
   fs.writeFileSync(ACTIVE_SCENE_FILE, serialized, 'utf8');
   if (broadcast) {
     forgetChangedBounds(previous, normalized);
@@ -414,6 +415,8 @@ try {
         // ignore partial writes
       }
     }, 200);
+  }).on('error', () => {
+    // The folder was moved or deleted: only the sync with outside edits is lost, the studio keeps working
   });
 } catch {
   // ignore if watch unavailable

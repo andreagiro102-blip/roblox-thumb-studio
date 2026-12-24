@@ -118,3 +118,15 @@ test('renders refuse non-image targets and explain a missing browser', async () 
   assert.equal(offline.status, 503);
   assert.ok(offline.data.error.length > 10);
 });
+
+test('survives the loss of its scenes folder', async () => {
+  const own = await startBridge();
+  try {
+    fs.rmSync(path.join(own.dataDir, 'thumbnails'), { recursive: true, force: true });
+    await new Promise((r) => setTimeout(r, 200));
+    const added = await own.call('POST', '/api/agent/layers', { type: 'text', props: { text: 'STILL HERE' } });
+    assert.equal(added.status, 200);
+  } finally {
+    await own.stop();
+  }
+});
