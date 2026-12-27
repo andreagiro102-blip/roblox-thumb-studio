@@ -5,12 +5,14 @@
 **Copertine e icone per giochi Roblox: descrivi il gioco, il tuo agente AI le costruisce, tu ritocchi ogni pezzo.**
 
 [![Test](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml)
-[![Versione](https://img.shields.io/badge/versione-8.0.0-00a8e8)](./package.json)
+[![Versione](https://img.shields.io/badge/versione-9.0.0-00a8e8)](./package.json)
 [![Node](https://img.shields.io/badge/Node.js-20%2B-22c55e)](https://nodejs.org/)
 
 [Prova l'editor nel browser](https://andreagiro102-blip.github.io/roblox-thumb-studio/) · [Installazione](#installazione) · [Per gli agenti](./AGENTS.md) · [English](./README.en.md)
 
-![Sei copertine fatte con BloxThumb](docs/media/covers.jpg)
+![Nove copertine fatte con BloxThumb](docs/media/covers.jpg)
+
+**[Guarda il video (40 secondi)](docs/media/presentazione.mp4)**
 
 </div>
 
@@ -26,17 +28,20 @@ Mondi, personaggi, creature e scritte escono dal motore 3D del progetto: niente 
 
 ## Funziona anche con un modello piccolo?
 
-È la domanda da cui è nata la versione 8. Abbiamo dato le stesse tre richieste a **Gemini Helium (low)**, prima con la 7.1 e poi con la 8.0, senza aiutarlo e senza ritoccare i risultati:
+È la domanda da cui è nata la versione 9. Con la 8 un modello piccolo usava già bene lo strumento, ma le immagini erano brutte: omini gialli a mattoncini, bordi luminosi spessi, personaggi appiccicati sullo sfondo. Il limite era il motore di disegno, non il modello, quindi abbiamo rifatto il motore.
 
-![Stesso modello, stesse richieste: 7.1 a sinistra, 8.0 a destra](docs/media/small-model.jpg)
+Stesse richieste a **Claude Haiku 5.5**, prima con la 8.0 e poi con la 9.0, senza aiutarlo e senza ritoccare i risultati:
 
-| Gemini Helium (low), 3 copertine | 7.1 | 8.0 |
-| :--- | :--- | :--- |
-| Tempo per copertina | 51-57 s | 16-26 s |
-| Token scritti dal modello | 7.300-9.100 | 1.300-1.600 |
-| Chiamate agli strumenti | 11-13 | 2-3 |
+![Stesso modello, stesse richieste: 8.0 a sinistra, 9.0 a destra](docs/media/small-model.jpg)
 
-Il merito non è del modello: gran parte della composizione la fa ora lo strumento. Con la 7.1 il modello doveva comporre tutto pezzo per pezzo, e sbagliava: personaggio di spalle, sfondi piatti, proprietà inventate ignorate in silenzio. Ora parte da una copertina già composta, guarda l'immagine e corregge. È una prova piccola, una copertina per richiesta: mostra dove sta la differenza, non è una statistica. Per ripeterla: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
+Cosa è cambiato nel disegno:
+
+- **Il mondo illumina il personaggio**, e il personaggio lascia la sua ombra sul terreno. Prima erano due immagini sovrapposte.
+- **Ombre morbide, sfondo sfocato e bordi puliti**, perché ogni immagine è la media di decine di passaggi con luci e obiettivo leggermente spostati.
+- **Personaggio nuovo**: volto disegnato, capelli, vestiti con spessore, pose più dinamiche. Niente più bordo da adesivo.
+- **Titoli** con righe a tutta larghezza e un carattere adatto al mondo.
+
+È una prova piccola, un'immagine per richiesta: mostra la differenza, non è una statistica. Tutte e sei le richieste e i numeri: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
 
 ## Installazione
 
@@ -60,14 +65,14 @@ Poi scrivi all'agente, con parole tue:
 
 > Fammi una copertina per il mio gioco *Pet Paradise*, un simulatore dove collezioni animali rari. Poi anche l'icona.
 
-Se tieni aperto lo studio, vedi la copertina cambiare dal vivo. Se è chiuso, l'agente lo avvia da solo e disegna in un Chrome nascosto (serve Chrome, Edge o Chromium).
+Se tieni aperto lo studio, vedi la copertina cambiare dal vivo. Se è chiuso, l'agente lo avvia da solo e disegna in un Chrome nascosto (serve Chrome, Edge o Chromium). Senza scheda grafica funziona lo stesso, ma una copertina può richiedere 20 secondi o più.
 
 ## Cosa c'è dentro
 
 - **15 mondi 3D** (vulcano, prato, caramelle, corridoio infestato, città al neon, giungla, isola, spazio, caveau, dojo, arena, fabbrica, negozi, neve, obby nel cielo), di giorno, al tramonto o di notte. Un numero diverso dà una disposizione diversa.
 - **10 creature** (gatto, cane, coniglio, drago, unicorno, slime, mostro, fantasma, robot, golem).
-- **Personaggio Roblox in 3D** con 12 pose, articolazioni libere, espressioni, vestiti, cappelli e oggetti in mano. Può prendere i colori da un utente Roblox.
-- **Scritte 3D** con 9 caratteri, curve e riempimenti (oro, lava, ghiaccio, neon…), più etichette, barre HUD, 22 effetti e 12 gradazioni di colore.
+- **Personaggio Roblox in 3D** con 15 pose, articolazioni libere, espressioni, 5 capigliature, vestiti, cappelli e oggetti in mano. Può prendere i colori da un utente Roblox.
+- **Scritte 3D** con 11 caratteri, curve e riempimenti (oro, lava, ghiaccio, neon…), più etichette, barre HUD, 22 effetti e 12 gradazioni di colore.
 - **Le tue immagini**: screenshot del gioco, PNG, modelli `.glb` e `.obj`, avatar e oggetti ufficiali Roblox. Uno screenshot vero come sfondo batte qualunque mondo generato.
 - **Tre formati**: copertina 1920×1080, icona 512×512, verticale 1080×1920.
 - **Controllo dei difetti**: personaggio di spalle, volto coperto, titolo troppo piccolo, scritte sovrapposte. 100 punti significano «nessun difetto noto», non «bella»: l'ultimo sguardo è il tuo.

@@ -6,7 +6,9 @@
 
 [Try the editor in the browser](https://andreagiro102-blip.github.io/roblox-thumb-studio/) · [For agents](./AGENTS.md) · [Italiano](./README.md)
 
-![Six covers made with BloxThumb](docs/media/covers.jpg)
+![Nine covers made with BloxThumb](docs/media/covers.jpg)
+
+**[Watch the video (40 seconds, in Italian)](docs/media/presentazione.mp4)**
 
 </div>
 
@@ -22,17 +24,11 @@ Worlds, characters, creatures and lettering are drawn by the project's own 3D en
 
 ## Does it work with a small model?
 
-The same three requests, given to **Gemini Helium (low)** with version 7.1 (left) and 8.0 (right), with no help and no retouching. One cover per request, so take it as an example, not as a statistic.
+The same requests, given to **Claude Haiku 5.5** with version 8.0 (left) and 9.0 (right), with no help and no retouching. One image per request, so take it as an example, not as a statistic.
 
-![Same model, same requests: 7.1 on the left, 8.0 on the right](docs/media/small-model.jpg)
+![Same model, same requests: 8.0 on the left, 9.0 on the right](docs/media/small-model.jpg)
 
-| Gemini Helium (low), 3 covers | 7.1 | 8.0 |
-| :--- | :--- | :--- |
-| Time per cover | 51-57 s | 16-26 s |
-| Tokens written by the model | 7,300-9,100 | 1,300-1,600 |
-| Tool calls | 11-13 | 2-3 |
-
-Most of the composition is now done by the tool, not by the model.
+The model already used the tool well: the drawing engine was the limit. In version 9 the world lights the character and receives its shadow, every picture is the average of dozens of passes (soft shadows, blurred background, clean edges), the character has a real face, hair and clothes, and the sticker outline is gone.
 
 ## Install
 
@@ -50,7 +46,7 @@ With the studio open you watch the cover change live. With it closed, the agent 
 ## What is inside
 
 - **15 generated 3D worlds** (volcano, meadow, candy, haunted hall, neon city, jungle, island, space, vault, dojo, arena, factory, shops, snow, sky obby) by day, sunset or night
-- **10 creatures**, and a **poseable Roblox character**: 12 poses, free joints, expressions, outfits, hats, props, colors from a Roblox user
+- **10 creatures**, and a **poseable Roblox character**: 15 poses, free joints, expressions, 5 hairstyles, outfits, hats, props, colors from a Roblox user
 - **3D lettering**, badges, HUD bars, 22 effects, 12 color grades
 - **Your own pictures**: game screenshots, PNG, `.glb`/`.obj` models, official Roblox avatars and items
 - 1920×1080, 512×512 and 1080×1920
