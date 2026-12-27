@@ -435,9 +435,9 @@ export function renderProTextToCanvas(canvas, layer) {
 
   // ---- PASS 3: Sides of the letters, in a deep shade of their own colour ----
   // Drawn a little fatter than the glyph: the face gets a rim and the letters look carved from one block
-  const rimW = strokeW * 0.34;
+  const rimW = Math.min(strokeW * 0.34, Math.min(...sizes) * 0.02);
   if (extrudeDepth > 0) {
-    const side = { main: mixHex(layer.fillEnd || '#ff6b00', layer.extrudeColor || '#2d1202', 0.5), accent: mixHex(layer.accentColor || '#38e8ff', '#0a0618', 0.62) };
+    const side = { main: mixHex(layer.fillEnd || '#ff6b00', layer.extrudeColor || '#2d1202', 0.45), accent: mixHex(layer.accentColor || '#38e8ff', '#000000', 0.55) };
     for (let step = extrudeDepth; step >= 1; step--) {
       const shade = (step / extrudeDepth) * 0.45;
       const colors = { main: mixHex(side.main, '#000000', shade), accent: mixHex(side.accent, '#000000', shade) };

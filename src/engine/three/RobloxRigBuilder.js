@@ -341,6 +341,7 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
     g.add(pommel);
     g.rotation.z = Math.PI / 4;
     g.userData.longProp = { tip: 2.5 };
+    g.scale.setScalar(1.2);
   } else if (propType === 'tablet') {
     const frameMat = makePlasticMat('#1e293b', { roughness: 0.24, metalness: 0.5 });
     const screenMat = makePlasticMat(accentColor || '#38e8ff', {
@@ -471,27 +472,31 @@ function addOutfitDetails(torsoGroup, outfit, shirtColor, shirtAccent) {
     const badge = new THREE.Mesh(createBeveledBoxGeometry(0.32, 0.24, 0.08, 0.04, 0.02), accentMat);
     badge.position.set(0.46, 1.32, 0.54);
     torsoGroup.add(badge);
+  } else if (outfit === 'apron') {
+    const cloth = makeClothMat(shirtAccent || '#ffffff');
+    const trim = makeClothMat(liftDarkColor(shirtColor).multiplyScalar(0.75));
+    put(flat([[-0.8, -0.16], [0.8, -0.16], [0.84, 0.62], [0.52, 0.8], [0.5, 1.36], [-0.5, 1.36], [-0.52, 0.8], [-0.84, 0.62]], 0.07), cloth, 0, 0.12, 0.5);
+    put(flat([[-0.36, 0.1], [0.36, 0.1], [0.36, 0.52], [-0.36, 0.52]], 0.04), trim, 0, 0.12, 0.58);
+    put(createBeveledBoxGeometry(2.03, 0.16, 1.06, 0.05, 0.03), trim, 0, 0.78, 0);
+    for (const s of [-1, 1]) put(createBeveledBoxGeometry(0.14, 0.5, 0.06, 0.03, 0.02), cloth, 0.46 * s, 1.62, 0.52, -0.1, 0, -0.1 * s);
   } else if (outfit === 'armor') {
     // Fully metallic dark plates only mirror the dark studio: keep enough diffuse to read the shape
-    const plateMat = makePlasticMat(liftDarkColor(shirtColor || '#1e293b', 0.06), { roughness: 0.26, metalness: 0.45, clearcoat: 0.85 });
-    const coreMat = makePlasticMat(shirtAccent || '#38e8ff', {
-      emissive: shirtAccent || '#38e8ff',
-      emissiveIntensity: 1.5,
-      roughness: 0.1,
-    });
-    const chest = new THREE.Mesh(createBeveledBoxGeometry(1.78, 0.96, 0.24, 0.12, 0.05), plateMat);
-    chest.position.set(0, 1.18, 0.48);
-    torsoGroup.add(chest);
-    const core = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.14, 16), coreMat);
-    core.rotation.x = Math.PI / 2;
-    core.position.set(0, 1.18, 0.58);
-    torsoGroup.add(core);
-    for (const sx of [-1.04, 1.04]) {
-      const pauldron = new THREE.Mesh(createBeveledBoxGeometry(0.52, 0.42, 1.12, 0.1, 0.04), plateMat);
-      pauldron.position.set(sx, 1.66, 0);
-      pauldron.rotation.z = sx > 0 ? -0.22 : 0.22;
-      torsoGroup.add(pauldron);
+    const base = liftDarkColor(shirtColor || '#1e293b', 0.06);
+    const plate = makePlasticMat(base.clone().lerp(new THREE.Color('#ffffff'), 0.12), { roughness: 0.3, metalness: 0.35, clearcoat: 0.7 });
+    const deep = makePlasticMat(base.clone().multiplyScalar(0.45), { roughness: 0.45, metalness: 0.3 });
+    const trim = makePlasticMat(shirtAccent || '#38e8ff', { roughness: 0.3, metalness: 0.4, clearcoat: 0.6 });
+    const core = makePlasticMat('#000000', { emissive: shirtAccent || '#38e8ff', emissiveIntensity: 1.6, roughness: 0.4 });
+    put(createBeveledBoxGeometry(2.0, 0.62, 1.06, 0.08, 0.05), deep, 0, 0.42, 0);
+    for (const s of [-1, 1]) {
+      // Breastplate in two halves with an edge in the accent colour, ribs below
+      put(flat([[0.05 * s, 0.1], [0.62 * s, 0], [0.92 * s, 0.24], [0.94 * s, 0.86], [0.42 * s, 0.94], [0.05 * s, 0.76]], 0.12, 0.05), plate, 0, 0.76, 0.48);
+      put(flat([[0.3 * s, 0.86], [0.94 * s, 0.78], [0.94 * s, 0.9], [0.42 * s, 1.0]], 0.08, 0.03), trim, 0, 0.76, 0.54);
+      for (const y of [0.32, 0.54]) put(createBeveledBoxGeometry(0.66, 0.14, 0.1, 0.05, 0.04), plate, 0.42 * s, y, 0.54, 0, 0, -0.12 * s);
     }
+    put(new THREE.CylinderGeometry(0.17, 0.2, 0.12, 6).rotateX(Math.PI / 2), core, 0, 1.2, 0.66);
+    put(createBeveledBoxGeometry(2.04, 0.2, 1.1, 0.06, 0.04), trim, 0, 0.12, 0);
+    put(createBeveledBoxGeometry(0.4, 0.3, 0.14, 0.08, 0.05), goldMat, 0, 0.12, 0.55);
+    put(createBeveledBoxGeometry(1.3, 0.24, 1.12, 0.1, 0.07), deep, 0, 1.72, 0);
   }
 }
 
@@ -634,6 +639,18 @@ export function buildRobloxCharacterRig(layer) {
     sleeve.castShadow = true;
     sleeve.receiveShadow = true;
     shoulder.add(sleeve);
+
+    if (outfit === 'armor') {
+      const base = liftDarkColor(shirtColor, 0.06);
+      const plate = makePlasticMat(base.clone().lerp(new THREE.Color('#ffffff'), 0.12), { roughness: 0.3, metalness: 0.35, clearcoat: 0.7 });
+      for (const [size, y, material] of [[[1.04, 0.44, 1.08], 0.3, plate], [[1.1, 0.13, 1.14], 0.08, cuffMat], [[0.98, 0.34, 1.0], -0.08, plate]]) {
+        const pad = new THREE.Mesh(createBeveledBoxGeometry(...size, 0.14, 0.1), material);
+        pad.position.set(isLeft ? 0.06 : -0.06, y, 0);
+        pad.castShadow = true;
+        pad.receiveShadow = true;
+        shoulder.add(pad);
+      }
+    }
 
     // Everything past the elbow hangs from the end of the folded sleeve
     const wrist = new THREE.Group();

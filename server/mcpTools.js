@@ -2,6 +2,7 @@
 import {
   CHARACTER_EXPRESSIONS,
   CHARACTER_EYEWEAR,
+  CHARACTER_HAIR,
   CHARACTER_HATS,
   CHARACTER_OUTFITS,
   CHARACTER_POSE_PRESETS,
@@ -23,6 +24,7 @@ const LOOK = {
   pose: { type: 'string', enum: ids(CHARACTER_POSE_PRESETS) },
   expression: { type: 'string', enum: ids(CHARACTER_EXPRESSIONS) },
   outfit: { type: 'string', enum: ids(CHARACTER_OUTFITS) },
+  hair: { type: 'string', enum: ids(CHARACTER_HAIR) },
   hat: { type: 'string', enum: ids(CHARACTER_HATS) },
   eyewear: { type: 'string', enum: ids(CHARACTER_EYEWEAR) },
   rightProp: { type: 'string', enum: ids(CHARACTER_PROPS), description: 'What the right hand holds.' },
@@ -47,7 +49,7 @@ export const TOOLS = [
         hero: {
           type: 'object',
           description: 'Only what you want to decide about the main character.',
-          properties: { ...LOOK, skinColor: COLOR, shirtColor: COLOR, shirtAccent: COLOR, pantsColor: COLOR, hatColor: COLOR, propColor: COLOR },
+          properties: { ...LOOK, skinColor: COLOR, hairColor: COLOR, eyeColor: COLOR, shirtColor: COLOR, shirtAccent: COLOR, pantsColor: COLOR, hatColor: COLOR, propColor: COLOR },
         },
         heroSide: { type: 'string', enum: ['right', 'left'], description: 'The title goes on the other side.' },
         creatures: { type: 'array', maxItems: 3, items: { type: 'string', enum: ids(CREATURE_TYPES) }, description: 'Pets next to the hero, or a monster looming behind. [] for none.' },

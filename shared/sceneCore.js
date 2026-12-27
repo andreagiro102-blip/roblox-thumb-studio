@@ -160,7 +160,7 @@ export const LAYER_FIELD_GUIDE = {
       'pose (hero-idle|point-left|point-right|shocked-omg|victory-jump|running|flex-rich|hero-slash|shrug|holding-two-hands|thinking|wave|reach|power-up|flying-kick)',
       'joints ({ headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftArmYaw, leftElbowBend, rightArmPitch, rightArmRoll, rightArmYaw, rightElbowBend, leftLegPitch, leftLegRoll, leftKneeBend, rightLegPitch, rightLegRoll, rightKneeBend, bodyY } in degrees)',
       'expression (happy|shocked|smug|cool|angry|excited|nervous)',
-      'outfit (jacket|hoodie|suit|engineer|armor|classic)',
+      'outfit (jacket|hoodie|suit|engineer|armor|classic|apron)',
       'hat (none|hard-hat|crown|headphones|cap|visor|ninja-mask|chef-hat|witch-hat|pirate-hat)',
       'hair (none|messy|spiky|long|ponytail|bob)',
       'hairColor',
@@ -567,10 +567,10 @@ export const CHARACTER_POSE_PRESETS = [
       leftArmRoll: 34,
       leftArmYaw: 14,
       leftElbowBend: 46,
-      rightArmPitch: -112,
-      rightArmRoll: -42,
-      rightArmYaw: 26,
-      rightElbowBend: 36,
+      rightArmPitch: -58,
+      rightArmRoll: -40,
+      rightArmYaw: 0,
+      rightElbowBend: 38,
       leftLegPitch: -26,
       leftLegRoll: 12,
       leftKneeBend: 34,
@@ -779,6 +779,7 @@ export const CHARACTER_OUTFITS = [
   { id: 'engineer', label: 'Gilet Tecnico' },
   { id: 'armor', label: 'Armatura Cyber' },
   { id: 'classic', label: 'Classico Roblox' },
+  { id: 'apron', label: 'Grembiule da Cuoco' },
 ];
 
 export const CHARACTER_PROPS = [

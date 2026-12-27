@@ -21,6 +21,12 @@ export function drawSoon(id, draw) {
   lastDraw.set(id, performance.now());
 }
 
+/** Skips the draft and waits for the hand to stop: for changes that are hard to notice, such as a shadow that follows a drag. */
+export function drawLater(id, draw) {
+  clearTimeout(pending.get(id)?.timer);
+  pending.set(id, { draw, timer: setTimeout(() => finish(id), BUSY_MS) });
+}
+
 function finish(id) {
   const job = pending.get(id);
   if (!job) return;

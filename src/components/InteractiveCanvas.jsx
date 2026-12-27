@@ -32,6 +32,7 @@ import {
   User,
 } from 'lucide-react';
 import { LayerRenderer } from '../engine/LayerRenderer';
+import { StageContext } from '../engine/StageContext.js';
 import { compositeSceneToDataUrl } from '../engine/CanvasCompositor';
 import { buildLiveGradeCssFilter } from '../engine/ColorGradingEngine';
 import { measureStageVisualBounds } from '../engine/VisualBoundsEngine';
@@ -947,6 +948,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
               filter: gradeFilter,
             }}
           >
+            <StageContext.Provider value={scene}>
             {scene.layers.map((layer) => {
               if (!layer.visible) return null;
               const isFullScreenOverlay =
@@ -1000,6 +1002,7 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                 </div>
               );
             })}
+            </StageContext.Provider>
 
             {/* Global Color-Grade Vignette Pass */}
             {gradeVignette > 0.01 && (

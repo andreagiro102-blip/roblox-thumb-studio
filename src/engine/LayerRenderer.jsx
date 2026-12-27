@@ -1,7 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { ThreePropLayer } from './ThreePropLayer';
-import { CharacterRigLayer } from './CharacterRigLayer';
-import { CreatureLayer } from './CreatureLayer';
+import { SubjectLayer } from './SubjectLayer';
 import { WorldLayer } from './WorldLayer';
 import { ProTextLayer } from './ProTextLayer';
 import { VfxLayer } from './VfxLayer';
@@ -595,12 +594,8 @@ export function LayerRenderer({ layer, bridgeUrl, isEditingText, onCommitText })
     return '';
   }, [layer.type, layer.src, layer.robloxUser, layer.robloxType, layer.robloxGameId, layer.robloxAssetId, bridgeUrl]);
 
-  if (layer.type === 'rig3d') {
-    return <CharacterRigLayer layer={layer} />;
-  }
-
-  if (layer.type === 'creature3d') {
-    return <CreatureLayer layer={layer} />;
+  if (layer.type === 'rig3d' || layer.type === 'creature3d') {
+    return <SubjectLayer layer={layer} />;
   }
 
   if (layer.type === 'world3d') {

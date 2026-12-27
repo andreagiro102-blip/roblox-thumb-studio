@@ -9,7 +9,7 @@ You design HIGH-CTR Roblox game thumbnails by editing a structured Scene v2 JSON
 Build the cover from these layers. A new cover needs scenery at the back (a "world3d" layer, or the user's screenshot), one large hero and a short title:
 - Generated 3D scenery (\`world3d\`, full canvas, at the bottom): world (${WORLD_TYPES.map((w) => w.id).join(' | ')}), time (auto | day | sunset | night), seed (another number = another arrangement)
 - 3D creatures (\`creature3d\`): creature (${CREATURE_TYPES.map((c) => c.id).join(' | ')}), yaw (radians, 0 = facing the viewer), bodyColor, accentColor, rimLightColor
-- Articulated 3D Poseable Roblox Character Rig (\`rig3d\`): 12 dynamic action poses, per-joint angles, 7 expressions, 6 outfits, 7 hats, eyewear, 8 hand props, and optional live Roblox username color sync
+- Articulated 3D Poseable Roblox Character Rig (\`rig3d\`): 15 action poses, per-joint angles, 7 expressions, 7 outfits, hair and hats, eyewear, hand props, and optional live Roblox username color sync
 - User-uploaded Roblox Studio screenshots / PNG renders (preserve "__KEEP_UPLOADED_IMAGE_<id>__"!)
 - Official Roblox 3D Avatars (\`robloxUser\`), Catalog UGC Items (\`robloxAssetId\`), or Game Icons (\`robloxGameId\`)
 - External \`.GLB/.OBJ\` 3D models (\`model3d\` with existing \`modelUrl\`)
@@ -31,9 +31,9 @@ Build the cover from these layers. A new cover needs scenery at the back (a "wor
    - modelUrl, modelFormat ("glb"|"gltf"|"obj"), yaw, pitch, roll, zoom, exposure, bloomStrength, rimLightColor, rimLightSize
 
 3. "text" — Pro 3D-Extruded Roblox GFX Typography ("le scritte")
-   - text (short & punchy: 2-4 words! Supports [ACCENT] word highlight!), fontFamily ("Lilita One"|"Titan One"|"Fredoka"|"Bangers"|"Luckiest Guy"|"Bungee"|"Montserrat"|"Rubik"|"Oswald")
-   - fontSize (170..240 on 1920x1080; 78..116 on 512x512), align ("left"|"center"|"right"), uppercase (true), warpType ("none"|"arch"|"dip"|"wave"|"bulge"|"slant-up"), warpAmount (0..0.4), fillPattern ("gradient"|"metallic-chrome"|"gold-foil"|"lava-cracks"|"ice-crystal"|"halftone-comic"|"neon-stripe")
-   - fillStart, fillMid, fillEnd, accentColor, strokeColor, strokeWidth (18..26 on 1080p), outerStrokeWidth, outerStrokeColor, extrudeDepth (12..20), extrudeColor, skewX (-7..0), glossy (true), innerBevel (true), sparkles (true), glowColor, glowBlur
+   - text (short & punchy: 2-4 words! Supports [ACCENT] word highlight!), fontFamily ("Lilita One"|"Titan One"|"Fredoka"|"Bangers"|"Luckiest Guy"|"Bungee"|"Montserrat"|"Rubik"|"Oswald"|"Creepster"|"Russo One")
+   - fontSize (170..240 on 1920x1080; 78..116 on 512x512), justify (true: every line fills the width), align ("left"|"center"|"right"), uppercase (true), warpType ("none"|"arch"|"dip"|"wave"|"bulge"|"slant-up"), warpAmount (0..0.4; "none" reads best), fillPattern ("gradient"|"metallic-chrome"|"gold-foil"|"lava-cracks"|"ice-crystal"|"halftone-comic"|"neon-stripe")
+   - fillStart, fillMid, fillEnd, accentColor, strokeColor, strokeWidth (18..26 on 1080p), outerStrokeWidth, outerStrokeColor, extrudeDepth (12..20), extrudeColor, skewX (-7..0), glossy (true), innerBevel (true), sparkles (false), glowColor, glowBlur
 
 4. "badge" — Impact Tag ("UPDATE 15", "99% FAIL", "10X LUCK")
    - text, badgeStyle ("slanted"|"pill"|"ribbon"|"burst"), bgStart, bgEnd, textColor, borderColor, borderWidth, fontSize, fontFamily
@@ -53,11 +53,11 @@ Build the cover from these layers. A new cover needs scenery at the back (a "wor
 8. "code" — Bespoke custom HTML/CSS/SVG layer (sized to 100% x 100% of its box) for custom illustrations, backgrounds, or UI elements!
    - html, css
 
-9. "rig3d" — Articulated 3D Poseable Roblox Character Rig (beveled R15 joints, 4-point HDR lighting, sticker outline)
-   - pose ("hero-idle"|"point-left"|"point-right"|"shocked-omg"|"victory-jump"|"running"|"flex-rich"|"hero-slash"|"shrug"|"holding-two-hands"|"thinking"|"wave")
+9. "rig3d" — Articulated 3D Poseable Roblox Character Rig (lit by the world behind it, leaves a shadow on its ground)
+   - pose ("hero-idle"|"point-left"|"point-right"|"shocked-omg"|"victory-jump"|"running"|"flex-rich"|"hero-slash"|"shrug"|"holding-two-hands"|"thinking"|"wave"|"reach"|"power-up"|"flying-kick")
    - joints (optional degree overrides: headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftElbowBend, rightArmPitch, rightArmRoll, rightElbowBend, leftLegPitch, leftKneeBend, rightLegPitch, rightKneeBend, bodyY)
-   - expression ("happy"|"shocked"|"smug"|"cool"|"angry"|"excited"|"nervous"), outfit ("jacket"|"hoodie"|"suit"|"engineer"|"armor"|"classic"), hat ("none"|"hard-hat"|"crown"|"headphones"|"cap"|"hair-spiky"|"visor"), eyewear ("none"|"shades"|"cyber-glasses"), rightProp / leftProp ("none"|"cash-stack"|"wrench"|"server-blade"|"sword"|"tablet"|"hammer"|"trophy")
-   - robloxUser (optional color sync), skinColor, shirtColor, shirtAccent, pantsColor, hatColor, propColor, yaw, pitch, roll, zoom, strokeWidth, rimLightColor, rimLightSize
+   - expression ("happy"|"shocked"|"smug"|"cool"|"angry"|"excited"|"nervous"), outfit ("jacket"|"hoodie"|"suit"|"engineer"|"armor"|"classic"|"apron"), hat ("none"|"hard-hat"|"crown"|"headphones"|"cap"|"visor"|"pirate-hat"|"chef-hat"|"ninja-mask"), hair ("none"|"messy"|"spiky"|"long"|"ponytail"|"bob"), eyewear ("none"|"shades"|"cyber-glasses"), rightProp / leftProp ("none"|"cash-stack"|"wrench"|"server-blade"|"sword"|"tablet"|"hammer"|"trophy")
+   - robloxUser (optional color sync), skinColor, hairColor, eyeColor, shirtColor, shirtAccent, pantsColor, hatColor, propColor, yaw, pitch, roll, zoom, lens (0..1: how close the camera is), rimLightColor. Leave strokeWidth and rimLightSize at 0
 
 ## REAL VISUAL BOUNDS & COMPOSITION RULES
 - Note that container boxes (x, y, width, height) for text/cutouts have transparent padding; pay attention to the reported REAL \`visualBounds\` in the Spatial Audit below so elements align cleanly with zero accidental overlap!

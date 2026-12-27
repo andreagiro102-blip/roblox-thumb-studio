@@ -18,6 +18,7 @@ import { renderWorldToLayerCanvas } from './worldCanvas.js';
 import { renderCharacterToCanvas } from './characterCanvas.js';
 import { renderCreatureToCanvas } from './creatureCanvas.js';
 import { sceneWorld, shadowCasters } from './three/stage.js';
+import { ensureFonts } from './fonts.js';
 import { finishDrafts } from './renderQueue.js';
 import { measureStageVisualBounds } from './VisualBoundsEngine.js';
 import { bleedDrawRect, getCanvasBleed } from '../../shared/layerBleed.js';
@@ -502,6 +503,7 @@ export async function compositeSceneToDataUrl(
 ) {
   if (!scene) throw new Error('Scene missing');
   // Whatever is on the stage in its quick version gets its good one before the picture is taken
+  await ensureFonts();
   finishDrafts();
   const world = sceneWorld(scene);
   const W = Math.max(64, Math.round(scene.width || 1920));

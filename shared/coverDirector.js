@@ -38,7 +38,7 @@ const HERO_LOOKS = {
   dojo: { pose: 'hero-slash', expression: 'angry', outfit: 'armor', hat: 'ninja-mask', hatColor: '#26294a', eyeColor: '#ff3b3b', rightProp: 'katana', skinColor: SKIN.tan, shirtColor: '#30397a', shirtAccent: '#ff3b3b', pantsColor: '#2a3268', rimLightColor: '#ffd9a0' },
   arena: { pose: 'hero-slash', expression: 'angry', outfit: 'armor', hair: 'spiky', hairColor: '#e8321f', eyeColor: '#ffb020', rightProp: 'sword', skinColor: SKIN.tan, shirtColor: '#3556d9', shirtAccent: '#ffd23c', pantsColor: '#2b3f94', rimLightColor: '#ffe27a' },
   factory: { pose: 'flex-rich', expression: 'excited', outfit: 'engineer', hair: 'messy', hairColor: '#5a3018', eyeColor: '#2f8fe0', hat: 'hard-hat', hatColor: '#ffc928', rightProp: 'cash-stack', skinColor: SKIN.brown, shirtColor: '#ff7a1f', shirtAccent: '#fff06a', pantsColor: '#2b4fae', rimLightColor: '#fff2b0' },
-  'shop-street': { pose: 'flex-rich', expression: 'excited', outfit: 'classic', hair: 'messy', hairColor: '#5a2d16', eyeColor: '#3f9a3f', hat: 'chef-hat', hatColor: '#ffffff', rightProp: 'pizza', skinColor: SKIN.tan, shirtColor: '#e8322b', shirtAccent: '#ffffff', pantsColor: '#2f4aa8', rimLightColor: '#fff2b0' },
+  'shop-street': { pose: 'flex-rich', expression: 'excited', outfit: 'apron', hair: 'messy', hairColor: '#5a2d16', eyeColor: '#3f9a3f', hat: 'chef-hat', hatColor: '#ffffff', rightProp: 'pizza', skinColor: SKIN.tan, shirtColor: '#e8322b', shirtAccent: '#ffffff', pantsColor: '#2f4aa8', rimLightColor: '#fff2b0' },
   snow: { pose: 'victory-jump', expression: 'happy', outfit: 'hoodie', hair: 'long', hairColor: '#e2542a', eyeColor: '#1fa3c9', hat: 'headphones', skinColor: SKIN.fair, shirtColor: '#ff5a2b', shirtAccent: '#ffffff', pantsColor: '#2a4aa8', rimLightColor: '#ffffff' },
   'sky-obby': { pose: 'victory-jump', expression: 'excited', outfit: 'hoodie', hair: 'messy', hairColor: '#ffcf4a', eyeColor: '#2f8fe0', skinColor: SKIN.brown, shirtColor: '#ff3d8b', shirtAccent: '#fff06a', pantsColor: '#3b46c8', rimLightColor: '#fff7c0' },
 };
@@ -258,7 +258,7 @@ export function directCover(input = {}) {
   creatures.forEach((id, i) => {
     const kind = CREATURE_TYPES.find((c) => c.id === id);
     const looming = kind.scary || id === 'golem';
-    const box = looming ? [0.33, -0.03, 0.5, 1.02] : [[0.385, 0.52, 0.27, 0.5], [0.765, 0.53, 0.26, 0.49], [0.245, 0.7, 0.17, 0.31]][i];
+    const box = looming ? [0.35, 0.02, 0.48, 0.98] : [[0.385, 0.52, 0.27, 0.5], [0.765, 0.53, 0.26, 0.49], [0.245, 0.7, 0.17, 0.31]][i];
     add('creature3d', {
       id: `creature-${i + 1}`,
       name: `Creatura · ${kind.label}`,
@@ -271,6 +271,7 @@ export function directCover(input = {}) {
     });
   });
 
+  let handFull = false;
   if (spec.hero !== false && spec.heroImage) {
     add('image', { id: 'hero', name: 'Protagonista', ...place([0.52, 0.04, 0.46, 0.95], W, H, mirror), src: spec.heroImage, rimLightColor: world.palette[4], rimLightSize: 14, strokeWidth: 0 });
   } else if (spec.hero !== false) {
@@ -287,17 +288,16 @@ export function directCover(input = {}) {
     if (ARMED.has(look.rightProp)) look.propColor ??= '#e4efff';
     if (look.pose === 'running' && !asked.props.rightProp && ['cash-stack', 'pizza', 'pickaxe'].includes(look.rightProp)) look.rightProp = 'none';
     if (hasWord(brief, ['mine', 'mining', 'miner', 'miners', 'miniera', 'minatore', 'minatori']) && look.pose === 'hero-idle' && !asked.props.rightProp) look.rightProp = 'pickaxe';
-    const swordUp = look.rightProp === 'sword' && look.pose !== 'hero-slash';
     // Alone, the hero comes forward and leaves the picture at the knees: the face grows by a third.
     // With friends or a monster the whole figure stays in, standing on the same ground
     const whole = ['running', 'victory-jump', 'flying-kick'].includes(look.pose);
-    const box = chased ? [0.61, 0.17, 0.4, 0.86] : creatures.length ? [0.53, 0.02, 0.42, 0.96] : whole ? [0.5, 0.02, 0.5, 1.04] : [0.47, 0.05, 0.56, 1.36];
-    // Tall hats and raised blades need air above the head
-    if (!chased && (TALL_HATS.has(look.hat) || ARMED.has(look.rightProp))) {
-      if (swordUp) box[0] += 0.03;
-      box[1] += 0.09;
-      if (creatures.length || whole) box[3] -= 0.08;
-    }
+    const box = chased ? [0.61, 0.17, 0.4, 0.86] : creatures.length ? [0.53, 0.02, 0.42, 0.96] : whole ? [0.5, 0.02, 0.5, 1.04] : [0.52, 0.06, 0.48, 1.2];
+    // Tall hats and hair need air above the head, and a full hand room beside the title
+    if (TALL_HATS.has(look.hat)) box[1] += chased ? 0.03 : 0.13;
+    else if (look.hair === 'spiky' && !chased) box[1] += 0.05;
+    if (whole && !chased) box[3] -= 0.06;
+    if (look.rightProp !== 'none' && look.rightProp && !chased) box[0] += 0.035;
+    handFull = Boolean(look.rightProp && look.rightProp !== 'none');
     const hero = add('rig3d', { name: 'Protagonista', ...place(box, W, H, mirror), lens: LENS[look.pose] ?? 0.4, ...look, id: 'hero' });
     // Pets stand in front of the hero, a pursuer behind
     if (!chased) scene.layers = moveBelow(scene.layers, 'hero', creatures.map((_, i) => `creature-${i + 1}`));
@@ -321,7 +321,7 @@ export function directCover(input = {}) {
     const paint = spec.titleColor ? { ...cleanLayerProps('text', { color: spec.titleColor }).props, accentColor: '#ffffff' } : {};
     const lines = text.split('\n');
     const longest = Math.max(...lines.map((l) => l.replace(/[[\]]/g, '').length));
-    const maxW = chased ? 0.46 : creatures.length ? 0.5 : 0.54;
+    const maxW = chased ? 0.42 : handFull ? 0.48 : creatures.length ? 0.5 : 0.52;
     const top = spec.badge ? 0.19 : 0.09;
     const height = Math.min(0.68, lines.length * 0.28 + 0.08) - (spec.tagline ? 0.06 : 0);
     const { id: _id, name: _name, ...look } = style;
@@ -340,7 +340,8 @@ export function directCover(input = {}) {
       strokeWidth: 30,
       outerStrokeWidth: 0,
       extrudeDepth: 22,
-      lineHeight: 0.92,
+      lineHeight: 0.94,
+      letterSpacing: 5,
       glowBlur: 0,
     });
     if (spec.tagline) {

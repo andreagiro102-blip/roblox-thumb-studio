@@ -4,7 +4,7 @@ import { rock } from './props.js';
 
 export const volcano = {
   nativeTime: 'night',
-  mood: { key: '#ffd2b8', keyPower: 2.4, sky: '#9a7fb8', ground: '#c8401c', ambient: 1.1, fog: [34, 170, 0.72], sun: [0.95, 0.08], disc: 0, discSize: 0.001, glowPower: 0.35, rays: 0, bloom: 0.5, saturation: 1.08, skyHeight: 0.3, rimPower: 1.2, vignette: 0.3, bloomThreshold: 1.15 },
+  mood: { key: '#ffd2b8', keyPower: 2.4, sky: '#9a7fb8', ground: '#c8401c', ambient: 1.9, fog: [34, 170, 0.72], sun: [0.95, 0.08], disc: 0, discSize: 0.001, glowPower: 0.35, rays: 0, bloom: 0.5, saturation: 1.08, skyHeight: 0.3, rimPower: 1.2, vignette: 0.16, bloomThreshold: 1.15 },
   build({ k, rng, pal, x, focus, title, scatter }) {
     // Cooler and darker than the palette's brown: only then the lava looks hot
     const ground = mix(pal[2], '#1c1a2b', 0.45);
