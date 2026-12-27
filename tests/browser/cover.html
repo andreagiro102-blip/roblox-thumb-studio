@@ -1,0 +1,33 @@
+<!doctype html>
+<meta charset="utf-8" />
+<title>Cover bench</title>
+<link rel="stylesheet" href="/node_modules/@fontsource/creepster/index.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/russo-one/index.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/lilita-one/index.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/titan-one/index.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/bangers/index.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/luckiest-guy/index.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/bungee/index.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/fredoka/700.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/montserrat/900.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/rubik/900.css" />
+<link rel="stylesheet" href="/node_modules/@fontsource/oswald/700.css" />
+<script type="importmap">
+  { "imports": { "three": "/node_modules/three/build/three.module.js", "three/examples/jsm/": "/node_modules/three/examples/jsm/" } }
+</script>
+<!-- Draws whole covers from their brief with the real engine and no server: node tests/browser/bench.mjs -->
+<script type="module">
+  import { directCover } from '/shared/coverDirector.js';
+  import { compositeSceneToDataUrl } from '/src/engine/CanvasCompositor.js';
+  import { ensureFonts } from '/src/engine/fonts.js';
+
+  window.drawCover = async (spec, { format = 'png', pixelRatio = 1, patch = null } = {}) => {
+    await ensureFonts();
+    const { scene, choices, notes } = directCover(spec);
+    for (const [id, props] of Object.entries(patch || {})) Object.assign(scene.layers.find((l) => l.id === id) || {}, props);
+    const t = performance.now();
+    const { dataUrl } = await compositeSceneToDataUrl(scene, null, { format, pixelRatio });
+    return { dataUrl, ms: Math.round(performance.now() - t), choices, notes };
+  };
+  window.ready = true;
+</script>

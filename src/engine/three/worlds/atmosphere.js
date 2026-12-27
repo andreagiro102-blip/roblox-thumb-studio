@@ -8,6 +8,7 @@
  * part of a render on software GL. A render only changes uniform values.
  */
 import * as THREE from 'three';
+import { createSkyLight, createSoftSun } from '../AccumulationPass.js';
 import { mix, mul, rgb } from './kit.js';
 
 const uniforms = {
@@ -189,7 +190,7 @@ export function resolveMood(world, palette, time) {
   const base = {
     top: palette[0], bottom: palette[1], glow: palette[4], key: '#fff4dc', keyPower: 2.5, sky: '#dcecff', ground: '#8f8064', ambient: 1.15,
     stars: 0, disc: 1.5, discSize: 0.045, moon: false, glowPower: 1, rays: 0, nebula: 0, skyHeight: 0.55,
-    fog: [22, 95, 0.96], mist: 0, sun: [0.75, 0.3], keyFrom: [0.7, 1.15, 0.75], exposure: 1, bloom: 0.42, saturation: 1.1, night: false,
+    fog: [22, 95, 0.96], mist: 0, sun: [0.75, 0.3], keyFrom: [0.7, 1.15, 0.75], exposure: 1, indoor: Boolean(world.indoor), bloom: 0.42, saturation: 1.1, night: false,
     ...world.mood,
   };
   const t = TIMES[time];
@@ -214,7 +215,19 @@ export function applyMood(scene, mood, { focusNdc, tanH, seed }) {
   uniforms.uSky.value.set(mood.skyHeight, mood.stars, mood.rays, mood.nebula);
   uniforms.uSeed.value = (seed % 97) * 1.37;
 
-  scene.add(new THREE.HemisphereLight(new THREE.Color(...rgb(mood.sky)), new THREE.Color(...rgb(mood.ground)), mood.ambient));
+  // Most of the sky light casts shadows; the rest stands for what bounces around and reaches every corner
+  const open = mood.skyShadow ?? 0.72;
+  scene.add(new THREE.HemisphereLight(new THREE.Color(...rgb(mood.sky)), new THREE.Color(...rgb(mood.ground)), mood.ambient * (1 - open * 0.62)));
+  const moveSky = createSkyLight(scene, {
+    sky: rgb(mood.sky),
+    horizon: rgb(mix(mood.sky, mood.bottom, 0.5)),
+    power: mood.ambient * open * 1.25,
+    // A room has no wall behind the camera: its light comes in from there
+    axis: mood.indoor ? [0, 0.7, 1] : [0, 1, 0.25],
+    target: [0, 0, -12],
+    reach: 32,
+    mapSize: 1024,
+  });
 
   const key = new THREE.DirectionalLight(new THREE.Color(...rgb(mood.key)), mood.keyPower);
   // Same side as the key light of the characters, whatever the focus: their shadows must agree
@@ -226,11 +239,12 @@ export function applyMood(scene, mood, { focusNdc, tanH, seed }) {
   Object.assign(key.shadow.camera, { left: -30, right: 30, top: 30, bottom: -26, near: 5, far: 120 });
   key.shadow.bias = -0.0006;
   key.shadow.normalBias = 0.05;
-  key.shadow.radius = 2.5;
+  key.shadow.radius = 1;
   scene.add(key, key.target);
 
   // Soft light from the side of the hero's back: an edge on every block
   const rim = new THREE.DirectionalLight(new THREE.Color(...mul(mood.glow, 1)), mood.rimPower ?? 0.5);
   rim.position.set(focusNdc * 14, 9, -24);
   scene.add(rim);
+  return [moveSky, createSoftSun(key, mood.sunSize ?? 0.045)];
 }

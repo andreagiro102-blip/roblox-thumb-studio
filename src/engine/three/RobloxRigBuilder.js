@@ -1,5 +1,5 @@
 /**
- * BloxThumb Studio v8 — Articulated Beveled 3D Roblox Character Rig Builder
+ * BloxThumb Studio — Articulated Beveled 3D Roblox Character Rig Builder
  *
  * Builds a studio-grade R15-articulated Roblox character with:
  * - Chamfered/beveled limbs & torso (catches studio softbox specular highlights like Blender GFX!)
@@ -9,75 +9,49 @@
  * - 10 3D hats + 2 3D eyewear styles + 11 3D hand props attached to hand bones (the newer ones in rigAccessories.js)
  */
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { resolveCharacterPoseJoints } from '../../../shared/sceneCore.js';
 import { createBendableLimbGeometry, createLimbCurve } from './limbGeometry.js';
+import { makeFaceTexture } from './faceTexture.js';
+import { buildHair, HAIR_STYLES } from './hair.js';
 import { HATS, PROPS } from './rigAccessories.js';
 
 const DEG = Math.PI / 180;
+const HEAD_SCALE = 1.3;
 
+/** Box with smooth round edges. Small parts keep crisper ones, as moulded plastic does. */
 function createBeveledBoxGeometry(width, height, depth, radius = 0.08, bevel = 0.045) {
-  const b = Math.min(bevel, width * 0.16, height * 0.16, depth * 0.16);
-  const w = Math.max(0.02, width - b * 2);
-  const h = Math.max(0.02, height - b * 2);
-  const d = Math.max(0.02, depth - b * 2);
-  const r = Math.min(radius, w * 0.42, h * 0.42);
-
-  const shape = new THREE.Shape();
-  const x = -w * 0.5;
-  const y = -h * 0.5;
-  shape.moveTo(x + r, y);
-  shape.lineTo(x + w - r, y);
-  shape.quadraticCurveTo(x + w, y, x + w, y + r);
-  shape.lineTo(x + w, y + h - r);
-  shape.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-  shape.lineTo(x + r, y + h);
-  shape.quadraticCurveTo(x, y + h, x, y + h - r);
-  shape.lineTo(x, y + r);
-  shape.quadraticCurveTo(x, y, x + r, y);
-
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: d,
-    bevelEnabled: true,
-    bevelThickness: b,
-    bevelSize: b,
-    bevelOffset: 0,
-    bevelSegments: 3,
-    curveSegments: 6,
-  });
-  geo.center();
-  geo.computeVertexNormals();
-  return geo;
+  const smallest = Math.min(width, height, depth);
+  return new RoundedBoxGeometry(width, height, depth, smallest > 0.3 ? 4 : 2, Math.min(Math.max(bevel, radius * 0.75), smallest * 0.48));
 }
 
-function createRobloxHeadGeometry(radius = 0.58, height = 1.14) {
-  const halfH = height * 0.5;
-  const bevelR = 0.2;
-  const pts = [
-    new THREE.Vector2(0.001, -halfH),
-    new THREE.Vector2(radius - bevelR, -halfH),
-  ];
-  const segs = 7;
-  for (let i = 0; i <= segs; i++) {
-    const a = (-Math.PI / 2) + (i / segs) * (Math.PI / 2);
-    pts.push(
-      new THREE.Vector2(
-        radius - bevelR + Math.cos(a) * bevelR,
-        -halfH + bevelR + Math.sin(a) * bevelR
-      )
-    );
-  }
-  for (let i = 0; i <= segs; i++) {
-    const a = (i / segs) * (Math.PI / 2);
-    pts.push(
-      new THREE.Vector2(
-        radius - bevelR + Math.cos(a) * bevelR,
-        halfH - bevelR + Math.sin(a) * bevelR
-      )
-    );
-  }
-  pts.push(new THREE.Vector2(0.001, halfH));
-  const geo = new THREE.LatheGeometry(pts, 32);
-  geo.computeVertexNormals();
+const HEAD = { radius: 0.58, height: 1.14, bevel: 0.27 };
+
+function headProfile(grow = 0) {
+  const { radius, height, bevel } = HEAD;
+  const flat = radius - bevel;
+  const half = height / 2;
+  const pts = [[0.001, -half - grow], [flat, -half - grow]];
+  const corner = (y, from) => {
+    for (let i = 0; i <= 10; i++) {
+      const a = from + (i / 10) * (Math.PI / 2);
+      pts.push([flat + Math.cos(a) * (bevel + grow), y + Math.sin(a) * (bevel + grow)]);
+    }
+  };
+  corner(-half + bevel, -Math.PI / 2);
+  corner(half - bevel, 0);
+  pts.push([0.001, half + grow]);
+  return pts.map(([x, y]) => new THREE.Vector2(x, y));
+}
+
+/** The face lies on the head like paint: same profile, a hair further out, mapped by height and angle. */
+function createFaceGeometry() {
+  const angle = 1.1;
+  const top = 0.545;
+  const pts = headProfile(0.006).filter((p) => p.x > 0.3 && Math.abs(p.y) <= top + 0.02);
+  const geo = new THREE.LatheGeometry(pts, 40, -angle, angle * 2);
+  const { position, uv } = geo.attributes;
+  for (let i = 0; i < position.count; i++) uv.setY(i, (position.getY(i) + top) / (top * 2));
   return geo;
 }
 
@@ -93,6 +67,36 @@ export function liftDarkColor(color, minLuminance = 0.034) {
   return c.multiplyScalar(minLuminance / lum);
 }
 
+let weave = null;
+/** Fine cloth grain with broad soft folds, as a height map. */
+function clothBump() {
+  if (weave) return weave;
+  const size = 256;
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#808080';
+  ctx.fillRect(0, 0, size, size);
+  ctx.globalAlpha = 0.16;
+  for (let i = 0; i < size; i += 4) {
+    ctx.fillStyle = (i / 4) % 2 ? '#ffffff' : '#000000';
+    ctx.fillRect(0, i, size, 2);
+    ctx.fillRect(i, 0, 2, size);
+  }
+  weave = new THREE.CanvasTexture(canvas);
+  weave.wrapS = weave.wrapT = THREE.RepeatWrapping;
+  weave.repeat.set(2.2, 2.2);
+  weave.anisotropy = 8;
+  weave.userData.cached = true;
+  return weave;
+}
+
+/** Cloth: no reflections, a soft bright edge where the light grazes it. */
+export function makeClothMat(color, { roughness = 0.82 } = {}) {
+  const c = new THREE.Color(color || '#ffffff');
+  return new THREE.MeshPhysicalMaterial({ color: c, roughness, metalness: 0, sheen: 0.35, sheenRoughness: 0.5, sheenColor: c.clone().lerp(new THREE.Color('#ffffff'), 0.4), bumpMap: clothBump(), bumpScale: 0.6 });
+}
+
 export function makePlasticMat(color, { roughness = 0.28, metalness = 0.04, clearcoat = 0.42, emissive = null, emissiveIntensity = 0 } = {}) {
   return new THREE.MeshPhysicalMaterial({
     color: new THREE.Color(color || '#ffffff'),
@@ -102,228 +106,6 @@ export function makePlasticMat(color, { roughness = 0.28, metalness = 0.04, clea
     clearcoatRoughness: 0.16,
     ...(emissive ? { emissive: new THREE.Color(emissive), emissiveIntensity } : {}),
   });
-}
-
-function makeFaceTexture(expression = 'happy') {
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 512;
-  const ctx = canvas.getContext('2d');
-  ctx.clearRect(0, 0, 512, 512);
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  const drawGlossyEye = (cx, cy, rx = 24, ry = 36, lookY = 0) => {
-    ctx.fillStyle = '#090b12';
-    ctx.beginPath();
-    ctx.ellipse(cx, cy, rx, ry, 0, 0, Math.PI * 2);
-    ctx.fill();
-    // Glossy anime/Roblox catchlight
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.ellipse(cx - rx * 0.28, cy - ry * 0.28 + lookY, rx * 0.32, ry * 0.24, -0.2, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.beginPath();
-    ctx.arc(cx + rx * 0.26, cy + ry * 0.28, rx * 0.14, 0, Math.PI * 2);
-    ctx.fill();
-  };
-
-  if (expression === 'shocked') {
-    // Wide shocked eyes with white sclera
-    for (const cx of [176, 336]) {
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#090b12';
-      ctx.lineWidth = 10;
-      ctx.beginPath();
-      ctx.ellipse(cx, 212, 44, 52, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#090b12';
-      ctx.beginPath();
-      ctx.arc(cx, 214, 18, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.arc(cx - 6, 206, 6, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // High surprised brows
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.arc(176, 152, 44, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(336, 152, 44, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-    // Big open O mouth
-    ctx.fillStyle = '#7f1d1d';
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.ellipse(256, 344, 52, 66, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    // Tongue
-    ctx.fillStyle = '#f87171';
-    ctx.beginPath();
-    ctx.ellipse(256, 382, 30, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (expression === 'angry') {
-    drawGlossyEye(182, 224, 24, 30);
-    drawGlossyEye(330, 224, 24, 30);
-    // Sharp furrowed V-brows
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 18;
-    ctx.beginPath();
-    ctx.moveTo(132, 162);
-    ctx.lineTo(222, 198);
-    ctx.moveTo(380, 162);
-    ctx.lineTo(290, 198);
-    ctx.stroke();
-    // Gritted fierce grin
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.roundRect(174, 306, 164, 62, 24);
-    ctx.fill();
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(182, 337);
-    ctx.lineTo(330, 337);
-    ctx.lineWidth = 7;
-    ctx.stroke();
-  } else if (expression === 'smug') {
-    drawGlossyEye(180, 218, 22, 30);
-    drawGlossyEye(332, 214, 22, 34);
-    // Asymmetric confident brows
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.moveTo(142, 174);
-    ctx.quadraticCurveTo(180, 164, 216, 178);
-    ctx.moveTo(294, 166);
-    ctx.quadraticCurveTo(334, 134, 374, 160);
-    ctx.stroke();
-    // Smirk
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 14;
-    ctx.beginPath();
-    ctx.moveTo(192, 336);
-    ctx.quadraticCurveTo(270, 362, 338, 308);
-    ctx.stroke();
-  } else if (expression === 'cool') {
-    drawGlossyEye(180, 214, 20, 28);
-    drawGlossyEye(332, 214, 20, 28);
-    // Bright confident white-tooth smile
-    ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.moveTo(164, 306);
-    ctx.quadraticCurveTo(256, 324, 348, 300);
-    ctx.quadraticCurveTo(324, 386, 256, 386);
-    ctx.quadraticCurveTo(184, 386, 164, 306);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-  } else if (expression === 'excited') {
-    // Huge starry/sparkling eyes
-    drawGlossyEye(178, 210, 30, 42);
-    drawGlossyEye(334, 210, 30, 42);
-    // Raised happy brows
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.arc(178, 160, 36, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(334, 160, 36, Math.PI * 1.15, Math.PI * 1.85);
-    ctx.stroke();
-    // Huge happy open mouth
-    ctx.fillStyle = '#991b1b';
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 11;
-    ctx.beginPath();
-    ctx.moveTo(160, 298);
-    ctx.lineTo(352, 298);
-    ctx.quadraticCurveTo(344, 396, 256, 396);
-    ctx.quadraticCurveTo(168, 396, 160, 298);
-    ctx.closePath();
-    ctx.fill();
-    ctx.stroke();
-    ctx.fillStyle = '#ffffff';
-    ctx.fillRect(178, 302, 156, 22);
-    ctx.fillStyle = '#fb7185';
-    ctx.beginPath();
-    ctx.ellipse(256, 376, 44, 18, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (expression === 'nervous') {
-    for (const cx of [180, 332]) {
-      ctx.fillStyle = '#ffffff';
-      ctx.strokeStyle = '#090b12';
-      ctx.lineWidth = 9;
-      ctx.beginPath();
-      ctx.ellipse(cx, 218, 36, 42, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      ctx.fillStyle = '#090b12';
-      ctx.beginPath();
-      ctx.arc(cx + 6, 222, 15, 0, Math.PI * 2);
-      ctx.fill();
-    }
-    // Worried tilted brows
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.moveTo(138, 178);
-    ctx.lineTo(212, 154);
-    ctx.moveTo(374, 178);
-    ctx.lineTo(300, 154);
-    ctx.stroke();
-    // Wavy nervous mouth
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 13;
-    ctx.beginPath();
-    ctx.moveTo(182, 344);
-    ctx.bezierCurveTo(212, 318, 240, 368, 256, 342);
-    ctx.bezierCurveTo(272, 318, 302, 368, 330, 342);
-    ctx.stroke();
-    // Anime blue sweat drop
-    ctx.fillStyle = '#38bdf8';
-    ctx.strokeStyle = '#0284c7';
-    ctx.lineWidth = 6;
-    ctx.beginPath();
-    ctx.moveTo(408, 138);
-    ctx.quadraticCurveTo(436, 194, 408, 214);
-    ctx.quadraticCurveTo(380, 194, 408, 138);
-    ctx.fill();
-    ctx.stroke();
-  } else {
-    // Classic bright Roblox Happy smile
-    drawGlossyEye(182, 214, 24, 36);
-    drawGlossyEye(330, 214, 24, 36);
-    ctx.strokeStyle = '#18181b';
-    ctx.lineWidth = 12;
-    ctx.beginPath();
-    ctx.moveTo(148, 162);
-    ctx.quadraticCurveTo(182, 148, 216, 162);
-    ctx.moveTo(296, 162);
-    ctx.quadraticCurveTo(330, 148, 364, 162);
-    ctx.stroke();
-    // Bold smile
-    ctx.strokeStyle = '#090b12';
-    ctx.lineWidth = 15;
-    ctx.beginPath();
-    ctx.arc(256, 274, 82, 0.22 * Math.PI, 0.78 * Math.PI);
-    ctx.stroke();
-  }
-
-  const tex = new THREE.CanvasTexture(canvas);
-  tex.colorSpace = THREE.SRGBColorSpace;
-  tex.needsUpdate = true;
-  return tex;
 }
 
 function addHatMesh(headGroup, hat, hatColor = '#facc15', accentColor = '#38e8ff') {
@@ -409,46 +191,6 @@ function addHatMesh(headGroup, hat, hatColor = '#facc15', accentColor = '#38e8ff
     const btn = new THREE.Mesh(new THREE.SphereGeometry(0.08, 12, 10), capMat);
     btn.position.y = 0.86;
     g.add(btn);
-  } else if (hat === 'hair-spiky') {
-    const hairMat = makePlasticMat(hatColor || '#1e1b4b', { roughness: 0.32, clearcoat: 0.35 });
-    hairMat.flatShading = true;
-    // Cap down to the hairline, longer on the back: lower on the front it hid the eyes
-    const cap = new THREE.Mesh(new THREE.SphereGeometry(0.67, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.5), hairMat);
-    cap.position.set(0, 0.28, -0.04);
-    g.add(cap);
-    const back = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.6, 0.5, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), hairMat);
-    hairMat.side = THREE.DoubleSide;
-    back.position.set(0, 0.05, -0.04);
-    g.add(back);
-    // Chunky locks: [base point, tip point, thickness]. Few and big, so they read as hair and not as nails
-    const locks = [
-      [[0, 0.72, 0.1], [0.1, 1.5, 0.3], 0.4],
-      [[-0.3, 0.66, 0.12], [-0.62, 1.34, 0.34], 0.36],
-      [[0.32, 0.66, 0.1], [0.72, 1.3, 0.26], 0.36],
-      [[-0.46, 0.46, -0.06], [-1.08, 0.94, 0.06], 0.32],
-      [[0.46, 0.46, -0.06], [1.1, 0.9, 0], 0.32],
-      [[-0.18, 0.7, -0.26], [-0.42, 1.4, -0.52], 0.4],
-      [[0.22, 0.7, -0.26], [0.46, 1.38, -0.56], 0.4],
-      [[0, 0.44, -0.5], [0, 0.72, -1.2], 0.4],
-      [[-0.36, 0.2, -0.46], [-0.78, 0.2, -1.0], 0.32],
-      [[0.36, 0.2, -0.46], [0.78, 0.2, -1.0], 0.32],
-      // Fringe over the forehead, tips above the brows
-      [[-0.34, 0.5, 0.42], [-0.44, 0.2, 0.7], 0.2],
-      [[-0.06, 0.54, 0.5], [-0.16, 0.2, 0.76], 0.22],
-      [[0.24, 0.52, 0.46], [0.26, 0.22, 0.74], 0.2],
-      [[0.46, 0.44, 0.3], [0.58, 0.12, 0.42], 0.18],
-      [[-0.52, 0.4, 0.22], [-0.62, 0.08, 0.32], 0.18],
-    ];
-    const up = new THREE.Vector3(0, 1, 0);
-    for (const [from, to, thickness] of locks) {
-      const a = new THREE.Vector3(...from);
-      const dir = new THREE.Vector3(...to).sub(a);
-      const lock = new THREE.Mesh(new THREE.ConeGeometry(thickness, dir.length(), 5), hairMat);
-      lock.quaternion.setFromUnitVectors(up, dir.clone().normalize());
-      lock.position.copy(a).addScaledVector(dir, 0.5);
-      lock.castShadow = true;
-      g.add(lock);
-    }
   } else if (hat === 'visor') {
     const frameMat = makePlasticMat('#0f172a', { roughness: 0.2, metalness: 0.6, clearcoat: 0.8 });
     const glowMat = makePlasticMat(accentColor || '#38e8ff', {
@@ -652,48 +394,69 @@ function addOutfitDetails(torsoGroup, outfit, shirtColor, shirtAccent) {
   const darkMat = makePlasticMat('#0f172a', { roughness: 0.32, clearcoat: 0.35 });
   const whiteMat = makePlasticMat('#f8fafc', { roughness: 0.3, clearcoat: 0.35 });
   const metalMat = makePlasticMat('#e2e8f0', { roughness: 0.16, metalness: 0.85, clearcoat: 0.8 });
+  const goldMat = makePlasticMat('#ffcf4a', { roughness: 0.25, metalness: 0.8 });
 
+  const put = (geometry, material, x, y, z, rx = 0, ry = 0, rz = 0) => {
+    const mesh = new THREE.Mesh(geometry, material);
+    mesh.position.set(x, y, z);
+    mesh.rotation.set(rx, ry, rz);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    torsoGroup.add(mesh);
+  };
+  const flat = (points, depth, bevel = 0.03) => new THREE.ExtrudeGeometry(new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x, y))), { depth, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 3 });
   if (outfit === 'jacket') {
-    // Inner dark shirt strip + zipper + lapels + collar
-    const inner = new THREE.Mesh(createBeveledBoxGeometry(0.42, 1.62, 0.1, 0.04, 0.02), darkMat);
-    inner.position.set(0, 0.92, 0.49);
-    torsoGroup.add(inner);
-    const zip = new THREE.Mesh(createBeveledBoxGeometry(0.08, 1.56, 0.12, 0.02, 0.01), metalMat);
-    zip.position.set(0, 0.92, 0.51);
-    torsoGroup.add(zip);
-    for (const sx of [-0.46, 0.46]) {
-      const stripe = new THREE.Mesh(createBeveledBoxGeometry(0.14, 1.58, 0.08, 0.03, 0.015), accentMat);
-      stripe.position.set(sx, 0.92, 0.51);
-      torsoGroup.add(stripe);
+    // Open jacket over a white T-shirt: two fronts with thickness, collar, hem and zip
+    const base = liftDarkColor(shirtColor);
+    const cloth = makeClothMat(base);
+    const trim = makeClothMat(shirtAccent);
+    put(createBeveledBoxGeometry(0.98, 1.6, 0.1, 0.04, 0.03), makeClothMat('#f4f6fb'), 0, 0.93, 0.5);
+    for (const s of [-1, 1]) {
+      put(flat([[0.3 * s, 0], [0.94 * s, 0], [0.94 * s, 1.62], [0.5 * s, 1.62], [0.24 * s, 1.1]], 0.09), cloth, 0, 0.12, 0.5);
+      put(flat([[0.2 * s, 1.1], [0.46 * s, 1.64], [0.72 * s, 1.64], [0.62 * s, 1.24]], 0.06, 0.025), trim, 0, 0.12, 0.6);
+      put(createBeveledBoxGeometry(0.05, 1.08, 0.05, 0.02, 0.015), metalMat, 0.27 * s, 0.66, 0.62, 0, 0, -0.05 * s);
+      put(createBeveledBoxGeometry(0.42, 0.07, 0.05, 0.02, 0.015), trim, 0.64 * s, 0.5, 0.62, 0, 0, 0.35 * s);
+      put(createBeveledBoxGeometry(0.72, 0.2, 0.14, 0.05, 0.04), trim, 0.63 * s, 0.16, 0.56);
     }
-    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.12, 10, 20), accentMat);
-    collar.rotation.x = Math.PI / 2;
-    collar.position.set(0, 1.76, 0);
-    torsoGroup.add(collar);
+    put(createBeveledBoxGeometry(2.02, 0.22, 0.96, 0.08, 0.05), trim, 0, 0.16, -0.05);
+    put(new THREE.TorusGeometry(0.56, 0.13, 12, 30, Math.PI * 1.5).rotateZ(-Math.PI * 0.25), trim, 0, 1.76, -0.06, Math.PI / 2 + 0.2);
   } else if (outfit === 'hoodie') {
-    const pocket = new THREE.Mesh(createBeveledBoxGeometry(1.18, 0.48, 0.16, 0.1, 0.03), accentMat);
-    pocket.position.set(0, 0.44, 0.5);
-    torsoGroup.add(pocket);
-    const hood = new THREE.Mesh(new THREE.TorusGeometry(0.5, 0.18, 10, 20), makePlasticMat(shirtColor));
-    hood.rotation.x = Math.PI / 2 + 0.25;
-    hood.position.set(0, 1.74, -0.14);
-    torsoGroup.add(hood);
-    for (const sx of [-0.18, 0.18]) {
-      const str = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.58, 8), whiteMat);
-      str.position.set(sx, 1.38, 0.54);
-      torsoGroup.add(str);
+    const base = liftDarkColor(shirtColor);
+    const trim = makeClothMat(base.clone().multiplyScalar(0.72));
+    const cloth = makeClothMat(base);
+    const add = (geometry, material, x, y, z, rx = 0, rz = 0) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.set(rx, 0, rz);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      torsoGroup.add(mesh);
+    };
+    add(createBeveledBoxGeometry(2.02, 0.24, 1.08, 0.08, 0.05), trim, 0, 0.16, 0);
+    // Kangaroo pocket: cloth on cloth, with its two slanted openings
+    const pocket = new THREE.Shape([[-0.62, 0], [0.62, 0], [0.62, 0.24], [0.4, 0.56], [-0.4, 0.56], [-0.62, 0.24]].map(([x, y]) => new THREE.Vector2(x, y)));
+    add(new THREE.ExtrudeGeometry(pocket, { depth: 0.06, bevelEnabled: true, bevelThickness: 0.035, bevelSize: 0.03, bevelSegments: 3 }), trim, 0, 0.31, 0.49);
+    // Broad accent band across the chest
+    add(createBeveledBoxGeometry(1.985, 0.3, 1.045, 0.03, 0.03), accentMat, 0, 1.13, 0);
+    // The hood lies on the shoulders, open at the front
+    add(new THREE.TorusGeometry(0.6, 0.2, 14, 32, Math.PI * 1.56).rotateZ(-Math.PI * 0.28), cloth, 0, 1.78, -0.06, Math.PI / 2 + 0.16);
+    add(new THREE.SphereGeometry(0.62, 24, 16).scale(1, 0.72, 0.52), cloth, 0, 1.6, -0.52);
+    for (const sx of [-0.2, 0.2]) {
+      add(new THREE.CylinderGeometry(0.036, 0.036, 0.5, 10), whiteMat, sx, 1.42, 0.55, -0.04, sx * 0.25);
+      add(new THREE.CylinderGeometry(0.05, 0.05, 0.12, 10), accentMat, sx * 1.12, 1.14, 0.58);
     }
   } else if (outfit === 'suit') {
-    // Crisp shirt V + glossy tie + blazer buttons
-    const shirt = new THREE.Mesh(createBeveledBoxGeometry(0.56, 1.35, 0.1, 0.04, 0.02), whiteMat);
-    shirt.position.set(0, 1.04, 0.49);
-    torsoGroup.add(shirt);
-    const tie = new THREE.Mesh(createBeveledBoxGeometry(0.2, 1.1, 0.12, 0.03, 0.02), accentMat);
-    tie.position.set(0, 0.98, 0.52);
-    torsoGroup.add(tie);
-    const knot = new THREE.Mesh(createBeveledBoxGeometry(0.26, 0.22, 0.14, 0.04, 0.02), accentMat);
-    knot.position.set(0, 1.56, 0.53);
-    torsoGroup.add(knot);
+    // Shirt and tie in the opening, lapels folded over the blazer, buttons, handkerchief
+    const lapel = makeClothMat(liftDarkColor(shirtColor).multiplyScalar(0.7));
+    put(flat([[-0.36, 1.62], [0.36, 1.62], [0.04, 0.62], [-0.04, 0.62]], 0.05), whiteMat, 0, 0.12, 0.48);
+    put(flat([[-0.1, 1.5], [0.1, 1.5], [0.15, 0.86], [0, 0.66], [-0.15, 0.86]], 0.06), accentMat, 0, 0.12, 0.54);
+    put(createBeveledBoxGeometry(0.26, 0.2, 0.16, 0.06, 0.05), accentMat, 0, 1.66, 0.58);
+    for (const s of [-1, 1]) {
+      put(flat([[0.02 * s, 0.58], [0.36 * s, 1.64], [0.7 * s, 1.64], [0.76 * s, 1.24], [0.6 * s, 1.18], [0.66 * s, 1.06]], 0.05), lapel, 0, 0.12, 0.53);
+      put(createBeveledBoxGeometry(0.44, 0.09, 0.06, 0.03, 0.02), lapel, 0.6 * s, 0.46, 0.53);
+    }
+    for (const y of [0.32, 0.56]) put(new THREE.SphereGeometry(0.055, 14, 10), goldMat, 0.06, y, 0.54);
+    put(flat([[0.5, 1.02], [0.76, 1.02], [0.72, 1.14], [0.63, 1.08], [0.54, 1.16]], 0.03, 0.015), whiteMat, 0, 0.12, 0.56);
   } else if (outfit === 'engineer') {
     // Reflective safety stripes + tech badge
     const glowStripe = makePlasticMat('#fde047', { emissive: '#facc15', emissiveIntensity: 0.45, roughness: 0.22 });
@@ -738,7 +501,7 @@ function addOutfitDetails(torsoGroup, outfit, shirtColor, shirtAccent) {
 export function buildRobloxCharacterRig(layer) {
   const joints = resolveCharacterPoseJoints(layer.pose || 'hero-idle', layer.joints);
 
-  const skinColor = layer.skinColor || '#f5cd30';
+  const skinColor = layer.skinColor || '#f2bd94';
   const shirtColor = layer.shirtColor || '#0ea5e9';
   const shirtAccent = layer.shirtAccent || '#38bdf8';
   const pantsColor = layer.pantsColor || '#1e293b';
@@ -747,12 +510,15 @@ export function buildRobloxCharacterRig(layer) {
   const propColor = layer.propColor || '#22c55e';
   const outfit = layer.outfit || 'jacket';
 
-  const skinMat = makePlasticMat(skinColor, { roughness: 0.42, clearcoat: 0.22 });
-  const shirtMat = makePlasticMat(liftDarkColor(shirtColor), { roughness: 0.3, clearcoat: 0.38 });
-  const sleeveMat = makePlasticMat(outfit === 'classic' ? skinColor : liftDarkColor(shirtColor), { roughness: 0.3, clearcoat: 0.38 });
-  const cuffMat = makePlasticMat(shirtAccent, { roughness: 0.28, clearcoat: 0.42 });
-  const pantsMat = makePlasticMat(liftDarkColor(pantsColor), { roughness: 0.55, clearcoat: 0.16 });
+  const skinMat = makePlasticMat(skinColor, { roughness: 0.5, clearcoat: 0.12 });
+  const cloth = outfit === 'armor' ? (c) => makePlasticMat(c, { roughness: 0.4, clearcoat: 0.3 }) : makeClothMat;
+  const shirtMat = cloth(liftDarkColor(shirtColor));
+  const sleeveMat = outfit === 'classic' ? skinMat : cloth(liftDarkColor(shirtColor));
+  const cuffMat = cloth(shirtAccent);
+  const pantsMat = makeClothMat(liftDarkColor(pantsColor));
+  const hemMat = makeClothMat(liftDarkColor(pantsColor).multiplyScalar(1.5));
   const shoeMat = makePlasticMat(liftDarkColor(shoeColor, 0.024), { roughness: 0.25, clearcoat: 0.5 });
+  const stripeMat = makePlasticMat(shirtAccent, { roughness: 0.35 });
   const soleMat = makePlasticMat('#f8fafc', { roughness: 0.35, clearcoat: 0.2 });
 
   const character = new THREE.Group();
@@ -782,7 +548,7 @@ export function buildRobloxCharacterRig(layer) {
   hipsGroup.add(torsoGroup);
   bones.torso = torsoGroup;
 
-  const torsoMesh = new THREE.Mesh(createBeveledBoxGeometry(1.96, 1.66, 1.02, 0.1, 0.05), shirtMat);
+  const torsoMesh = new THREE.Mesh(createBeveledBoxGeometry(1.96, 1.66, 1.02, 0.16, 0.1), shirtMat);
   torsoMesh.position.set(0, 0.92, 0);
   torsoMesh.castShadow = true;
   torsoMesh.receiveShadow = true;
@@ -806,39 +572,41 @@ export function buildRobloxCharacterRig(layer) {
   neck.position.set(0, 0.08, 0);
   headGroup.add(neck);
 
+  // A large head: at the size of a phone the face is what tells the story
   const headAnchor = new THREE.Group();
-  headAnchor.position.set(0, 0.62, 0);
+  headAnchor.scale.setScalar(HEAD_SCALE);
+  headAnchor.position.set(0, 0.76, 0);
   headGroup.add(headAnchor);
 
-  const headMesh = new THREE.Mesh(createRobloxHeadGeometry(0.58, 1.14), skinMat);
+  const headMesh = new THREE.Mesh(new THREE.LatheGeometry(headProfile(), 48, Math.PI), skinMat);
   headMesh.castShadow = true;
   headMesh.receiveShadow = true;
   headAnchor.add(headMesh);
 
-  // Curved front face decal (zero seam distortion!)
-  const faceTex = makeFaceTexture(layer.expression || 'happy');
-  const faceGeo = new THREE.CylinderGeometry(
-    0.588,
-    0.588,
-    0.84,
-    24,
-    1,
-    true,
-    -Math.PI * 0.32,
-    Math.PI * 0.64
+  // Scenes of the versions before 9 had hair among the hats
+  const legacyHair = layer.hat === 'hair-spiky';
+  const hat = legacyHair ? 'none' : layer.hat;
+  const hairStyle = legacyHair ? 'spiky' : layer.hair;
+  const hairColor = (legacyHair ? hatColor : layer.hairColor) || '#4a2c1c';
+
+  const faceMesh = new THREE.Mesh(
+    createFaceGeometry(),
+    new THREE.MeshPhysicalMaterial({ map: makeFaceTexture(layer.expression || 'happy', { eyeColor: layer.eyeColor, browColor: hairStyle && hairStyle !== 'none' ? `#${new THREE.Color(hairColor).multiplyScalar(0.36).getHexString()}` : undefined, skinColor }), transparent: true, depthWrite: false, roughness: 0.4, clearcoat: 0.3 })
   );
-  const faceMat = new THREE.MeshBasicMaterial({
-    map: faceTex,
-    transparent: true,
-    depthWrite: false,
-  });
-  const faceMesh = new THREE.Mesh(faceGeo, faceMat);
+  faceMesh.receiveShadow = true;
   headAnchor.userData.isHead = true;
   character.userData.face = faceMesh;
-  faceMesh.position.y = -0.02;
   headAnchor.add(faceMesh);
 
-  addHatMesh(headAnchor, layer.hat, hatColor, shirtAccent);
+  if (HAIR_STYLES.includes(hairStyle) && hat !== 'ninja-mask') {
+    headAnchor.add(buildHair(hairStyle, hairColor, { under: Boolean(hat) && !['none', 'crown', 'headphones', 'visor'].includes(hat) }));
+  }
+  const hatGroup = new THREE.Group();
+  headAnchor.add(hatGroup);
+  addHatMesh(hatGroup, hat, hatColor, shirtAccent);
+  // Hats are made for a bald head
+  if (hairStyle && hairStyle !== 'none') hatGroup.scale.setScalar(1.1);
+  hatGroup.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
   addEyewearMesh(headAnchor, layer.eyewear, shirtAccent);
 
   // ---- ARMS (Left = +X, Right = -X when character faces +Z) ----
@@ -861,7 +629,7 @@ export function buildRobloxCharacterRig(layer) {
     const top = 0.4;
     const sleeveLength = 1.84;
     const curve = createLimbCurve({ length: sleeveLength, bendAt: 1.0, bend: -elbowBend * DEG, zone: 0.24 });
-    const sleeve = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.84, depth: 0.88, radius: 0.1 }), sleeveMat);
+    const sleeve = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.84, depth: 0.88, radius: 0.15 }), sleeveMat);
     sleeve.position.y = top;
     sleeve.castShadow = true;
     sleeve.receiveShadow = true;
@@ -882,7 +650,7 @@ export function buildRobloxCharacterRig(layer) {
       wrist.add(cuff);
     }
 
-    const palm = new THREE.Mesh(createBeveledBoxGeometry(0.74, 0.46, 0.78, 0.07, 0.04), skinMat);
+    const palm = new THREE.Mesh(createBeveledBoxGeometry(0.76, 0.5, 0.8, 0.14, 0.1), skinMat);
     palm.position.set(0, -0.24, 0);
     palm.castShadow = true;
     palm.receiveShadow = true;
@@ -923,7 +691,7 @@ export function buildRobloxCharacterRig(layer) {
     const top = 0.2;
     const legLength = 2.0;
     const curve = createLimbCurve({ length: legLength, bendAt: 1.16, bend: kneeBend * DEG, zone: 0.24 });
-    const leg = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.92, depth: 0.94, radius: 0.1 }), pantsMat);
+    const leg = new THREE.Mesh(createBendableLimbGeometry(curve, { width: 0.92, depth: 0.94, radius: 0.15 }), pantsMat);
     leg.position.y = top;
     leg.castShadow = true;
     leg.receiveShadow = true;
@@ -936,21 +704,28 @@ export function buildRobloxCharacterRig(layer) {
     hip.add(ankle);
     bones[isLeft ? 'leftAnkle' : 'rightAnkle'] = ankle;
 
-    // Stylized sneaker / boot
-    const shoe = new THREE.Mesh(createBeveledBoxGeometry(0.98, 0.36, 1.16, 0.12, 0.06), shoeMat);
-    shoe.position.set(0, -0.08, 0.1);
-    shoe.castShadow = true;
-    shoe.receiveShadow = true;
-    ankle.add(shoe);
-
-    const sole = new THREE.Mesh(createBeveledBoxGeometry(1.0, 0.13, 1.2, 0.06, 0.03), soleMat);
-    sole.position.set(0, -0.27, 0.1);
-    ankle.add(sole);
+    // Turned-up hem, then a sneaker in layers: sole, upper, toe cap, laces, stripe
+    const part = (geometry, material, x, y, z, rx = 0) => {
+      const mesh = new THREE.Mesh(geometry, material);
+      mesh.position.set(x, y, z);
+      mesh.rotation.x = rx;
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      ankle.add(mesh);
+    };
+    part(createBeveledBoxGeometry(0.98, 0.2, 1.0, 0.1, 0.06), hemMat, 0, 0.1, 0);
+    part(createBeveledBoxGeometry(1.0, 0.4, 1.18, 0.16, 0.1), shoeMat, 0, -0.12, 0.1);
+    part(createBeveledBoxGeometry(0.92, 0.26, 0.4, 0.12, 0.09), soleMat, 0, -0.18, 0.62);
+    part(createBeveledBoxGeometry(1.06, 0.17, 1.4, 0.08, 0.05), soleMat, 0, -0.35, 0.15);
+    for (const z of [0.36, 0.5]) part(createBeveledBoxGeometry(0.56, 0.07, 0.08, 0.03, 0.02), soleMat, 0, 0.09 - (z - 0.36) * 0.5, z, 0.3);
+    for (const x of [-0.5, 0.5]) part(createBeveledBoxGeometry(0.05, 0.14, 0.6, 0.02, 0.015), stripeMat, x, -0.12, 0.05, 0.25);
   };
 
   buildLeg('left');
   buildLeg('right');
 
   character.userData.bones = bones;
+  // Height above the ground of the lowest foot, for the shadow
+  character.userData.airborne = Math.max(0, Number(joints.bodyY || 0)) * 3;
   return character;
 }

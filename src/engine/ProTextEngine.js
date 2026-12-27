@@ -10,6 +10,7 @@
  * - Studio glossy curved specular highlight + 4-point diamond sparkle glints
  * - Inline [ACCENT] word highlighting (e.g. "NEW [MYTHIC] UPDATE")
  */
+import { layoutLines } from '../../shared/textLayout.js';
 import { computeBleed, NO_BLEED, setCanvasBleed, shadowReach } from '../../shared/layerBleed.js';
 
 
@@ -79,7 +80,7 @@ function parseStyledLines(rawText, uppercase = true) {
  * Creates rich procedural surface fill patterns (Metallic Chrome, Gold Foil, Lava, Ice, Halftone, Neon)
  */
 function buildSurfaceFill(ctx, layer, yTop, yBot, isAccent) {
-  const start = isAccent ? '#ffffff' : layer.fillStart || '#fff8c5';
+  const start = isAccent ? mixHex(layer.accentColor || '#38e8ff', '#ffffff', 0.62) : layer.fillStart || '#fff8c5';
   const mid = isAccent ? layer.accentColor || '#38e8ff' : layer.fillMid || '#ffcb2b';
   // Shade the accent with a darker version of ITSELF: mixing in a fixed blue turned gold words green
   const end = isAccent ? mixHex(layer.accentColor || '#00d8ff', '#000000', 0.38) : layer.fillEnd || '#ff6b00';
@@ -260,15 +261,15 @@ export function renderProTextToCanvas(canvas, layer) {
   const styledLines = parseStyledLines(rawText, layer.uppercase !== false);
 
   // Measure lines & auto-fit slightly if wider than canvas width (prevents ugly text clipping!)
-  const measureLineWidth = (tokens, fSize) => {
+  const measureLineWidth = (tokens, fSize, spacing = letterSpacing) => {
     ctx.font = `${fontWeight} ${fSize}px ${fontFamily}`;
     let total = 0;
     for (const tok of tokens) {
       for (let i = 0; i < tok.text.length; i++) {
-        total += ctx.measureText(tok.text[i]).width + letterSpacing;
+        total += ctx.measureText(tok.text[i]).width + spacing;
       }
     }
-    return Math.max(0, total - letterSpacing);
+    return Math.max(0, total - spacing);
   };
 
   const padX = Math.max(24, strokeW + outerStrokeW + extrudeDepth + 14);
@@ -276,17 +277,10 @@ export function renderProTextToCanvas(canvas, layer) {
   const maxAvailW = Math.max(80, w - padX * 2);
   const maxAvailH = Math.max(48, h - padY * 2);
 
-  let widestLine = 0;
-  for (const line of styledLines) {
-    widestLine = Math.max(widestLine, measureLineWidth(line, fontSize));
-  }
-  const totalBlockH = styledLines.length * fontSize * lineHeightRatio;
-  const fitScale = Math.min(
-    1,
-    widestLine > maxAvailW ? maxAvailW / widestLine : 1,
-    totalBlockH > maxAvailH ? maxAvailH / totalBlockH : 1
-  );
-  fontSize = Math.max(18, Math.round(fontSize * fitScale));
+  const natural = styledLines.map((line) => measureLineWidth(line, 100, 0));
+  const letters = styledLines.map((line) => line.reduce((n, tok) => n + tok.text.length, 0));
+  const sizes = layoutLines(natural, letters, { fontSize, letterSpacing, lineHeight: lineHeightRatio, width: maxAvailW, height: maxAvailH, justify: Boolean(layer.justify) });
+  fontSize = Math.max(...sizes);
 
   // The letters are laid out inside the box; their shadow and glow get extra canvas around it
   const groundShadow = {
@@ -310,13 +304,14 @@ export function renderProTextToCanvas(canvas, layer) {
   ctx.miterLimit = 2;
 
   // Build glyph layout list with exact positions & warp transforms
-  const lineH = fontSize * lineHeightRatio;
-  const startY = h * 0.5 - ((styledLines.length - 1) * lineH) * 0.5;
+  let lineTop = h * 0.5 - sizes.reduce((sum, size) => sum + size * lineHeightRatio, 0) * 0.5;
   const glyphs = [];
 
   styledLines.forEach((tokens, lineIdx) => {
+    const fontSize = sizes[lineIdx];
     const lineW = measureLineWidth(tokens, fontSize);
-    const baseY = startY + lineIdx * lineH;
+    const baseY = lineTop + fontSize * lineHeightRatio * 0.5;
+    lineTop += fontSize * lineHeightRatio;
     let cursorX =
       align === 'center'
         ? (w - lineW) * 0.5
@@ -326,6 +321,7 @@ export function renderProTextToCanvas(canvas, layer) {
 
     // Flatten tokens to chars
     const chars = [];
+    ctx.font = `${fontWeight} ${fontSize}px ${fontFamily}`;
     for (const tok of tokens) {
       for (let i = 0; i < tok.text.length; i++) {
         const ch = tok.text[i];
@@ -364,10 +360,11 @@ export function renderProTextToCanvas(canvas, layer) {
 
       glyphs.push({
         ch: item.ch,
+        width: item.cw + letterSpacing,
         x: gx,
         y: baseY + dy,
         rot,
-        scaleY: item.accent ? scaleY * 1.06 : scaleY,
+        scaleY,
         accent: item.accent,
         fontSize,
       });
@@ -382,20 +379,19 @@ export function renderProTextToCanvas(canvas, layer) {
     ctx.translate(-w * 0.5, -h * 0.5);
   }
 
-  const drawGlyphsPass = (drawFn) => {
+  const drawGlyphsPass = (drawFn, target = ctx) => {
     for (const g of glyphs) {
-      ctx.save();
-      ctx.translate(g.x, g.y);
-      if (g.rot) ctx.rotate(g.rot);
-      if (g.scaleY !== 1) ctx.scale(1, g.scaleY);
-      drawFn(g);
-      ctx.restore();
+      target.save();
+      target.translate(g.x, g.y);
+      if (g.rot) target.rotate(g.rot);
+      if (g.scaleY !== 1) target.scale(1, g.scaleY);
+      target.font = `${fontWeight} ${g.fontSize}px ${fontFamily}`;
+      drawFn(g, target);
+      target.restore();
     }
   };
 
   const primaryStrokeColor = layer.strokeColor || '#070912';
-  const extrudeColor = layer.extrudeColor || '#070912';
-  const extrudeTopColor = mixHex(extrudeColor, '#000000', 0.28);
   const outerStrokeColor = layer.outerStrokeColor || '#ffffff';
 
   // ---- PASS 1: Ambient Glow & Soft Ground Drop Shadow ----
@@ -423,77 +419,108 @@ export function renderProTextToCanvas(canvas, layer) {
     ctx.restore();
   }
 
-  // ---- PASS 2: Optional Crisp Outer Pop-Stroke (White/Neon Sticker Border!) ----
-  if (outerStrokeW > 0) {
+  // Everything below repeats the outline of the letters along the direction of the extrusion
+  const sweep = (width, color, from = extrudeDepth) => {
     ctx.save();
-    ctx.strokeStyle = outerStrokeColor;
-    ctx.lineWidth = strokeW + outerStrokeW * 2;
-    drawGlyphsPass((g) => {
-      ctx.strokeText(g.ch, exDx * extrudeDepth * 0.5, exDy * extrudeDepth * 0.5);
-      ctx.strokeText(g.ch, 0, 0);
-    });
+    ctx.strokeStyle = color;
+    ctx.fillStyle = color;
+    ctx.lineWidth = width;
+    for (let step = from; step >= 0; step -= step > 2 ? 2 : 1) drawGlyphsPass((g) => { ctx.strokeText(g.ch, exDx * step, exDy * step); });
     ctx.restore();
-  }
+  };
 
-  // ---- PASS 3: True Shaded 3D Extrusion Wall ----
+  // ---- PASS 2: Outer border, then the dark outline around face and sides ----
+  if (outerStrokeW > 0) sweep(strokeW + outerStrokeW * 2, outerStrokeColor);
+  if (strokeW > 0) sweep(strokeW, primaryStrokeColor);
+
+  // ---- PASS 3: Sides of the letters, in a deep shade of their own colour ----
+  // Drawn a little fatter than the glyph: the face gets a rim and the letters look carved from one block
+  const rimW = strokeW * 0.34;
   if (extrudeDepth > 0) {
+    const side = { main: mixHex(layer.fillEnd || '#ff6b00', layer.extrudeColor || '#2d1202', 0.5), accent: mixHex(layer.accentColor || '#38e8ff', '#0a0618', 0.62) };
     for (let step = extrudeDepth; step >= 1; step--) {
-      const t = step / extrudeDepth;
-      const col = mixHex(extrudeColor, extrudeTopColor, t);
-      const ox = exDx * step;
-      const oy = exDy * step;
-      ctx.strokeStyle = col;
-      ctx.fillStyle = col;
-      ctx.lineWidth = strokeW;
+      const shade = (step / extrudeDepth) * 0.45;
+      const colors = { main: mixHex(side.main, '#000000', shade), accent: mixHex(side.accent, '#000000', shade) };
+      ctx.lineWidth = rimW;
       drawGlyphsPass((g) => {
-        if (strokeW > 0) ctx.strokeText(g.ch, ox, oy);
-        ctx.fillText(g.ch, ox, oy);
+        ctx.fillStyle = ctx.strokeStyle = g.accent ? colors.accent : colors.main;
+        if (rimW > 0) ctx.strokeText(g.ch, exDx * step, exDy * step);
+        ctx.fillText(g.ch, exDx * step, exDy * step);
       });
     }
   }
 
-  // ---- PASS 4: Primary Artifact-Free Rounded Contour Stroke ----
-  if (strokeW > 0) {
-    ctx.save();
-    ctx.strokeStyle = primaryStrokeColor;
-    ctx.lineWidth = strokeW;
-    drawGlyphsPass((g) => ctx.strokeText(g.ch, 0, 0));
-    ctx.restore();
-  }
+  // ---- PASS 4: Face, with a bright edge where the light hits and a dark one below ----
+  const layerCanvas = () => {
+    const c = document.createElement('canvas');
+    c.width = canvas.width;
+    c.height = canvas.height;
+    const t = c.getContext('2d');
+    t.setTransform(ctx.getTransform());
+    t.textBaseline = 'middle';
+    t.textAlign = 'center';
+    t.lineJoin = 'round';
+    t.miterLimit = 2;
+    return [c, t];
+  };
+  const [face, faceCtx] = layerCanvas();
+  const fills = new Map();
+  const fillFor = (g) => {
+    const key = `${g.fontSize}|${g.accent}`;
+    if (!fills.has(key)) fills.set(key, buildSurfaceFill(ctx, layer, -g.fontSize * 0.42, g.fontSize * 0.42, g.accent));
+    return fills.get(key);
+  };
+  drawGlyphsPass((g, t) => {
+    t.fillStyle = t.strokeStyle = fillFor(g);
+    t.lineWidth = rimW;
+    if (rimW > 0) t.strokeText(g.ch, 0, 0);
+    t.fillText(g.ch, 0, 0);
+  }, faceCtx);
 
-  // ---- PASS 5: Rich Surface Fill (3-Stop Gradient / Chrome / Gold / Lava / Ice / Halftone) ----
-  const yTop = -fontSize * 0.52;
-  const yBot = fontSize * 0.52;
-  const mainFill = buildSurfaceFill(ctx, layer, yTop, yBot, false);
-  const accentFill = buildSurfaceFill(ctx, layer, yTop, yBot, true);
-
-  drawGlyphsPass((g) => {
-    ctx.fillStyle = g.accent ? accentFill : mainFill;
-    ctx.fillText(g.ch, 0, 0);
-  });
-
-  // ---- PASS 6: Crisp Top Inner Bevel Rim Highlight ----
-  if (layer.innerBevel !== false) {
-    ctx.save();
-    ctx.globalCompositeOperation = 'source-atop';
-    ctx.strokeStyle = 'rgba(255,255,255,0.52)';
-    ctx.lineWidth = Math.max(2, fontSize * 0.025);
-    drawGlyphsPass((g) => ctx.strokeText(g.ch, 0, 2));
-    ctx.restore();
-  }
-
-  // ---- PASS 7: Glossy Studio Specular Sheen Band ----
+  const paste = (source, target, dx = 0, dy = 0) => {
+    target.save();
+    target.setTransform(1, 0, 0, 1, 0, 0);
+    target.drawImage(source, dx, dy);
+    target.restore();
+  };
   if (layer.glossy !== false) {
-    ctx.save();
-    const glossGrad = ctx.createLinearGradient(0, -fontSize * 0.5, 0, fontSize * 0.12);
-    glossGrad.addColorStop(0, 'rgba(255,255,255,0.74)');
-    glossGrad.addColorStop(0.55, 'rgba(255,255,255,0.2)');
-    glossGrad.addColorStop(0.62, 'rgba(255,255,255,0)');
-    glossGrad.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = glossGrad;
-    drawGlyphsPass((g) => ctx.fillText(g.ch, 0, 0));
-    ctx.restore();
+    // Reflection of a softbox: covers the upper half and ends on a clean curve
+    faceCtx.save();
+    faceCtx.globalCompositeOperation = 'source-atop';
+    for (const g of glyphs) {
+      const top = g.y - g.fontSize * 0.5;
+      const grad = faceCtx.createLinearGradient(0, top, 0, g.y);
+      grad.addColorStop(0, 'rgba(255,255,255,0.5)');
+      grad.addColorStop(1, 'rgba(255,255,255,0.1)');
+      faceCtx.fillStyle = grad;
+      faceCtx.beginPath();
+      faceCtx.ellipse(g.x, top, g.fontSize * 0.62, g.fontSize * 0.47, g.rot || 0, 0, Math.PI * 2);
+      faceCtx.save();
+      faceCtx.clip();
+      // Neighbours overlap: each letter keeps to its own column
+      faceCtx.fillRect(g.x - g.width * 0.5, top - 4, g.width, g.fontSize);
+      faceCtx.restore();
+    }
+    faceCtx.restore();
   }
+  if (layer.innerBevel !== false) {
+    const edge = Math.max(2, fontSize * 0.022);
+    for (const [shift, color] of [[edge, 'rgba(255,255,255,0.85)'], [-edge * 1.3, 'rgba(20,0,30,0.3)']]) {
+      const [rim, rimCtx] = layerCanvas();
+      paste(face, rimCtx);
+      rimCtx.globalCompositeOperation = 'destination-out';
+      paste(face, rimCtx, shift * 0.25, shift);
+      rimCtx.globalCompositeOperation = 'source-in';
+      rimCtx.setTransform(1, 0, 0, 1, 0, 0);
+      rimCtx.fillStyle = color;
+      rimCtx.fillRect(0, 0, rim.width, rim.height);
+      faceCtx.save();
+      faceCtx.globalCompositeOperation = 'source-atop';
+      paste(rim, faceCtx);
+      faceCtx.restore();
+    }
+  }
+  paste(face, ctx);
 
   // ---- PASS 8: Optional Anime/Gold 4-Point Diamond Sparkle Glints ----
   if (layer.sparkles) {

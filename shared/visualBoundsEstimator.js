@@ -1,3 +1,5 @@
+import { layoutLines } from './textLayout.js';
+
 /**
  * BloxThumb Studio v7 — Deterministic Tight Visual Bounds Estimator
  *
@@ -17,6 +19,8 @@ const CHAR_WIDTH_FACTOR = {
   Montserrat: 0.62,
   Rubik: 0.59,
   Oswald: 0.47,
+  Creepster: 0.47,
+  'Russo One': 0.65,
 };
 
 function stripBrackets(raw) {
@@ -93,24 +97,10 @@ function estimateInk(layer) {
     const maxAvailW = Math.max(80, boxW - padX * 2);
     const maxAvailH = Math.max(48, boxH - padY * 2);
 
-    let widest = 0;
-    for (const ln of lines) {
-      widest = Math.max(widest, estimateTextLineWidth(ln, fontSize, fontFamily, letterSpacing));
-    }
-    const blockH = lines.length * fontSize * lineHeightRatio;
-    const fitScale = Math.min(
-      1,
-      widest > maxAvailW ? maxAvailW / widest : 1,
-      blockH > maxAvailH ? maxAvailH / blockH : 1
-    );
-    fontSize = Math.max(18, Math.round(fontSize * fitScale));
-
-    widest = 0;
-    for (const ln of lines) {
-      widest = Math.max(widest, estimateTextLineWidth(ln, fontSize, fontFamily, letterSpacing));
-    }
-
-    const lineH = fontSize * lineHeightRatio;
+    const natural = lines.map((ln) => estimateTextLineWidth(ln, 100, fontFamily, 0));
+    const sizes = layoutLines(natural, lines.map((ln) => ln.length), { fontSize, letterSpacing, lineHeight: lineHeightRatio, width: maxAvailW, height: maxAvailH, justify: Boolean(layer.justify) });
+    fontSize = Math.max(...sizes);
+    const widest = Math.max(...lines.map((ln, i) => estimateTextLineWidth(ln, sizes[i], fontFamily, letterSpacing)));
     const inkHalfStroke = strokeW * 0.5 + outerStrokeW;
     const warpExtraY =
       layer.warpType && layer.warpType !== 'none'
@@ -128,7 +118,7 @@ function estimateInk(layer) {
     const localLeft = Math.max(0, Math.floor(localLeftBase - inkHalfStroke - skewExtraX + Math.min(0, exDx)));
     const localRight = Math.min(boxW, Math.ceil(localLeftBase + widest + inkHalfStroke + skewExtraX + Math.max(0, exDx)));
 
-    const totalGlyphH = (lines.length - 1) * lineH + fontSize * 0.82;
+    const totalGlyphH = sizes.reduce((sum, size) => sum + size * lineHeightRatio, 0) - fontSize * Math.max(0, lineHeightRatio - 0.82);
     const localTopBase = boxH * 0.5 - totalGlyphH * 0.5;
     const localTop = Math.max(0, Math.floor(localTopBase - inkHalfStroke - warpExtraY + Math.min(0, exDy)));
     const localBottom = Math.min(boxH, Math.ceil(localTopBase + totalGlyphH + inkHalfStroke + warpExtraY + Math.max(0, exDy)));
