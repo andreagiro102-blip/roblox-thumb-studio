@@ -119,8 +119,9 @@ export const HATS = {
     // Feather
     const plume = mat(accent, { roughness: 0.5 });
     const feather = extrude([[0, 0], [0.2, 0.22], [0.36, 0.56], [0.66, 0.86], [0.98, 0.98], [0.78, 0.66], [0.62, 0.3], [0.34, 0.04], [0.1, -0.08]], 0.07, 0.035);
-    add(feather, plume, [0.42, 0.86, 0.36], [0, 0.2, 0.32]);
-    for (const [x, y, rz] of [[0.72, 1.32, -0.75], [0.98, 1.6, -0.85]]) add(box(0.34, 0.035, 0.12, 0.015, 0.01), mat('#ffffff', { roughness: 0.5 }), [x, y, 0.33], [0, 0.2, rz + 1.6]);
+    feather.scale(0.8, 0.8, 1);
+    // Lying back along the brim: standing up it would be taller than the head and push the face down
+    add(feather, plume, [0.42, 0.8, 0.36], [0, 0.2, -0.5]);
   },
 };
 

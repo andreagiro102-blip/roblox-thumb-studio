@@ -20,7 +20,30 @@ A ogni richiesta aggiungi: *"Usa solo gli strumenti MCP bloxthumb-studio (lo stu
 | tycoon | Crea una copertina 16:9 per il mio gioco Roblox 'Pizza Tycoon', dove costruisci la tua pizzeria e diventi ricco. |
 | detail | Crea una copertina 16:9 per il mio gioco Roblox 'Sky Pirates': isola tropicale al tramonto, un pirata a SINISTRA con la spada, un drago rosso, titolo azzurro, etichetta 'BETA'. |
 
-## Risultati, dicembre 2026
+## La 9.0 con Claude Haiku 5.5, dicembre 2026
+
+Una sola immagine per richiesta, dalla riga di comando. Alla richiesta era aggiunto solo quale comando usare, dov'è la guida e di esportare il PNG.
+
+| | Tempo | Token scritti | Comandi dello studio |
+| :--- | :--- | :--- | :--- |
+| obby | 45 s | 1.907 | 5 |
+| pets | 59 s | 1.854 | 6 |
+| horror | 61 s | 2.820 | 7 |
+| icon | 51 s | 2.415 | 8 |
+| tycoon | 82 s | 3.904 | 8 |
+| detail | 75 s | 3.786 | 10 |
+
+![obby, pets e detail: 8.0 a sinistra, 9.0 a destra](media/small-model.jpg)
+
+![horror, tycoon e icon con la 9.0](media/small-model-other.jpg)
+
+I tempi sono gonfiati: le sei prove giravano insieme su un computer senza scheda grafica, dove ogni immagine richiede 10-30 secondi di calcolo. In pets e horror un'anteprima è scaduta per questo e il modello l'ha richiesta di nuovo; dopo la prova l'attesa massima è stata allungata.
+
+Con la 8.0 lo stesso modello aveva provato obby, pets e detail: circa 18 secondi l'una con 2-5 comandi, quindi più in fretta, ma con immagini molto peggiori. In detail ha rispettato tutti i vincoli in entrambe le versioni.
+
+La 9.0 **non** è stata provata con Gemini Helium.
+
+## La 8.0 con Gemini Helium, dicembre 2026
 
 Gemini Helium (low) tramite Antigravity, una copertina per richiesta.
 
@@ -34,6 +57,6 @@ Le richieste icon, tycoon e detail sono state provate solo con la 8.0, quindi no
 
 ## Limiti
 
-- Una sola copertina per richiesta e un solo modello: mostra una differenza evidente, non misura una percentuale di successo.
-- Le richieste erano note mentre la versione 8 veniva migliorata, quindi possono favorirla.
+- Una sola copertina per richiesta: mostra una differenza evidente, non misura una percentuale di successo.
+- Le richieste erano note mentre le versioni 8 e 9 venivano migliorate, quindi possono favorirla.
 - Il giudizio sull'aspetto è a occhio.

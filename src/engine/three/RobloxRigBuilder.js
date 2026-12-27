@@ -309,8 +309,13 @@ function addHandPropMesh(handAnchor, propType, propColor = '#22c55e', accentColo
     const hiltMat = makePlasticMat('#1e293b', { roughness: 0.25, metalness: 0.7 });
     const guardMat = makePlasticMat('#facc15', { roughness: 0.2, metalness: 0.85 });
     const bladeColor = propColor || accentColor || '#38e8ff';
-    const bladeMat = makePlasticMat(bladeColor, { roughness: 0.16, metalness: 0.2, emissive: bladeColor, emissiveIntensity: 0.55 });
-    const coreMat = makePlasticMat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.7 });
+    // A coloured blade is energy and glows, a grey one is steel
+    const hsl = new THREE.Color(bladeColor).getHSL({});
+    const steel = hsl.l > 0.7 || hsl.s < 0.25;
+    const bladeMat = steel
+      ? makePlasticMat('#b9c6d8', { roughness: 0.28, metalness: 0.55 })
+      : makePlasticMat(bladeColor, { roughness: 0.16, metalness: 0.2, emissive: bladeColor, emissiveIntensity: 0.55 });
+    const coreMat = steel ? makePlasticMat('#7f8ea6', { roughness: 0.35, metalness: 0.5 }) : makePlasticMat('#ffffff', { emissive: '#ffffff', emissiveIntensity: 0.7 });
     const hilt = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.09, 0.58, 12), hiltMat);
     hilt.rotation.x = Math.PI / 2;
     hilt.position.set(0, 0, 0.05);

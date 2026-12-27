@@ -356,6 +356,9 @@ function summarizeScene(scene) {
   };
 }
 
+/** Without a graphics card, on a busy computer, a cover can take a minute. */
+const RENDER_MS = 90000;
+
 /** Uses the open tab; if there is none, or it does not answer (a minimised tab stops drawing), the hidden one. */
 async function requestRender(options) {
   if (watcherClients.size > 0) {
@@ -363,7 +366,7 @@ async function requestRender(options) {
     await boundsSettled(hiddenAnswers ? 8000 : undefined);
     headless.touch();
     try {
-      return await requestBrowserRender({ ...options, timeoutMs: hiddenAnswers ? 30000 : 12000 });
+      return await requestBrowserRender({ ...options, timeoutMs: hiddenAnswers ? RENDER_MS : 25000 });
     } catch (err) {
       if (process.env.BLOXTHUMB_HEADLESS === '0') throw err;
       // It was asked too and failed: start a fresh one
@@ -372,7 +375,7 @@ async function requestRender(options) {
   }
   await headless.ensure();
   await boundsSettled(8000);
-  return requestBrowserRender({ ...options, timeoutMs: 30000 });
+  return requestBrowserRender({ ...options, timeoutMs: RENDER_MS });
 }
 
 function requestBrowserRender({

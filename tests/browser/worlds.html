@@ -11,9 +11,12 @@
   import { createDefaultLayer } from '/shared/sceneCore.js';
   import { WORLD_TYPES } from '/shared/worldCatalog.js';
 
+  // Scenery and seeds do not depend on the number of passes: only the first world is drawn at full quality
+  const draft = (world) => world !== WORLD_TYPES[0].id;
+
   function draw(world, seed) {
     const canvas = document.createElement('canvas');
-    renderWorldToLayerCanvas(canvas, createDefaultLayer('world3d', { world, seed, width: 320, height: 180 }));
+    renderWorldToLayerCanvas(canvas, createDefaultLayer('world3d', { world, seed, width: 320, height: 180 }), { draft: draft(world) });
     return { size: [canvas.width, canvas.height], data: canvas.getContext('2d').getImageData(0, 0, canvas.width, canvas.height).data };
   }
 

@@ -2,41 +2,29 @@
 
 # BloxThumb Studio
 
-**Copertine e icone per giochi Roblox: descrivi il gioco, il tuo agente AI le costruisce, tu ritocchi ogni pezzo.**
+**Scrivi il titolo del tuo gioco Roblox e una frase. Esce la copertina.**
 
 [![Test](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml)
-[![Versione](https://img.shields.io/badge/versione-8.0.0-00a8e8)](./package.json)
-[![Node](https://img.shields.io/badge/Node.js-20%2B-22c55e)](https://nodejs.org/)
+[![Versione](https://img.shields.io/badge/versione-9.0.0-00a8e8)](./package.json)
+[![Licenza MIT](https://img.shields.io/badge/licenza-MIT-22c55e)](./LICENSE)
 
-[Prova l'editor nel browser](https://andreagiro102-blip.github.io/roblox-thumb-studio/) · [Installazione](#installazione) · [Per gli agenti](./AGENTS.md) · [English](./README.en.md)
+**[Provalo nel browser](https://andreagiro102-blip.github.io/roblox-thumb-studio/)** · [Installa](#installazione) · [Per gli agenti](./AGENTS.md) · [English](./README.en.md)
 
-![Sei copertine fatte con BloxThumb](docs/media/covers.jpg)
+[![Da un titolo e una frase alla copertina](docs/media/demo.webp)](docs/media/presentazione.mp4)
+
+[Guarda il video completo, con la musica (41 secondi)](docs/media/presentazione.mp4)
 
 </div>
 
-Ogni copertina qui sopra nasce da **un titolo e una frase**, per esempio:
+- **La fai tu o il tuo agente AI.** Scrivi titolo e frase nell'editor, oppure chiedi la copertina ad Antigravity, Claude Code, Codex o Cursor.
+- **Ogni pezzo si ritocca.** Mondo, personaggio, creature e titolo restano livelli separati: cambi una posa o una parola senza rifare tutto.
+- **Niente immagini generate dall'AI.** Tutto quello che vedi qui è disegnato dal motore 3D del progetto. Gratis e con il codice aperto.
 
-```bash
-node cli.js cover "Volcano Escape" --concept "obby dove scappi dalla lava" --export volcano
-```
+## Nove giochi, nove frasi
 
-Senza terminale e senza agente è uguale: nella tela vuota dell'editor scrivi titolo e frase e premi **Crea**, anche nella [versione online](https://andreagiro102-blip.github.io/roblox-thumb-studio/).
+![Nove copertine fatte con BloxThumb](docs/media/covers.jpg)
 
-Mondi, personaggi, creature e scritte escono dal motore 3D del progetto: niente immagini AI, niente modelli scaricati. Restano livelli separati, quindi puoi cambiare posa, titolo o scenario senza rifare tutto.
-
-## Funziona anche con un modello piccolo?
-
-È la domanda da cui è nata la versione 8. Abbiamo dato le stesse tre richieste a **Gemini Helium (low)**, prima con la 7.1 e poi con la 8.0, senza aiutarlo e senza ritoccare i risultati:
-
-![Stesso modello, stesse richieste: 7.1 a sinistra, 8.0 a destra](docs/media/small-model.jpg)
-
-| Gemini Helium (low), 3 copertine | 7.1 | 8.0 |
-| :--- | :--- | :--- |
-| Tempo per copertina | 51-57 s | 16-26 s |
-| Token scritti dal modello | 7.300-9.100 | 1.300-1.600 |
-| Chiamate agli strumenti | 11-13 | 2-3 |
-
-Il merito non è del modello: gran parte della composizione la fa ora lo strumento. Con la 7.1 il modello doveva comporre tutto pezzo per pezzo, e sbagliava: personaggio di spalle, sfondi piatti, proprietà inventate ignorate in silenzio. Ora parte da una copertina già composta, guarda l'immagine e corregge. È una prova piccola, una copertina per richiesta: mostra dove sta la differenza, non è una statistica. Per ripeterla: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
+Ognuna nasce da un titolo e una frase, senza ritocchi. *Dragon Raid*, per esempio, da «knights fighting a dragon»: il programma ha scelto da solo l'arena, l'armatura, la spada e il drago arrabbiato.
 
 ## Installazione
 
@@ -60,21 +48,33 @@ Poi scrivi all'agente, con parole tue:
 
 > Fammi una copertina per il mio gioco *Pet Paradise*, un simulatore dove collezioni animali rari. Poi anche l'icona.
 
-Se tieni aperto lo studio, vedi la copertina cambiare dal vivo. Se è chiuso, l'agente lo avvia da solo e disegna in un Chrome nascosto (serve Chrome, Edge o Chromium).
+Se tieni aperto lo studio, vedi la copertina cambiare dal vivo. Se è chiuso, l'agente lo avvia da solo e disegna in un Chrome nascosto (serve Chrome, Edge o Chromium). Senza scheda grafica funziona lo stesso, ma una copertina può richiedere 20 secondi o più.
+
+## L'editor
+
+![L'editor di BloxThumb](docs/media/studio-ui.jpg)
+
+Puoi anche fare tutto a mano: trascina, ruota in 3D, incolla uno screenshot con `Ctrl+V`, scontornalo, apri i comandi con `Ctrl+K`, guarda come appare tra le altre copertine nella pagina di Roblox.
 
 ## Cosa c'è dentro
 
 - **15 mondi 3D** (vulcano, prato, caramelle, corridoio infestato, città al neon, giungla, isola, spazio, caveau, dojo, arena, fabbrica, negozi, neve, obby nel cielo), di giorno, al tramonto o di notte. Un numero diverso dà una disposizione diversa.
 - **10 creature** (gatto, cane, coniglio, drago, unicorno, slime, mostro, fantasma, robot, golem).
-- **Personaggio Roblox in 3D** con 12 pose, articolazioni libere, espressioni, vestiti, cappelli e oggetti in mano. Può prendere i colori da un utente Roblox.
-- **Scritte 3D** con 9 caratteri, curve e riempimenti (oro, lava, ghiaccio, neon…), più etichette, barre HUD, 22 effetti e 12 gradazioni di colore.
+- **Personaggio Roblox in 3D** con 15 pose, articolazioni libere, espressioni, 5 capigliature, vestiti, cappelli e oggetti in mano. Può prendere i colori da un utente Roblox.
+- **Scritte 3D** con 11 caratteri, curve e riempimenti (oro, lava, ghiaccio, neon…), più etichette, barre HUD, 22 effetti e 12 gradazioni di colore.
 - **Le tue immagini**: screenshot del gioco, PNG, modelli `.glb` e `.obj`, avatar e oggetti ufficiali Roblox. Uno screenshot vero come sfondo batte qualunque mondo generato.
 - **Tre formati**: copertina 1920×1080, icona 512×512, verticale 1080×1920.
 - **Controllo dei difetti**: personaggio di spalle, volto coperto, titolo troppo piccolo, scritte sovrapposte. 100 punti significano «nessun difetto noto», non «bella»: l'ultimo sguardo è il tuo.
 
-![L'editor](docs/media/studio-ui.jpg)
+## Basta anche un modello piccolo
 
-Puoi anche fare tutto a mano: trascina, ruota in 3D, incolla uno screenshot con `Ctrl+V`, scontornalo, apri i comandi con `Ctrl+K`, guarda come appare tra le altre copertine nella pagina di Roblox.
+Stesse richieste a **Claude Haiku 5.5**, con la versione 8 (a sinistra) e con la 9 (a destra), senza aiutarlo e senza ritoccare i risultati:
+
+![Stesso modello, stesse richieste: 8.0 a sinistra, 9.0 a destra](docs/media/small-model.jpg)
+
+Il modello usava bene lo strumento già prima: il limite era il disegno. Nella 9 il mondo illumina il personaggio e ne riceve l'ombra, lo sfondo è sfocato come in una foto, e volto, capelli, vestiti e titoli sono nuovi.
+
+È una prova piccola, un'immagine per richiesta: un esempio, non una statistica. Con Gemini Helium la 9 non è ancora stata provata. Richieste, tempi e limiti: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
 
 ## Per chi sviluppa agenti
 
