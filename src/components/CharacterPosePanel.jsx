@@ -3,6 +3,7 @@ import { FlipHorizontal, RotateCcw, Sparkles, User } from 'lucide-react';
 import {
   CHARACTER_EXPRESSIONS,
   CHARACTER_EYEWEAR,
+  CHARACTER_HAIR,
   CHARACTER_HATS,
   CHARACTER_OUTFITS,
   CHARACTER_POSE_PRESETS,
@@ -271,7 +272,15 @@ export function CharacterPosePanel({ layer, bridgeUrl, onUpdate }) {
 
         <div className="prop-grid-2">
           <div className="prop-field">
-            <label>Cappello / Capelli</label>
+            <label>Capelli</label>
+            <select className="field-select" value={layer.hair || 'none'} onChange={(e) => onUpdate({ hair: e.target.value })}>
+              {CHARACTER_HAIR.map((h) => (
+                <option key={h.id} value={h.id}>{h.label}</option>
+              ))}
+            </select>
+          </div>
+          <div className="prop-field">
+            <label>Cappello</label>
             <select
               className="field-select"
               value={layer.hat || 'none'}
@@ -339,7 +348,9 @@ export function CharacterPosePanel({ layer, bridgeUrl, onUpdate }) {
         {syncMsg && <div style={{ fontSize: 10.5, color: 'var(--text-muted)', marginTop: 2 }}>{syncMsg}</div>}
 
         <div className="prop-grid-2">
-          <MiniColor label="Pelle" value={layer.skinColor || '#f5cd30'} onChange={(skinColor) => onUpdate({ skinColor })} />
+          <MiniColor label="Pelle" value={layer.skinColor || '#f2bd94'} onChange={(skinColor) => onUpdate({ skinColor })} />
+          <MiniColor label="Capelli" value={layer.hairColor || '#4a2c1c'} onChange={(hairColor) => onUpdate({ hairColor })} />
+          <MiniColor label="Occhi" value={layer.eyeColor || '#2f8fe0'} onChange={(eyeColor) => onUpdate({ eyeColor })} />
           <MiniColor label="Maglia / Giacca" value={layer.shirtColor || '#0ea5e9'} onChange={(shirtColor) => onUpdate({ shirtColor })} />
           <MiniColor label="Accento / LED" value={layer.shirtAccent || '#38bdf8'} onChange={(shirtAccent) => onUpdate({ shirtAccent })} />
           <MiniColor label="Pantaloni" value={layer.pantsColor || '#1e293b'} onChange={(pantsColor) => onUpdate({ pantsColor })} />
@@ -353,15 +364,16 @@ export function CharacterPosePanel({ layer, bridgeUrl, onUpdate }) {
         <div className="section-label">Camera 3D, Rim-Light & Contorno</div>
         <MiniSlider label="Angolo Corpo (Yaw)" value={layer.yaw ?? -0.34} min={-3.14} max={3.14} step={0.04} suffix="" onChange={(yaw) => onUpdate({ yaw })} />
         <MiniSlider label="Inclinazione (Pitch)" value={layer.pitch ?? 0.06} min={-0.8} max={0.8} step={0.04} suffix="" onChange={(pitch) => onUpdate({ pitch })} />
-        <MiniSlider label="Zoom Personaggio" value={layer.zoom ?? 1.12} min={0.55} max={2.2} step={0.04} suffix="x" onChange={(zoom) => onUpdate({ zoom })} />
-        <MiniSlider label="Contorno Sticker" value={layer.strokeWidth ?? 8} min={0} max={18} step={1} suffix="px" onChange={(strokeWidth) => onUpdate({ strokeWidth })} />
+        <MiniSlider label="Zoom Personaggio" value={layer.zoom ?? 1.05} min={0.55} max={2.2} step={0.04} suffix="x" onChange={(zoom) => onUpdate({ zoom })} />
+        <MiniSlider label="Prospettiva (vicinanza)" value={layer.lens ?? 0.35} min={0} max={1} step={0.05} suffix="" onChange={(lens) => onUpdate({ lens })} />
+        <MiniSlider label="Contorno Sticker" value={layer.strokeWidth ?? 0} min={0} max={18} step={1} suffix="px" onChange={(strokeWidth) => onUpdate({ strokeWidth })} />
         <div className="prop-grid-2">
           <MiniColor label="Colore Contorno" value={layer.strokeColor || '#ffffff'} onChange={(strokeColor) => onUpdate({ strokeColor })} />
           <MiniColor label="Rim-Light 1" value={layer.rimLightColor || '#38e8ff'} onChange={(rimLightColor) => onUpdate({ rimLightColor })} />
         </div>
         <div className="prop-grid-2">
           <MiniColor label="Rim-Light 2" value={layer.rimLight2Color || '#facc15'} onChange={(rimLight2Color) => onUpdate({ rimLight2Color })} />
-          <MiniSlider label="Glow Rim" value={layer.rimLightSize ?? 22} min={0} max={56} step={1} suffix="px" onChange={(rimLightSize) => onUpdate({ rimLightSize })} />
+          <MiniSlider label="Glow Rim" value={layer.rimLightSize ?? 0} min={0} max={56} step={1} suffix="px" onChange={(rimLightSize) => onUpdate({ rimLightSize })} />
         </div>
         <MiniSlider label="HDR Bloom" value={layer.bloomStrength ?? 0.35} min={0} max={1.4} step={0.05} suffix="" onChange={(bloomStrength) => onUpdate({ bloomStrength })} />
       </div>

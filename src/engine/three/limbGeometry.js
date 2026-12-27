@@ -113,6 +113,11 @@ export function createBendableLimbGeometry(curve, { width, depth, radius = 0.09 
 
   const geo = new THREE.BufferGeometry();
   geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  // Unrolled like a sleeve: around the section, along the limb
+  const uv = [];
+  for (const ring of rings) section.forEach((_, i) => uv.push((i / n) * 3, ring.s));
+  uv.push(0, 0, 0, length);
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
   geo.setIndex(index);
   geo.computeVertexNormals();
   return geo;

@@ -15,6 +15,11 @@ import { applyProColorGradingToCanvas } from './ColorGradingEngine.js';
 import { renderProTextToCanvas } from './ProTextEngine.js';
 import { renderProVfxToCanvas } from './ProVfxEngine.js';
 import { renderWorldToLayerCanvas } from './worldCanvas.js';
+import { renderCharacterToCanvas } from './characterCanvas.js';
+import { renderCreatureToCanvas } from './creatureCanvas.js';
+import { sceneWorld, shadowCasters } from './three/stage.js';
+import { ensureFonts } from './fonts.js';
+import { finishDrafts } from './renderQueue.js';
 import { measureStageVisualBounds } from './VisualBoundsEngine.js';
 import { bleedDrawRect, getCanvasBleed } from '../../shared/layerBleed.js';
 
@@ -497,6 +502,10 @@ export async function compositeSceneToDataUrl(
   } = {}
 ) {
   if (!scene) throw new Error('Scene missing');
+  // Whatever is on the stage in its quick version gets its good one before the picture is taken
+  await ensureFonts();
+  finishDrafts();
+  const world = sceneWorld(scene);
   const W = Math.max(64, Math.round(scene.width || 1920));
   const H = Math.max(64, Math.round(scene.height || 1080));
   const ratio = Math.max(0.2, Math.min(2.5, Number(pixelRatio) || 1));
@@ -543,12 +552,17 @@ export async function compositeSceneToDataUrl(
     } else {
       // Grab live rendered <canvas> from DOM stage for three3d / avatar3d / prop3d / image / text / vfx
       const host = stageEl?.querySelector?.(`[data-layer-id="${CSS.escape(layer.id)}"]`);
-      const liveCanvas = host?.querySelector?.('canvas');
+      let liveCanvas = host?.querySelector?.('canvas');
+      const drawSubject = layer.type === 'rig3d' ? renderCharacterToCanvas : layer.type === 'creature3d' ? renderCreatureToCanvas : null;
+      if (drawSubject && !liveCanvas?.width) {
+        liveCanvas = document.createElement('canvas');
+        drawSubject(liveCanvas, document.createElement('canvas'), layer, { world });
+      }
 
       if (layer.type === 'world3d' && (ratio > 1.05 || !liveCanvas?.width)) {
         // 4K export: draw the scenery again with more pixels instead of enlarging the one on the stage
         const tmp = document.createElement('canvas');
-        renderWorldToLayerCanvas(tmp, layer, { scale: Math.max(1, ratio) });
+        renderWorldToLayerCanvas(tmp, layer, { scale: Math.max(1, ratio), cast: shadowCasters(scene, layer) });
         ctx.drawImage(tmp, 0, 0, layer.width, layer.height);
       } else if (liveCanvas && liveCanvas.width > 0 && liveCanvas.height > 0) {
         if (layer.type === 'rig3d' || layer.type === 'creature3d') {

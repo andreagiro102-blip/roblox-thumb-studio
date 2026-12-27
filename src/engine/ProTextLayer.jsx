@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { bleedCssStyle, getCanvasBleed, NO_BLEED } from '../../shared/layerBleed.js';
+import { ensureFonts } from './fonts.js';
 import { renderProTextToCanvas } from './ProTextEngine.js';
 
 export function ProTextLayer({ layer, isEditingText, onCommitText }) {
@@ -21,10 +22,8 @@ export function ProTextLayer({ layer, isEditingText, onCommitText }) {
     };
 
     paint();
-    // Re-paint cleanly once Google Fonts finish loading so exported/preview text is always crisp
-    if (document.fonts?.ready) {
-      document.fonts.ready.then(paint).catch(() => {});
-    }
+    // The first time a font may still be loading, and a canvas never waits for it
+    ensureFonts().then(paint);
     return () => {
       cancelled = true;
     };
@@ -38,6 +37,7 @@ export function ProTextLayer({ layer, isEditingText, onCommitText }) {
     layer.fontWeight,
     layer.letterSpacing,
     layer.lineHeight,
+    layer.justify,
     layer.align,
     layer.uppercase,
     layer.fillStart,

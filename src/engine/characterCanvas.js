@@ -1,5 +1,10 @@
 import * as THREE from 'three';
 import { bleedDrawRect, computeBleed, finishMargin, setCanvasBleed, setCanvasFacts } from '../../shared/layerBleed.js';
+import { createSkyLight, createSoftSun } from './three/AccumulationPass.js';
+import { subjectCamera } from './three/subjectCamera.js';
+import { worldMood } from './three/worlds/index.js';
+import { rgb } from './three/worlds/kit.js';
+import { worldEnvironment } from './worldCanvas.js';
 import { buildRobloxCharacterRig } from './three/RobloxRigBuilder.js';
 import { clearHeadFromProps, measureFaceVisibility, measureHandProps, measureProjectedRect } from './three/projectedRect.js';
 import { disposeSceneGraph, webglStudio } from './three/WebGLStudioRenderer.js';
@@ -69,54 +74,68 @@ function compositeStickerFinish(targetCanvas, rawCanvas, layer) {
 }
 
 /** Draws a `rig3d` layer on `canvas`. */
-export function renderCharacterToCanvas(canvas, raw, layer) {
-  return renderSubjectLayer(canvas, raw, layer, buildRobloxCharacterRig, { width: 820, height: 980, zoom: 1.05, yaw: -0.34 });
+export function renderCharacterToCanvas(canvas, raw, layer, options) {
+  return renderSubjectLayer(canvas, raw, layer, buildRobloxCharacterRig, { width: 820, height: 980, zoom: 1.05, yaw: -0.34 }, options);
+}
+
+/** Light of a photo studio, for subjects without a world behind them. */
+const STUDIO = { key: '#fff8ec', keyPower: 2.3, keyFrom: [0.62, 0.9, 0.8], sky: '#eaf2ff', ground: '#5a6478', ambient: 1.1, glow: '#ffffff', exposure: 1, sunSize: 0.12 };
+
+/**
+ * Lights the subject as the world behind it is lit, plus what a photographer would add: a soft light on the face and
+ * two behind the back that draw a bright edge around the body. Returns what must move between the passes.
+ */
+function lightSubject(scene, layer, world) {
+  const mood = world ? { sunSize: 0.09, ...worldMood(world).mood } : STUDIO;
+  const mirror = layer.flipX ? -1 : 1;
+  const color = (c) => new THREE.Color(...rgb(c));
+  // The mood tints the subject without swallowing it: skin and clothes must stay recognisable
+  const softened = (c, k) => color(c).lerp(new THREE.Color('#ffffff'), k);
+  const lamp = (c, power, x, y, z) => {
+    const light = new THREE.DirectionalLight(c, power);
+    light.position.set(x * mirror, y, z);
+    scene.add(light);
+    return light;
+  };
+
+  const from = new THREE.Vector3(mood.keyFrom[0] * mirror, mood.keyFrom[1], mood.keyFrom[2]).normalize().multiplyScalar(14);
+  // Night worlds have a faint sun: the subject still has to be the brightest thing in the picture
+  const key = lamp(softened(mood.key, 0.4), Math.max(1.8, Math.min(2.05, mood.keyPower * 0.8)), 0, 0, 0);
+  key.position.copy(from);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1536, 1536);
+  Object.assign(key.shadow.camera, { left: -5.5, right: 5.5, top: 5.5, bottom: -5.5, near: 1, far: 30 });
+  key.shadow.bias = -0.0008;
+  key.shadow.normalBias = 0.02;
+  scene.add(key.target);
+
+  const moveSky = createSkyLight(scene, { sky: softened(mood.sky, 0.35).toArray(), horizon: softened(mood.sky, 0.35).toArray(), power: 0.85, axis: [-0.25 * mirror, 1, 0.55], reach: 5.5, mapSize: 768, distance: 14 });
+  scene.add(new THREE.HemisphereLight(color(mood.sky), color(mood.ground), 0.4));
+  lamp('#fff6ea', 0.75, -3.2, 1.2, 8);
+
+  const glow = color(layer.rimLightColor || mood.glow);
+  lamp(glow, 1.9, -6, 4.2, -6);
+  lamp(layer.rimLight2Color ? color(layer.rimLight2Color) : glow, 1.5, 6.5, 2.4, -6);
+  return { movers: [moveSky, createSoftSun(key, mood.sunSize ?? 0.09)], exposure: mood.exposure };
 }
 
 /**
- * Draws any 3D subject (character, creature) on `canvas`: 4-point studio lighting, sticker outline, glow or shadow.
+ * Draws any 3D subject (character, creature) on `canvas`: light of the world behind it, optional outline and glow.
  * `build(layer)` returns a group whose `userData.face` is the mesh of its face; `defaults` fill missing props.
- * `raw` is a scratch canvas. Returns the bleed, i.e. how far the drawing exceeds the layer box.
+ * `raw` is a scratch canvas, `world` the backdrop layer that lights the subject, `draft` a quick version.
+ * Returns the bleed, i.e. how far the drawing exceeds the layer box.
  */
-export function renderSubjectLayer(canvas, raw, layer, build, defaults) {
+export function renderSubjectLayer(canvas, raw, layer, build, defaults, { world = null, draft = false } = {}) {
   const w = Math.max(64, Math.round(layer.width || defaults.width));
   const h = Math.max(64, Math.round(layer.height || defaults.height));
 
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(34, w / h, 0.1, 100);
-  const zoom = Math.max(0.5, Math.min(2.4, Number(layer.zoom ?? defaults.zoom)));
-  camera.position.set(0, 0.65, 12.2 / zoom);
-  camera.lookAt(0, 0.38, 0);
-
-  // 4-Point Studio Softbox Lighting (balanced for rich sculptural Roblox GFX shading)
-  scene.add(new THREE.HemisphereLight('#f8fafc', '#475569', 0.78));
-
-  const key = new THREE.DirectionalLight('#fff8ec', 1.6);
-  key.position.set(5.2, 7.6, 6.8);
-  key.castShadow = true;
-  key.shadow.mapSize.set(1024, 1024);
-  key.shadow.camera.near = 1;
-  key.shadow.camera.far = 28;
-  const d = 5.2;
-  key.shadow.camera.left = -d;
-  key.shadow.camera.right = d;
-  key.shadow.camera.top = d;
-  key.shadow.camera.bottom = -d;
-  key.shadow.bias = -0.0012;
-  key.shadow.normalBias = 0.025;
-  scene.add(key);
-
-  const fill = new THREE.DirectionalLight('#dbeafe', 0.95);
-  fill.position.set(-5.0, 0.4, 6.4);
-  scene.add(fill);
-
-  const rim1 = new THREE.PointLight(layer.rimLightColor || '#38e8ff', 40, 26, 1.35);
-  rim1.position.set(-4.8, 3.6, -3.4);
-  scene.add(rim1);
-
-  const rim2 = new THREE.PointLight(layer.rimLight2Color || '#facc15', 30, 26, 1.35);
-  rim2.position.set(4.8, 1.4, -3.0);
-  scene.add(rim2);
+  const camera = subjectCamera(layer, defaults.zoom);
+  if (world) {
+    scene.environment = worldEnvironment(world);
+    scene.environmentIntensity = 0.35;
+  }
+  const { movers, exposure } = lightSubject(scene, layer, world);
 
   const root = new THREE.Group();
   root.rotation.order = 'YXZ';
@@ -146,14 +165,14 @@ export function renderSubjectLayer(canvas, raw, layer, build, defaults) {
     width: full.width,
     height: full.height,
     maxDim: 2048,
-    toneMapping: 'neutral',
-    // Neutral has no built-in boost: this keeps saved "exposure" values at the same brightness
-    exposure: Number(layer.exposure ?? 1.06) * 0.8,
+    draft,
+    movers,
+    exposure: (Number(layer.exposure ?? 1.06) / 1.06) * exposure,
     bloomStrength: Number(layer.bloomStrength ?? 0.16),
     bloomScale: Math.min(1, h / 1000),
     bloomInside: true,
     envMode: 'studio',
-    envIntensity: 0.65,
+    envIntensity: 0.45,
   });
   disposeSceneGraph(scene);
 

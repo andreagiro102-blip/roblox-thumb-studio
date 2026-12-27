@@ -20,7 +20,8 @@ import { EffectComposer } from 'three/examples/jsm/postprocessing/EffectComposer
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
-import { WorldScenePass } from './WorldScenePass.js';
+import { FullScreenQuad, Pass } from 'three/examples/jsm/postprocessing/Pass.js';
+import { AccumulationPass } from './AccumulationPass.js';
 import { bloomBlur } from '../../../shared/layerBleed.js';
 
 const CINEMATIC_POST_SHADER = {
@@ -80,6 +81,77 @@ const CINEMATIC_POST_SHADER = {
   `,
 };
 
+const QUAD_VERTEX = 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }';
+
+/** First step of the world pipeline: the averaged render, handed to bloom and grading. */
+class AccumulatedScenePass extends Pass {
+  constructor(width, height) {
+    super();
+    this.accumulation = new AccumulationPass(width, height);
+    this.quad = new FullScreenQuad(new THREE.ShaderMaterial({
+      uniforms: { tColor: { value: null } },
+      vertexShader: QUAD_VERTEX,
+      fragmentShader: 'uniform sampler2D tColor; varying vec2 vUv; void main() { gl_FragColor = vec4(texture2D(tColor, vUv).rgb, 1.0); }',
+      depthTest: false,
+      depthWrite: false,
+    }));
+    this.scene = null;
+    this.camera = null;
+    this.options = {};
+  }
+
+  render(renderer, writeBuffer) {
+    this.quad.material.uniforms.tColor.value = this.accumulation.render(renderer, this.scene, this.camera, this.options);
+    renderer.setRenderTarget(this.renderToScreen ? null : writeBuffer);
+    this.quad.render(renderer);
+  }
+
+  dispose() {
+    this.accumulation.dispose();
+    this.quad.material.dispose();
+    this.quad.dispose();
+  }
+}
+
+/** Tone curve and gamma of a subject on a transparent background. Same curve as the worlds: they must match. */
+const SUBJECT_FINISH = {
+  uniforms: { tColor: { value: null }, uExposure: { value: 1 } },
+  vertexShader: QUAD_VERTEX,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tColor;
+    uniform float uExposure;
+    varying vec2 vUv;
+    // Khronos PBR neutral: keeps the colours the user picked, rolls off only the highlights
+    vec3 neutral(vec3 c) {
+      float x = min(c.r, min(c.g, c.b));
+      float offset = x < 0.08 ? x - 6.25 * x * x : 0.04;
+      c -= offset;
+      float peak = max(c.r, max(c.g, c.b));
+      if (peak < 0.76) return c;
+      float d = 0.24;
+      float newPeak = 1.0 - d * d / (peak + d - 0.76);
+      c *= newPeak / peak;
+      float g = 1.0 - 1.0 / (0.15 * (peak - newPeak) + 1.0);
+      return mix(c, vec3(newPeak), g);
+    }
+    void main() {
+      vec4 t = texture2D(tColor, vUv);
+      if (t.a < 0.002) { gl_FragColor = vec4(0.0); return; }
+      vec3 c = clamp(neutral(t.rgb / t.a * uExposure), 0.0, 1.0);
+      c = mix(c * 12.92, 1.055 * pow(max(c, vec3(0.0031308)), vec3(1.0 / 2.4)) - 0.055, step(0.0031308, c));
+      float a = min(t.a, 1.0);
+      gl_FragColor = vec4(c * a, a);
+    }
+  `,
+  depthTest: false,
+  depthWrite: false,
+};
+
+/** Passes averaged for a picture. Without a graphics card each one costs a hundred times more. */
+const SAMPLES = { world: 40, subject: 32 };
+const SOFTWARE_SAMPLES = { world: 20, subject: 18 };
+const DRAFT_SAMPLES = { world: 6, subject: 5 };
+
 /**
  * Builds a rich multi-softbox studio environment scene for glossy clearcoat reflections
  * (much cleaner highlights on Roblox plastic & metallic edges than plain grey rooms).
@@ -126,6 +198,10 @@ class SharedWebGLStudio {
     this.studioEnvRT = null;
     this.composer = null;
     this.worldPass = null;
+    this.subjectPass = null;
+    this.subjectSize = '';
+    this.subjectQuad = null;
+    this.software = false;
     this.bloomPass = null;
     this.postPass = null;
     this.outputPass = null;
@@ -149,17 +225,22 @@ class SharedWebGLStudio {
 
       this.renderer = new THREE.WebGLRenderer({
         canvas: this.canvas,
-        antialias: true,
+        // The average of the passes does the antialiasing
+        antialias: false,
         alpha: true,
         preserveDrawingBuffer: true,
         powerPreference: 'high-performance',
       });
       this.renderer.setPixelRatio(1);
       this.renderer.shadowMap.enabled = true;
-      this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      this.renderer.shadowMap.type = THREE.PCFShadowMap;
       this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
       this.renderer.toneMappingExposure = 1.25;
       this.renderer.outputColorSpace = THREE.SRGBColorSpace;
+
+      const gl = this.renderer.getContext();
+      const info = gl.getExtension('WEBGL_debug_renderer_info');
+      this.software = /swiftshader|llvmpipe|software|basic render/i.test(String(info ? gl.getParameter(info.UNMASKED_RENDERER_WEBGL) : ''));
 
       this.canvas.addEventListener(
         'webglcontextlost',
@@ -208,6 +289,11 @@ class SharedWebGLStudio {
     return { renderer: this.renderer, w, h };
   }
 
+  /** How many passes to average. `draft` is for a picture that will be redrawn in a moment. */
+  samples(kind, draft) {
+    return (draft ? DRAFT_SAMPLES : this.software ? SOFTWARE_SAMPLES : SAMPLES)[kind];
+  }
+
   /** Post-processing buffers, only for worlds: characters and props never pay for them. */
   ensureComposer(w, h) {
     if (this.composer && this.composerSize === `${w}x${h}`) return;
@@ -219,7 +305,7 @@ class SharedWebGLStudio {
       depthBuffer: false,
     });
     this.composer = new EffectComposer(this.renderer, rt);
-    this.worldPass = new WorldScenePass(w, h);
+    this.worldPass = new AccumulatedScenePass(w, h);
     this.bloomPass = new UnrealBloomPass(new THREE.Vector2(w, h), 0.48, 0.55, 0.82);
     this.postPass = new ShaderPass(CINEMATIC_POST_SHADER);
     this.outputPass = new OutputPass();
@@ -241,6 +327,18 @@ class SharedWebGLStudio {
   getEnvironment(mode = 'studio') {
     if (!this.renderer) this.ensureInitialized(512, 512);
     return mode === 'room' ? this.roomEnvRT?.texture : this.studioEnvRT?.texture;
+  }
+
+  /** What a subject standing at `position` sees around itself: its fill light and its reflections. */
+  captureEnvironment(scene, position) {
+    this.ensureInitialized(512, 512);
+    const toneMapping = this.renderer.toneMapping;
+    this.renderer.toneMapping = THREE.NoToneMapping;
+    const pmrem = new THREE.PMREMGenerator(this.renderer);
+    const target = pmrem.fromScene(scene, 0.03, 0.4, 150, { size: 128, position });
+    pmrem.dispose();
+    this.renderer.toneMapping = toneMapping;
+    return target;
   }
 
   /**
@@ -272,7 +370,7 @@ class SharedWebGLStudio {
     this.ensureComposer(renderW, renderH);
     this.worldPass.scene = scene;
     this.worldPass.camera = camera;
-    this.worldPass.configure({ blur: options.blur ?? 0, blurRange: options.blurRange, ao: options.ao ?? 1 });
+    this.worldPass.options = { samples: this.samples('world', options.draft), movers: options.movers, lens: options.lens };
     this.bloomPass.enabled = (options.bloomStrength ?? 0.45) > 0.01;
     this.bloomPass.strength = Math.max(0, Math.min(2.2, Number(options.bloomStrength ?? 0.48)));
     this.bloomPass.radius = Math.max(0.1, Math.min(1.2, Number(options.bloomRadius ?? 0.58)));
@@ -324,15 +422,19 @@ class SharedWebGLStudio {
     }
 
     scene.background = null;
+    if (!this.subjectPass || this.subjectSize !== `${renderW}x${renderH}`) {
+      this.subjectPass?.dispose();
+      this.subjectPass = new AccumulationPass(renderW, renderH);
+      this.subjectSize = `${renderW}x${renderH}`;
+    }
+    this.subjectQuad ||= new FullScreenQuad(new THREE.ShaderMaterial(SUBJECT_FINISH));
+    const u = this.subjectQuad.material.uniforms;
+    u.tColor.value = this.subjectPass.render(renderer, scene, camera, { samples: this.samples('subject', options.draft), movers: options.movers, clearAlpha: 0 });
+    u.uExposure.value = Number(options.exposure ?? 1);
+    renderer.setRenderTarget(null);
     renderer.setClearColor(0x000000, 0);
-    renderer.toneMappingExposure = Number(options.exposure ?? 1.32);
-    // ACES bleaches saturated colours; 'neutral' keeps the skin and clothes the user picked
-    renderer.toneMapping = options.toneMapping === 'neutral' ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
-
-    // Pass 1: Clean alpha render of the subject
     renderer.clear();
-    renderer.render(scene, camera);
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.subjectQuad.render(renderer);
 
     if (targetCanvas.width !== targetW || targetCanvas.height !== targetH) {
       targetCanvas.width = targetW;
@@ -381,11 +483,16 @@ class SharedWebGLStudio {
   dispose() {
     try {
       this.disposeComposer();
+      this.subjectPass?.dispose();
+      this.subjectQuad?.material.dispose();
+      this.subjectQuad?.dispose();
       this.roomEnvRT?.dispose?.();
       this.studioEnvRT?.dispose?.();
       this.renderer?.dispose?.();
     } catch {}
     this.composer = null;
+    this.subjectPass = null;
+    this.subjectQuad = null;
     this.roomEnvRT = null;
     this.studioEnvRT = null;
     this.renderer = null;

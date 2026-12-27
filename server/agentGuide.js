@@ -2,6 +2,7 @@
 import {
   CHARACTER_EXPRESSIONS,
   CHARACTER_EYEWEAR,
+  CHARACTER_HAIR,
   CHARACTER_HATS,
   CHARACTER_OUTFITS,
   CHARACTER_POSE_PRESETS,
@@ -43,6 +44,8 @@ What works at the size players see it (about 300 px wide):
 - title of 2-3 words on two lines, 40-50% of the width, with a color that is not in the background
 - a badge only when it says something true. No fake numbers, prices or "FREE ROBUX"
 - hero and background in different colors
+- light, shadows and edges come from the world: leave strokeWidth and rimLightSize at 0, thick outlines look cheap
+- a pose that tells the action: running, reach (hand towards the viewer), hero-slash, flying-kick, power-up, victory-jump
 
 Units and rules:
 - Canvas pixels, origin top left. layers[0] is the back, the last one is the front. New layers find their own depth.
@@ -66,6 +69,7 @@ export function compactCatalog() {
     poses: named(CHARACTER_POSE_PRESETS),
     expressions: ids(CHARACTER_EXPRESSIONS),
     outfits: ids(CHARACTER_OUTFITS),
+    hair: ids(CHARACTER_HAIR),
     hats: ids(CHARACTER_HATS),
     eyewear: ids(CHARACTER_EYEWEAR),
     props: ids(CHARACTER_PROPS),

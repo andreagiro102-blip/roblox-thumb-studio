@@ -20,12 +20,12 @@ function findChrome() {
   ].find((file) => file && fs.existsSync(file));
 }
 
-const chrome = findChrome();
+export const chrome = findChrome();
 /** Value for the `skip` option of a test that needs the browser. */
 export const skipWithoutChrome = chrome ? false : 'Chrome not found, set CHROME_PATH';
 
-const TYPES = { '.js': 'text/javascript', '.html': 'text/html' };
-function serveRepo() {
+const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2' };
+export function serveRepo() {
   const server = http.createServer((req, res) => {
     const file = path.join(ROOT, decodeURIComponent(new URL(req.url, 'http://x').pathname));
     if (!file.startsWith(ROOT + path.sep) || !TYPES[path.extname(file)] || !fs.existsSync(file)) return res.writeHead(404).end();

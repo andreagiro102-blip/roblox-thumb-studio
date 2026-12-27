@@ -2,6 +2,7 @@ import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 're
 import { Check, RefreshCw, Save, Sparkles, X } from 'lucide-react';
 import { generateSceneVariations } from '../engine/sceneSchema';
 import { LayerRenderer } from '../engine/LayerRenderer';
+import { StageContext } from '../engine/StageContext.js';
 import { buildLiveGradeCssFilter } from '../engine/ColorGradingEngine';
 
 function MiniScenePreview({ scene, bridgeUrl }) {
@@ -43,6 +44,7 @@ function MiniScenePreview({ scene, bridgeUrl }) {
           pointerEvents: 'none',
         }}
       >
+        <StageContext.Provider value={scene}>
         {(scene.layers || []).map((layer) => {
           if (layer.visible === false) return null;
           return (
@@ -64,6 +66,7 @@ function MiniScenePreview({ scene, bridgeUrl }) {
             </div>
           );
         })}
+        </StageContext.Provider>
         {Number(scene.colorGrade?.vignette || 0) > 0.01 && (
           <div
             style={{

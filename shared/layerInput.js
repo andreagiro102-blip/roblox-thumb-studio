@@ -9,6 +9,7 @@ import {
   DEFAULT_RIG_JOINTS,
   CHARACTER_EXPRESSIONS,
   CHARACTER_EYEWEAR,
+  CHARACTER_HAIR,
   CHARACTER_HATS,
   CHARACTER_OUTFITS,
   CHARACTER_POSE_PRESETS,
@@ -35,6 +36,7 @@ const ENUMS = {
     expression: ids(CHARACTER_EXPRESSIONS),
     outfit: ids(CHARACTER_OUTFITS),
     hat: ids(CHARACTER_HATS),
+    hair: ids(CHARACTER_HAIR),
     eyewear: ids(CHARACTER_EYEWEAR),
     rightProp: ids(CHARACTER_PROPS),
     leftProp: ids(CHARACTER_PROPS),
@@ -70,7 +72,7 @@ const ALIASES = {
   model3d: { url: 'modelUrl', src: 'modelUrl', format: 'modelFormat', scale: 'zoom' },
   rig3d: {
     prop: 'rightProp', rightHand: 'rightProp', leftHand: 'leftProp', user: 'robloxUser', username: 'robloxUser', face: 'expression',
-    glasses: 'eyewear', accessory: 'hat', outlineColor: 'strokeColor', outlineWidth: 'strokeWidth', scale: 'zoom', shirt: 'shirtColor', pants: 'pantsColor',
+    glasses: 'eyewear', accessory: 'hat', outlineColor: 'strokeColor', outlineWidth: 'strokeWidth', scale: 'zoom', shirt: 'shirtColor', pants: 'pantsColor', hairStyle: 'hair', hairstyle: 'hair', eyes: 'eyeColor',
   },
   creature3d: { kind: 'creature', species: 'creature', color: 'bodyColor', primaryColor: 'bodyColor', secondaryColor: 'accentColor', scale: 'zoom', outlineColor: 'strokeColor', outlineWidth: 'strokeWidth' },
   world3d: { biome: 'world', theme: 'world', scene: 'world', timeOfDay: 'time', colors: 'palette', side: 'focus' },
@@ -221,6 +223,13 @@ export function cleanLayerProps(type, input = {}) {
   if (type === 'world3d' && props.palette !== undefined && !(Array.isArray(props.palette) && props.palette.every((c) => /^#[0-9a-f]{3,8}$/i.test(c)))) {
     delete props.palette;
     notes.push('palette must be a list of hex colors [sky, horizon, ground, blocks, light]: ignored.');
+  }
+  // Until version 8 hair was one of the hats
+  if (type === 'rig3d' && /^(hair|capelli)/i.test(String(props.hat || ''))) {
+    props.hair ??= closestOption(String(props.hat).replace(/^\w+[- ]?/, ''), ids(CHARACTER_HAIR)) || 'messy';
+    props.hat = 'none';
+    if (props.hatColor) props.hairColor ??= props.hatColor;
+    notes.push(`hair is not a hat: used hair "${props.hair}".`);
   }
   if (type === 'rig3d' && props.joints) props.joints = cleanJoints(props.joints, notes);
 

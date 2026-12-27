@@ -5,7 +5,7 @@ import { lightShaft } from './props.js';
 export const haunted = {
   indoor: true,
   nativeTime: 'night',
-  mood: { key: '#8fb4e8', keyPower: 0.75, keyFrom: [0.5, 1, 0.9], sky: '#5f86b8', ground: '#22303a', ambient: 0.95, fog: [18, 70, 0.85], mist: 0.22, disc: 0, discSize: 0.001, glowPower: 0.3, sun: [1, 0.04], skyHeight: 0.6, bloom: 0.45, saturation: 1.02, rimPower: 0.5, vignette: 0.42, blurRange: [24, 70], tilt: 0.05, bloomThreshold: 0.9 },
+  mood: { key: '#8fb4e8', keyPower: 1.0, keyFrom: [0.5, 1, 0.9], sky: '#6f9ac8', ground: '#2c4048', ambient: 1.7, fog: [18, 70, 0.85], mist: 0.22, disc: 0, discSize: 0.001, glowPower: 0.3, sun: [1, 0.04], skyHeight: 0.6, bloom: 0.45, saturation: 1.02, rimPower: 0.5, vignette: 0.26, blurRange: [24, 70], tilt: 0.05, bloomThreshold: 0.9 },
   build({ k, rng, pal, focus, title, aim, tanH, centered }) {
     const floor = pal[2];
     const wall = pal[3];

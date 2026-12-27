@@ -38,11 +38,15 @@ const BUILDERS = {
 
 export const CAMERA_Z = 10;
 
-export function buildWorld({ world = 'meadow', seed = 7, focus = 'right', palette = null, time = 'auto', aspect = 16 / 9 } = {}) {
+/** Colours and lights of a world, without building it. */
+export function worldMood({ world = 'meadow', palette = null, time = 'auto' } = {}) {
   const entry = WORLD_TYPES.find((w) => w.id === world) || WORLD_TYPES.find((w) => w.id === 'meadow');
-  const definition = BUILDERS[entry.id];
   const pal = entry.palette.map((c, i) => (/^#[0-9a-f]{6}$/i.test(palette?.[i] || '') ? palette[i] : c));
-  const mood = resolveMood(definition, pal, time);
+  return { entry, definition: BUILDERS[entry.id], pal, mood: resolveMood(BUILDERS[entry.id], pal, time) };
+}
+
+export function buildWorld({ world = 'meadow', seed = 7, focus = 'right', palette = null, time = 'auto', aspect = 16 / 9 } = {}) {
+  const { definition, pal, mood } = worldMood({ world, palette, time });
 
   // Narrow boxes open the lens a little, or the scenery would become a slit
   const fov = aspect >= 1.4 ? 38 : aspect >= 0.8 ? 38 + ((1.4 - aspect) / 0.6) * 8 : 46 + ((0.8 - aspect) / 0.24) * 12;
@@ -94,7 +98,7 @@ export function buildWorld({ world = 'meadow', seed = 7, focus = 'right', palett
 
   const scene = new THREE.Scene();
   scene.add(createSky());
-  applyMood(scene, mood, { focusNdc, tanH, seed: Number(seed) || 0 });
+  const movers = applyMood(scene, mood, { focusNdc, tanH, seed: Number(seed) || 0 });
   const lights = definition.build(context) || [];
   for (const [color, power, x, y, z, reach] of lights) {
     const lamp = new THREE.PointLight(new THREE.Color(color), power, reach ?? 30, 1.6);
@@ -102,5 +106,5 @@ export function buildWorld({ world = 'meadow', seed = 7, focus = 'right', palett
     scene.add(lamp);
   }
   scene.add(kit.toMeshes(worldMaterials()));
-  return { scene, camera, mood };
+  return { scene, camera, mood, movers, focusNdc };
 }

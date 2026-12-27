@@ -189,32 +189,31 @@ export function renderProVfxToCanvas(canvas, layer) {
 
   /* ---- 4. CINEMATIC EMBERS / VELOCITY SPARKS ---- */
   if (fx === 'embers') {
-    for (let i = 0; i < count; i++) {
+    // Sparks: many small ones, few near the lens, soft because out of focus
+    const k = w / 1920;
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < count * 2; i++) {
       const x = rand() * w;
-      const y = rand() * h;
-      const depth = rand(); // 0 = far/small, 1 = foreground/streaked bokeh
-      const len = (8 + depth * 38) * (w / 1400);
-      const thick = (2 + depth * 6.5) * (w / 1400);
-      const angle = -0.68 + (rand() - 0.5) * 0.65;
-      const col = rand() > 0.35 ? c1 : c2;
-
+      const y = h * (1 - Math.pow(rand(), 1.4));
+      const depth = Math.pow(rand(), 3.2);
+      const r = (2 + depth * 13) * k;
+      const col = rand() > 0.3 ? c1 : c2;
       ctx.save();
       ctx.translate(x, y);
-      ctx.rotate(angle);
-      ctx.globalAlpha = (0.3 + rand() * 0.7) * intensity;
-      ctx.shadowColor = col;
-      ctx.shadowBlur = 14 + depth * 22;
-      ctx.fillStyle = col;
-      ctx.beginPath();
-      ctx.ellipse(0, 0, len, thick, 0, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#ffffff';
-      ctx.beginPath();
-      ctx.ellipse(0, 0, len * 0.45, thick * 0.42, 0, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.rotate(-1.1 + (rand() - 0.5) * 0.8);
+      ctx.scale(1 + rand() * (depth > 0.35 ? 0.3 : 1.6), 1);
+      ctx.globalAlpha = Math.min(1, (depth > 0.35 ? 0.4 : 0.95) * (0.6 + rand() * 0.6) * (0.4 + intensity));
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r * 3);
+      g.addColorStop(0, depth > 0.35 ? col : '#fff3c8');
+      g.addColorStop(depth > 0.35 ? 0.3 : 0.16, col);
+      g.addColorStop(0.4, `${col}40`);
+      g.addColorStop(1, `${col}00`);
+      ctx.fillStyle = g;
+      ctx.fillRect(-r * 3, -r * 3, r * 6, r * 6);
       ctx.restore();
     }
+    ctx.restore();
     return;
   }
 
@@ -780,12 +779,12 @@ export function renderProVfxToCanvas(canvas, layer) {
 
   /* ---- 22. NEW! ANIME 4-POINT STAR SPARKLES ---- */
   if (fx === 'star-sparkles') {
-    const stars = Math.max(12, Math.min(90, count));
+    const stars = Math.max(8, Math.min(60, Math.round(count * 0.45)));
     ctx.save();
     for (let i = 0; i < stars; i++) {
       const sx = rand() * w;
       const sy = rand() * h;
-      const r = (12 + rand() * 44) * (w / 1600);
+      const r = (7 + Math.pow(rand(), 2.5) * 34) * (w / 1600);
       const col = i % 3 === 0 ? c2 : i % 2 === 0 ? c1 : '#ffffff';
       ctx.globalAlpha = (0.5 + rand() * 0.5) * intensity;
       ctx.fillStyle = col;
