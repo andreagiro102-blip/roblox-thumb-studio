@@ -27,8 +27,8 @@ const SKIN = { fair: '#f7cba6', tan: '#dd9c6b', brown: '#a9683f', dark: '#7a4628
 /** How the hero looks in each world. Clothes contrast with the scenery, or the character sinks into it. */
 const HERO_LOOKS = {
   volcano: { pose: 'running', expression: 'nervous', outfit: 'hoodie', hair: 'spiky', hairColor: '#ffd23f', eyeColor: '#1f9be0', skinColor: SKIN.fair, shirtColor: '#0f9bff', shirtAccent: '#ffffff', pantsColor: '#24346e', rimLightColor: '#ff8a2a' },
-  meadow: { pose: 'victory-jump', expression: 'excited', outfit: 'hoodie', hair: 'messy', hairColor: '#7a3d1d', hat: 'cap', hatColor: '#ff3d5e', eyeColor: '#38a838', skinColor: SKIN.fair, shirtColor: '#ff3d5e', shirtAccent: '#ffffff', pantsColor: '#2a57d8', rimLightColor: '#fff0b0' },
-  candy: { pose: 'victory-jump', expression: 'excited', outfit: 'hoodie', hair: 'ponytail', hairColor: '#ff7ac8', eyeColor: '#a04dff', skinColor: SKIN.fair, shirtColor: '#7a3dff', shirtAccent: '#ffe14d', pantsColor: '#3542a8', rimLightColor: '#ffffff' },
+  meadow: { pose: 'wave', expression: 'excited', outfit: 'hoodie', hair: 'messy', hairColor: '#7a3d1d', hat: 'cap', hatColor: '#ff3d5e', eyeColor: '#38a838', skinColor: SKIN.fair, shirtColor: '#ff3d5e', shirtAccent: '#ffffff', pantsColor: '#2a57d8', rimLightColor: '#fff0b0' },
+  candy: { pose: 'reach', expression: 'excited', outfit: 'hoodie', hair: 'ponytail', hairColor: '#ff7ac8', eyeColor: '#a04dff', skinColor: SKIN.fair, shirtColor: '#7a3dff', shirtAccent: '#ffe14d', pantsColor: '#3542a8', rimLightColor: '#ffffff' },
   'haunted-hall': { pose: 'running', expression: 'shocked', outfit: 'hoodie', hair: 'messy', hairColor: '#8a4a20', eyeColor: '#4aa3ff', rightProp: 'flashlight', skinColor: SKIN.fair, shirtColor: '#ff8a1f', shirtAccent: '#ffffff', pantsColor: '#2d5bd1', rimLightColor: '#7dffcf' },
   'city-night': { pose: 'reach', expression: 'cool', outfit: 'jacket', hair: 'spiky', hairColor: '#f4f6ff', eyewear: 'none', eyeColor: '#ff2f8e', skinColor: SKIN.tan, shirtColor: '#ff2f8e', shirtAccent: '#22e6ff', pantsColor: '#2b3270', rimLightColor: '#22e6ff' },
   jungle: { pose: 'hero-idle', expression: 'cool', outfit: 'jacket', hair: 'messy', hairColor: '#3b2218', eyeColor: '#59b33a', hat: 'cap', hatColor: '#e0982c', rightProp: 'pickaxe', skinColor: SKIN.brown, shirtColor: '#f0872a', shirtAccent: '#7a3f16', pantsColor: '#6b4a2f', rimLightColor: '#fff0a0' },
@@ -39,7 +39,7 @@ const HERO_LOOKS = {
   arena: { pose: 'hero-slash', expression: 'angry', outfit: 'armor', hair: 'spiky', hairColor: '#e8321f', eyeColor: '#ffb020', rightProp: 'sword', skinColor: SKIN.tan, shirtColor: '#3556d9', shirtAccent: '#ffd23c', pantsColor: '#2b3f94', rimLightColor: '#ffe27a' },
   factory: { pose: 'flex-rich', expression: 'excited', outfit: 'engineer', hair: 'messy', hairColor: '#5a3018', eyeColor: '#2f8fe0', hat: 'hard-hat', hatColor: '#ffc928', rightProp: 'cash-stack', skinColor: SKIN.brown, shirtColor: '#ff7a1f', shirtAccent: '#fff06a', pantsColor: '#2b4fae', rimLightColor: '#fff2b0' },
   'shop-street': { pose: 'flex-rich', expression: 'excited', outfit: 'apron', hair: 'messy', hairColor: '#5a2d16', eyeColor: '#3f9a3f', hat: 'chef-hat', hatColor: '#ffffff', rightProp: 'pizza', skinColor: SKIN.tan, shirtColor: '#e8322b', shirtAccent: '#ffffff', pantsColor: '#2f4aa8', rimLightColor: '#fff2b0' },
-  snow: { pose: 'victory-jump', expression: 'happy', outfit: 'hoodie', hair: 'long', hairColor: '#e2542a', eyeColor: '#1fa3c9', hat: 'headphones', skinColor: SKIN.fair, shirtColor: '#ff5a2b', shirtAccent: '#ffffff', pantsColor: '#2a4aa8', rimLightColor: '#ffffff' },
+  snow: { pose: 'wave', expression: 'happy', outfit: 'hoodie', hair: 'long', hairColor: '#e2542a', eyeColor: '#1fa3c9', hat: 'headphones', skinColor: SKIN.fair, shirtColor: '#ff5a2b', shirtAccent: '#ffffff', pantsColor: '#2a4aa8', rimLightColor: '#ffffff' },
   'sky-obby': { pose: 'victory-jump', expression: 'excited', outfit: 'hoodie', hair: 'messy', hairColor: '#ffcf4a', eyeColor: '#2f8fe0', skinColor: SKIN.brown, shirtColor: '#ff3d8b', shirtAccent: '#fff06a', pantsColor: '#3b46c8', rimLightColor: '#fff7c0' },
 };
 
@@ -48,10 +48,21 @@ const FONT_BY_WORLD = { 'haunted-hall': 'Creepster', 'city-night': 'Russo One', 
 
 /** Verbs win over the place: "escape the vault" is a chase, not a man showing off money. */
 const ACTIONS = [
+  { words: ['heist', 'steal', 'rob', 'robber', 'robbery', 'thief', 'ruba', 'rubi', 'rapina', 'ladro'], look: { pose: 'running', expression: 'smug', rightProp: 'cash-stack' } },
   { words: ['escape', 'run', 'runner', 'survive', 'survival', 'chase', 'scappa', 'scappi', 'fuggi', 'fuga', 'corri', 'sopravvivi', 'inseguito'], look: { pose: 'running', expression: 'nervous' } },
-  { words: ['fight', 'battle', 'war', 'combat', 'boss', 'raid', 'slash', 'pvp', 'combatti', 'combattimento', 'battaglia', 'lotta', 'guerra'], look: { pose: 'hero-slash', expression: 'angry' } },
+  { words: ['fight', 'fights', 'fighting', 'battles', 'battle', 'war', 'combat', 'boss', 'raid', 'slash', 'pvp', 'combatti', 'combattimento', 'battaglia', 'lotta', 'guerra'], look: { pose: 'hero-slash', expression: 'angry' } },
   { words: ['rich', 'money', 'tycoon', 'billionaire', 'ricco', 'soldi', 'miliardario'], look: { pose: 'flex-rich', expression: 'smug' } },
 ];
+/** What the hero is decides the clothes, whatever the place. */
+const COSTUMES = [
+  { words: ['pirate', 'pirates', 'pirata', 'pirati'], look: { outfit: 'jacket', hair: 'long', hairColor: '#6b2f16', hat: 'pirate-hat', hatColor: '#23233a', rightProp: 'sword', shirtColor: '#e0323c', shirtAccent: '#ffcf3a', pantsColor: '#2c3a78', pose: 'hero-slash', expression: 'smug' } },
+  { words: ['ninja', 'ninjas', 'samurai'], look: { outfit: 'armor', hat: 'ninja-mask', hatColor: '#26294a', eyeColor: '#ff3b3b', rightProp: 'katana', shirtColor: '#30397a', shirtAccent: '#ff3b3b', pantsColor: '#2a3268', pose: 'hero-slash', expression: 'angry' } },
+  { words: ['pizza', 'pizzeria', 'chef', 'restaurant', 'ristorante', 'cook', 'cooking', 'cucina'], look: { outfit: 'apron', hat: 'chef-hat', hatColor: '#ffffff', shirtAccent: '#ffffff' } },
+  { words: ['king', 'queen', 'kingdom', 're', 'regina', 'regno'], look: { hat: 'crown', hatColor: '#ffcf3a' } },
+];
+/** Other seeds change the pose too, when nothing in the brief asks for one. */
+const LIVELY = ['victory-jump', 'reach', 'wave', 'running'];
+const FIGHT = ACTIONS.find((a) => a.words.includes('fight'));
 const ARMED = new Set(['sword', 'katana', 'hammer']);
 const PET_WORDS = ['pet', 'pets', 'animal', 'animals', 'animali', 'animale', 'cuccioli'];
 
@@ -123,16 +134,16 @@ function composeIcon(scene, { chased }) {
   const hero = scene.layers.find((l) => l.id === 'hero');
   const pets = !chased && scene.layers.some((l) => l.id === 'creature-1');
   const tall = TALL_HATS.has(hero?.hat) || ARMED.has(hero?.rightProp);
-  const titleHeight = setTitle((lines) => (lines === 1 ? 0.65 : 0.93 - lines * 0.2));
+  const titleHeight = setTitle((lines) => (lines === 1 ? 0.68 : lines === 2 ? 0.52 : 0.47));
   if (pets) {
     // The friends look out from behind the title, one on each side
-    const floor = titleHeight ? 1.06 - titleHeight : 0.98;
-    set('hero', [0.2, 0.03, 0.6, 0.78]);
-    set('creature-1', [-0.01, floor - 0.4, 0.38, 0.4]);
-    set('creature-2', [0.61, floor - 0.38, 0.37, 0.38]);
+    const floor = titleHeight ? 1.16 - titleHeight : 0.98;
+    set('hero', [0.16, 0.0, 0.68, 0.9]);
+    set('creature-1', [-0.02, floor - 0.46, 0.44, 0.46]);
+    set('creature-2', [0.58, floor - 0.44, 0.42, 0.44]);
     scene.layers = scene.layers.filter((l) => l.id !== 'creature-3');
   } else {
-    set('hero', chased ? [0.37, 0.1, 0.59, 0.82] : tall ? [0.16, 0.1, 0.76, 0.88] : [0.12, 0.03, 0.76, 0.98]);
+    set('hero', chased ? [0.37, 0.1, 0.59, 0.82] : tall ? [0.08, 0.1, 0.9, 1.02] : [0.04, 0.02, 0.92, 1.15]);
     set('creature-1', [0.03, 0.04, 0.54, 0.7]);
   }
   const fade = scene.layers.find((l) => l.id === 'fade');
@@ -143,7 +154,7 @@ function composeIcon(scene, { chased }) {
 /** Phone shape: title across the top, characters filling the lower two thirds. */
 function composeVertical(scene, { chased }) {
   const { set, setTitle } = arranger(scene);
-  setTitle(() => 0.12);
+  setTitle(() => 0.115);
   const pets = !chased && scene.layers.some((l) => l.id === 'creature-1');
   set('hero', chased ? [0.22, 0.45, 0.78, 0.5] : pets ? [0.12, 0.33, 0.76, 0.5] : [0.12, 0.37, 0.86, 0.56]);
   if (chased) set('creature-1', [0, 0.33, 0.8, 0.45]);
@@ -167,9 +178,12 @@ function arranger(scene) {
     const title = scene.layers.find((l) => l.id === 'title');
     if (!title) return 0;
     const lines = title.text.split('\n').map((l) => l.replace(/[[\]]/g, '').length);
-    const height = (((lines.length === 1 ? 0.28 : lines.length * 0.2) + 0.04) * W) / H;
-    set('title', [0.04, top(lines.length), 0.92, height], {
+    const height = ((lines.length === 1 ? 0.3 : lines.length === 2 ? 0.46 : 0.52) * W) / H;
+    set('title', [0, top(lines.length), 1, height], {
       align: 'center',
+      strokeWidth: Math.round(W * 0.024),
+      extrudeDepth: Math.round(W * 0.016),
+      letterSpacing: Math.round(W * 0.003),
       fontSize: Math.round(Math.min((W * 0.92) / (Math.max(...lines) * 0.47), (H * height) / (lines.length * 0.95))),
     });
     return height;
@@ -215,7 +229,11 @@ export function directCover(input = {}) {
   const picked = pickCreatures(spec, brief, worldId, notes);
   const creatures = picked.filter((id, i) => !looms(id) || picked.findIndex(looms) === i);
   if (creatures.length < picked.length) notes.push(`Only one big creature fits behind the hero: kept "${creatures.find(looms)}". Add others with add_layer.`);
-  const chased = creatures.some((id) => CREATURE_TYPES.find((c) => c.id === id).scary || id === 'golem');
+  // An animal alone in a fight is the enemy, not a pet
+  const hostile = creatures.length === 1 && !hasWord(brief, PET_WORDS) && hasWord(brief, FIGHT.words);
+  // A raised blade needs room between the two faces
+  const fighting = hasWord(brief, FIGHT.words);
+  const chased = hostile || creatures.some(looms);
 
   const scene = createEmptyScene(W, H, spec.name || spec.title || 'Copertina Roblox');
   scene.background = { type: 'gradient', color: world.palette[0], gradient: `linear-gradient(180deg, ${world.palette[0]} 0%, ${world.palette[1]} 100%)` };
@@ -257,8 +275,8 @@ export function directCover(input = {}) {
   // Companions and pursuers. A pursuer looms behind the hero, pets stand in front of it
   creatures.forEach((id, i) => {
     const kind = CREATURE_TYPES.find((c) => c.id === id);
-    const looming = kind.scary || id === 'golem';
-    const box = looming ? [0.35, 0.02, 0.48, 0.98] : [[0.385, 0.52, 0.27, 0.5], [0.765, 0.53, 0.26, 0.49], [0.245, 0.7, 0.17, 0.31]][i];
+    const looming = hostile || looms(id);
+    const box = looming ? [fighting ? 0.3 : 0.35, 0.02, 0.48, 0.98] : [[0.385, 0.52, 0.27, 0.5], [0.765, 0.53, 0.26, 0.49], [0.245, 0.7, 0.17, 0.31]][i];
     add('creature3d', {
       id: `creature-${i + 1}`,
       name: `Creatura · ${kind.label}`,
@@ -268,6 +286,7 @@ export function directCover(input = {}) {
       yaw: (looming || i === 1 ? -0.3 : 0.35) * (mirror ? -1 : 1),
       rimLightColor: looming ? kind.accent : HERO_LOOKS[worldId].rimLightColor,
       lens: looming ? 0.6 : 0.25,
+      ...(hostile ? { expression: 'angry' } : {}),
     });
   });
 
@@ -277,7 +296,10 @@ export function directCover(input = {}) {
   } else if (spec.hero !== false) {
     const look = { ...HERO_LOOKS[worldId] };
     const action = ACTIONS.find((a) => hasWord(brief, a.words));
+    const costume = COSTUMES.find((c) => hasWord(brief, c.words));
+    if (costume) Object.assign(look, costume.look);
     if (action) Object.assign(look, action.look);
+    else if (LIVELY.includes(look.pose) && seed !== 7) look.pose = LIVELY[Math.abs(seed) % LIVELY.length];
     // First the caller's words, with their aliases, then the gaps: the other way round the defaults would win
     const asked = cleanLayerProps('rig3d', spec.hero || {});
     notes.push(...asked.notes);
@@ -286,7 +308,7 @@ export function directCover(input = {}) {
     // A raised weapon needs a pose that swings it, and a slash needs a weapon
     if (look.pose === 'hero-slash' && !ARMED.has(look.rightProp) && !asked.props.rightProp) look.rightProp = 'sword';
     if (ARMED.has(look.rightProp)) look.propColor ??= '#e4efff';
-    if (look.pose === 'running' && !asked.props.rightProp && ['cash-stack', 'pizza', 'pickaxe'].includes(look.rightProp)) look.rightProp = 'none';
+    if (look.pose === 'running' && !asked.props.rightProp && !action?.look.rightProp && ['cash-stack', 'pizza', 'pickaxe'].includes(look.rightProp)) look.rightProp = 'none';
     if (hasWord(brief, ['mine', 'mining', 'miner', 'miners', 'miniera', 'minatore', 'minatori']) && look.pose === 'hero-idle' && !asked.props.rightProp) look.rightProp = 'pickaxe';
     // Alone, the hero comes forward and leaves the picture at the knees: the face grows by a third.
     // With friends or a monster the whole figure stays in, standing on the same ground
@@ -321,7 +343,7 @@ export function directCover(input = {}) {
     const paint = spec.titleColor ? { ...cleanLayerProps('text', { color: spec.titleColor }).props, accentColor: '#ffffff' } : {};
     const lines = text.split('\n');
     const longest = Math.max(...lines.map((l) => l.replace(/[[\]]/g, '').length));
-    const maxW = chased ? 0.42 : handFull ? 0.48 : creatures.length ? 0.5 : 0.52;
+    const maxW = chased ? (fighting ? 0.37 : 0.42) : handFull ? 0.48 : creatures.length ? 0.5 : 0.52;
     const top = spec.badge ? 0.19 : 0.09;
     const height = Math.min(0.68, lines.length * 0.28 + 0.08) - (spec.tagline ? 0.06 : 0);
     const { id: _id, name: _name, ...look } = style;
