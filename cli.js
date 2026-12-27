@@ -53,9 +53,10 @@ function printHelp() {
 
 A whole cover in one command:
   cover "VOLCANO ESCAPE" --concept "obby where you run from lava" [--world volcano] [--time sunset]
+  Leave out what the user did not ask for: the words of the concept choose it.
         [--pose running] [--expression shocked] [--hair spiky] [--hat cap] [--prop sword] [--creatures dragon,cat]
-        [--style lava-boss] [--title-color #38bdf8] [--creature-color #dc2626] [--badge "UPDATE"] [--format icon-1-1] [--user TanqR] [--left] [--seed 3]
-        [--background shot.png] [--json '{...}'] [--export file]
+        [--style lava-boss] [--badge "UPDATE"] [--format icon-1-1] [--left] [--seed 3] [--user TanqR]
+        [--title-color HEX] [--creature-color HEX] [--background shot.png] [--json '{...}'] [--export name]
 
 Orientation & Real Visual Bounds Audit:
   guide                                   Full agent manual, visualBounds rules, slots & live state

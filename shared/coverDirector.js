@@ -206,15 +206,17 @@ export function directCover(input = {}) {
     notes.push(`The title was cut at ${MAX_TITLE} characters: nobody can read a longer one on a cover.`);
   }
   const formats = PRESETS.map((p) => p.id);
-  const preset = PRESETS.find((p) => p.id === closestOption(spec.format || '', formats)) || PRESETS[0];
-  if (spec.format && preset.id !== spec.format) notes.push(`format "${spec.format}" does not exist: used "${preset.id}". Valid: ${formats.join(', ')}.`);
+  const shape = { '16x9': 'thumb-16-9', '16-9': 'thumb-16-9', '1x1': 'icon-1-1', '1-1': 'icon-1-1', '9x16': 'vertical-9-16', '9-16': 'vertical-9-16' }[String(spec.format || '').replace(':', 'x')];
+  const preset = PRESETS.find((p) => p.id === (shape || closestOption(spec.format || '', formats))) || PRESETS[0];
+  if (spec.format && !shape && preset.id !== spec.format) notes.push(`format "${spec.format}" does not exist: used "${preset.id}". Valid: ${formats.join(', ')}.`);
   // Always composed as a 16:9 cover: icon and vertical come from the same reflow the studio uses
   const W = 1920;
   const H = 1080;
   const brief = [spec.title, spec.concept, spec.tagline, spec.badge].filter(Boolean).join(' ');
 
   const worldIds = WORLD_TYPES.map((w) => w.id);
-  const askedWorld = spec.world ? closestOption(spec.world, worldIds) : '';
+  // "tropical" or "beach" are not names of worlds, but say well enough which one
+  const askedWorld = spec.world ? closestOption(spec.world, worldIds) || rankByKeywords(WORLD_TYPES, String(spec.world).slice(0, 60))[0] : '';
   if (spec.world && !askedWorld) notes.push(`world "${spec.world}" does not exist. Valid: ${worldIds.join(', ')}.`);
   const worldId = askedWorld || rankByKeywords(WORLD_TYPES, brief)[0] || 'sky-obby';
   const world = WORLD_TYPES.find((w) => w.id === worldId);
@@ -316,8 +318,8 @@ export function directCover(input = {}) {
     const box = chased ? [0.61, 0.17, 0.4, 0.86] : creatures.length ? [0.53, 0.02, 0.42, 0.96] : whole ? [0.5, 0.02, 0.5, 1.04] : [0.52, 0.06, 0.48, 1.2];
     // Tall hats and hair need air above the head, and a full hand room beside the title
     if (TALL_HATS.has(look.hat)) box[1] += chased ? 0.03 : 0.13;
-    else if (look.hair === 'spiky' && !chased) box[1] += 0.05;
-    if (whole && !chased) box[3] -= 0.06;
+    else if (look.hair === 'spiky' && !chased) box[1] += whole ? 0.1 : 0.06;
+    if (whole && !chased) box[3] -= look.hair === 'spiky' && look.hat === undefined ? 0.13 : 0.06;
     if (look.rightProp !== 'none' && look.rightProp && !chased) box[0] += 0.035;
     handFull = Boolean(look.rightProp && look.rightProp !== 'none');
     const hero = add('rig3d', { name: 'Protagonista', ...place(box, W, H, mirror), lens: LENS[look.pose] ?? 0.4, ...look, id: 'hero' });
