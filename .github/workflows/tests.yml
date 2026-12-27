@@ -25,4 +25,5 @@ jobs:
       - run: npm ci
       # Before the tests: some of them open the built studio in the Chrome of the runner
       - run: npm run build
-      - run: npm test
+      # One file at a time: the runners have no graphics card, and several browsers together starve each other
+      - run: node --test --test-concurrency=1

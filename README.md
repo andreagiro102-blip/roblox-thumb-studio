@@ -2,46 +2,29 @@
 
 # BloxThumb Studio
 
-**Copertine e icone per giochi Roblox: descrivi il gioco, il tuo agente AI le costruisce, tu ritocchi ogni pezzo.**
+**Scrivi il titolo del tuo gioco Roblox e una frase. Esce la copertina.**
 
 [![Test](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml)
 [![Versione](https://img.shields.io/badge/versione-9.0.0-00a8e8)](./package.json)
-[![Node](https://img.shields.io/badge/Node.js-20%2B-22c55e)](https://nodejs.org/)
+[![Licenza MIT](https://img.shields.io/badge/licenza-MIT-22c55e)](./LICENSE)
 
-[Prova l'editor nel browser](https://andreagiro102-blip.github.io/roblox-thumb-studio/) · [Installazione](#installazione) · [Per gli agenti](./AGENTS.md) · [English](./README.en.md)
+**[Provalo nel browser](https://andreagiro102-blip.github.io/roblox-thumb-studio/)** · [Installa](#installazione) · [Per gli agenti](./AGENTS.md) · [English](./README.en.md)
 
-![Nove copertine fatte con BloxThumb](docs/media/covers.jpg)
+[![Da un titolo e una frase alla copertina](docs/media/demo.webp)](docs/media/presentazione.mp4)
 
-**[Guarda il video (40 secondi)](docs/media/presentazione.mp4)**
+[Guarda il video completo, con la musica (41 secondi)](docs/media/presentazione.mp4)
 
 </div>
 
-Ogni copertina qui sopra nasce da **un titolo e una frase**, per esempio:
+- **La fai tu o il tuo agente AI.** Scrivi titolo e frase nell'editor, oppure chiedi la copertina ad Antigravity, Claude Code, Codex o Cursor.
+- **Ogni pezzo si ritocca.** Mondo, personaggio, creature e titolo restano livelli separati: cambi una posa o una parola senza rifare tutto.
+- **Niente immagini generate dall'AI.** Tutto quello che vedi qui è disegnato dal motore 3D del progetto. Gratis e con il codice aperto.
 
-```bash
-node cli.js cover "Volcano Escape" --concept "obby dove scappi dalla lava" --export volcano
-```
+## Nove giochi, nove frasi
 
-Senza terminale e senza agente è uguale: nella tela vuota dell'editor scrivi titolo e frase e premi **Crea**, anche nella [versione online](https://andreagiro102-blip.github.io/roblox-thumb-studio/).
+![Nove copertine fatte con BloxThumb](docs/media/covers.jpg)
 
-Mondi, personaggi, creature e scritte escono dal motore 3D del progetto: niente immagini AI, niente modelli scaricati. Restano livelli separati, quindi puoi cambiare posa, titolo o scenario senza rifare tutto.
-
-## Funziona anche con un modello piccolo?
-
-È la domanda da cui è nata la versione 9. Con la 8 un modello piccolo usava già bene lo strumento, ma le immagini erano brutte: omini gialli a mattoncini, bordi luminosi spessi, personaggi appiccicati sullo sfondo. Il limite era il motore di disegno, non il modello, quindi abbiamo rifatto il motore.
-
-Stesse richieste a **Claude Haiku 5.5**, prima con la 8.0 e poi con la 9.0, senza aiutarlo e senza ritoccare i risultati:
-
-![Stesso modello, stesse richieste: 8.0 a sinistra, 9.0 a destra](docs/media/small-model.jpg)
-
-Cosa è cambiato nel disegno:
-
-- **Il mondo illumina il personaggio**, e il personaggio lascia la sua ombra sul terreno. Prima erano due immagini sovrapposte.
-- **Ombre morbide, sfondo sfocato e bordi puliti**, perché ogni immagine è la media di decine di passaggi con luci e obiettivo leggermente spostati.
-- **Personaggio nuovo**: volto disegnato, capelli, vestiti con spessore, pose più dinamiche. Niente più bordo da adesivo.
-- **Titoli** con righe a tutta larghezza e un carattere adatto al mondo.
-
-È una prova piccola, un'immagine per richiesta: mostra la differenza, non è una statistica. Tutte e sei le richieste e i numeri: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
+Ognuna nasce da un titolo e una frase, senza ritocchi. *Dragon Raid*, per esempio, da «knights fighting a dragon»: il programma ha scelto da solo l'arena, l'armatura, la spada e il drago arrabbiato.
 
 ## Installazione
 
@@ -67,6 +50,12 @@ Poi scrivi all'agente, con parole tue:
 
 Se tieni aperto lo studio, vedi la copertina cambiare dal vivo. Se è chiuso, l'agente lo avvia da solo e disegna in un Chrome nascosto (serve Chrome, Edge o Chromium). Senza scheda grafica funziona lo stesso, ma una copertina può richiedere 20 secondi o più.
 
+## L'editor
+
+![L'editor di BloxThumb](docs/media/studio-ui.jpg)
+
+Puoi anche fare tutto a mano: trascina, ruota in 3D, incolla uno screenshot con `Ctrl+V`, scontornalo, apri i comandi con `Ctrl+K`, guarda come appare tra le altre copertine nella pagina di Roblox.
+
 ## Cosa c'è dentro
 
 - **15 mondi 3D** (vulcano, prato, caramelle, corridoio infestato, città al neon, giungla, isola, spazio, caveau, dojo, arena, fabbrica, negozi, neve, obby nel cielo), di giorno, al tramonto o di notte. Un numero diverso dà una disposizione diversa.
@@ -77,9 +66,15 @@ Se tieni aperto lo studio, vedi la copertina cambiare dal vivo. Se è chiuso, l'
 - **Tre formati**: copertina 1920×1080, icona 512×512, verticale 1080×1920.
 - **Controllo dei difetti**: personaggio di spalle, volto coperto, titolo troppo piccolo, scritte sovrapposte. 100 punti significano «nessun difetto noto», non «bella»: l'ultimo sguardo è il tuo.
 
-![L'editor](docs/media/studio-ui.jpg)
+## Basta anche un modello piccolo
 
-Puoi anche fare tutto a mano: trascina, ruota in 3D, incolla uno screenshot con `Ctrl+V`, scontornalo, apri i comandi con `Ctrl+K`, guarda come appare tra le altre copertine nella pagina di Roblox.
+Stesse richieste a **Claude Haiku 5.5**, con la versione 8 (a sinistra) e con la 9 (a destra), senza aiutarlo e senza ritoccare i risultati:
+
+![Stesso modello, stesse richieste: 8.0 a sinistra, 9.0 a destra](docs/media/small-model.jpg)
+
+Il modello usava bene lo strumento già prima: il limite era il disegno. Nella 9 il mondo illumina il personaggio e ne riceve l'ombra, lo sfondo è sfocato come in una foto, e volto, capelli, vestiti e titoli sono nuovi.
+
+È una prova piccola, un'immagine per richiesta: un esempio, non una statistica. Con Gemini Helium la 9 non è ancora stata provata. Richieste, tempi e limiti: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
 
 ## Per chi sviluppa agenti
 
