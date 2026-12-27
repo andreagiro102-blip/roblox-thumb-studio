@@ -53,7 +53,7 @@ function printHelp() {
 
 A whole cover in one command:
   cover "VOLCANO ESCAPE" --concept "obby where you run from lava" [--world volcano] [--time sunset]
-        [--pose running] [--expression shocked] [--hat cap] [--prop sword] [--creatures dragon,cat]
+        [--pose running] [--expression shocked] [--hair spiky] [--hat cap] [--prop sword] [--creatures dragon,cat]
         [--style lava-boss] [--title-color #38bdf8] [--creature-color #dc2626] [--badge "UPDATE"] [--format icon-1-1] [--user TanqR] [--left] [--seed 3]
         [--background shot.png] [--json '{...}'] [--export file]
 
@@ -107,7 +107,7 @@ async function main() {
   if (cmd === 'cover') {
     const given = (props) => Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined));
     const extra = flags.json ? JSON.parse(flags.json) : {};
-    const hero = given({ pose: flags.pose, expression: flags.expression, outfit: flags.outfit, hat: flags.hat, eyewear: flags.eyewear, rightProp: flags.prop });
+    const hero = given({ pose: flags.pose, expression: flags.expression, outfit: flags.outfit, hair: flags.hair, hat: flags.hat, eyewear: flags.eyewear, rightProp: flags.prop });
     const data = await api('/api/agent/cover', {
       method: 'POST',
       body: {
@@ -172,6 +172,7 @@ async function main() {
         joints: flags.joints ? JSON.parse(flags.joints) : undefined,
         expression: flags.expression || 'happy',
         outfit: flags.outfit || 'jacket',
+        hair: flags.hair || undefined,
         hat: flags.hat || 'none',
         eyewear: flags.eyewear || 'none',
         rightProp: flags.prop || flags['right-prop'] || 'none',
@@ -200,6 +201,7 @@ async function main() {
         reset: Boolean(flags.reset),
         expression: flags.expression || undefined,
         outfit: flags.outfit || undefined,
+        hair: flags.hair || undefined,
         hat: flags.hat || undefined,
         eyewear: flags.eyewear || undefined,
         rightProp: flags.prop || flags['right-prop'] || undefined,

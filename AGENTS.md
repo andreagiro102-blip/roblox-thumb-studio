@@ -6,7 +6,7 @@ Both start the studio by themselves if it is not running, and draw in a hidden C
 ## The short way
 
 1. `bloxthumb_create_cover { "title": "VOLCANO ESCAPE", "concept": "obby where you run from rising lava" }`
-   builds the whole cover and returns a picture. Everything else is optional: `world`, `time`, `hero { pose, expression, outfit, hat, rightProp, shirtColor, pantsColor }`, `creatures`, `creatureColor`, `textStyle`, `titleColor`, `badge`, `format`, `heroSide`, `robloxUser`, `backgroundImage`, `seed`.
+   builds the whole cover and returns a picture. Everything else is optional: `world`, `time`, `hero { pose, expression, outfit, hair, hat, rightProp, skinColor, hairColor, shirtColor, pantsColor }`, `creatures`, `creatureColor`, `textStyle`, `titleColor`, `badge`, `format`, `heroSide`, `robloxUser`, `backgroundImage`, `seed`.
 2. **Look at the picture.** Fix only what is wrong with `bloxthumb_update_layer`, `bloxthumb_pose_character` or `bloxthumb_batch_edit`. The layers are called `world`, `fade`, `fx-1`, `creature-1`, `hero`, `badge`, `title`, `tagline`.
 3. `bloxthumb_render_preview { "withGuides": false }`, look again. One or two rounds are enough.
 4. `bloxthumb_export_thumbnail`. For the icon, call `bloxthumb_set_format { "preset": "icon-1-1" }` first.
@@ -19,6 +19,8 @@ Players see it about 300 px wide, among many others.
 - One subject, large (75-100% of the height), face visible, opposite the title.
 - 2-3 words on two lines, 40-50% of the width.
 - Hero, background and title in different colors.
+- Light, shadows and bright edges on the hero come from the world. Leave `strokeWidth` and `rimLightSize` at 0: thick outlines and glows look cheap.
+- A pose that shows the action: `running`, `reach` (hand towards the viewer), `hero-slash`, `flying-kick`, `power-up`, `victory-jump`.
 - Do not draw backgrounds or characters as SVG in a `code` layer: they look flat next to the 3D ones.
 - Claim only what is true: no invented player counts, prices or free Robux.
 
@@ -68,4 +70,6 @@ The score starts at 100 and loses points for each known defect. **It does not sa
 - `shared/` is used by browser, server and tests: no DOM, no Node modules. Scene format and names: `sceneCore.js`, `worldCatalog.js`. Edits: `sceneOps.js`. Cleaning of wrong input: `layerInput.js`. Choices of a cover: `coverDirector.js`. Defects: `sceneAnalysis.js`.
 - `server/` is the local bridge: `agentRoutes.js` (HTTP), `mcp.js` + `mcpTools.js` (MCP), `headless.js` (hidden Chrome).
 - `src/engine/` draws: every layer type has one drawing function used both on screen and in exports.
-- `npm test` (about 10 s), `npm run build`. Tests use their own data folder and never touch your scenes.
+- 3D is an average of many passes with moving lights and lens (`AccumulationPass.js`): soft shadows, depth of field and clean edges come from there. The world lights the subjects (`characterCanvas.js`) and takes their shadows (`stage.js`). While something is dragged `renderQueue.js` shows a draft.
+- `node tests/browser/bench.mjs <folder> <briefs.json>` draws many covers at once: the quickest way to judge a change of look.
+- `npm test` (10 s, or 90 s without a graphics card), `npm run build`. Tests use their own data folder and never touch your scenes.
