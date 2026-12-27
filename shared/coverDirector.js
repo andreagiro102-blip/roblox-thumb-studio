@@ -278,7 +278,7 @@ export function directCover(input = {}) {
   creatures.forEach((id, i) => {
     const kind = CREATURE_TYPES.find((c) => c.id === id);
     const looming = hostile || looms(id);
-    const box = looming ? [fighting ? 0.3 : 0.35, 0.02, 0.48, 0.98] : [[0.385, 0.52, 0.27, 0.5], [0.765, 0.53, 0.26, 0.49], [0.245, 0.7, 0.17, 0.31]][i];
+    const box = looming ? [fighting ? 0.3 : 0.35, 0.085, 0.48, 0.93] : [[0.385, 0.52, 0.27, 0.5], [0.735, 0.53, 0.26, 0.49], [0.245, 0.7, 0.17, 0.31]][i];
     add('creature3d', {
       id: `creature-${i + 1}`,
       name: `Creatura · ${kind.label}`,
@@ -315,12 +315,15 @@ export function directCover(input = {}) {
     // Alone, the hero comes forward and leaves the picture at the knees: the face grows by a third.
     // With friends or a monster the whole figure stays in, standing on the same ground
     const whole = ['running', 'victory-jump', 'flying-kick'].includes(look.pose);
-    const box = chased ? [0.61, 0.17, 0.4, 0.86] : creatures.length ? [0.53, 0.02, 0.42, 0.96] : whole ? [0.5, 0.02, 0.5, 1.04] : [0.52, 0.06, 0.48, 1.2];
+    const box = chased ? [0.61, 0.17, 0.4, 0.86] : creatures.length ? [0.53, 0.02, 0.42, 0.96] : whole ? [0.5, 0.02, 0.5, 1.04] : [0.51, 0.1, 0.47, 1.16];
     // Tall hats and hair need air above the head, and a full hand room beside the title
-    if (TALL_HATS.has(look.hat)) box[1] += chased ? 0.03 : 0.13;
-    else if (look.hair === 'spiky' && !chased) box[1] += whole ? 0.1 : 0.06;
+    if (TALL_HATS.has(look.hat)) {
+      box[1] += chased ? 0.03 : 0.12;
+      if (look.hat === 'pirate-hat' && !chased) box.splice(1, 3, 0.24, 0.44, 1);
+    }
+    else if (look.hair === 'spiky' && !chased) box[1] += whole ? 0.15 : 0.11;
     if (whole && !chased) box[3] -= look.hair === 'spiky' && look.hat === undefined ? 0.13 : 0.06;
-    if (look.rightProp !== 'none' && look.rightProp && !chased) box[0] += 0.035;
+    if (look.rightProp !== 'none' && look.rightProp && !chased) box[0] += ARMED.has(look.rightProp) ? 0.015 : 0.035;
     handFull = Boolean(look.rightProp && look.rightProp !== 'none');
     const hero = add('rig3d', { name: 'Protagonista', ...place(box, W, H, mirror), lens: LENS[look.pose] ?? 0.4, ...look, id: 'hero' });
     // Pets stand in front of the hero, a pursuer behind

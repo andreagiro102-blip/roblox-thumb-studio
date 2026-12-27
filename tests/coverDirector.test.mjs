@@ -117,3 +117,30 @@ test('two pursuers never share the same place', () => {
   assert.deepEqual(choices.creatures, ['ghost']);
   assert.match(notes.join(), /Only one big creature/);
 });
+
+test('the brief dresses the hero, whatever the place', () => {
+  const { choices } = directCover({ title: 'Sky Pirates', concept: 'pirates jumping between clouds' });
+  assert.equal(choices.world, 'sky-obby');
+  assert.equal(choices.hero.hat, 'pirate-hat');
+  assert.equal(directCover({ title: 'Neon Heist', concept: 'rob the bank in the neon city' }).choices.world, 'city-night');
+});
+
+test('an animal in a fight is an enemy, in a pet game it is a friend', () => {
+  const enemy = byId(directCover({ title: 'Dragon Raid', concept: 'knights fighting a dragon' }).scene, 'creature-1');
+  const friend = byId(directCover({ title: 'Pet World', concept: 'collect a pet dragon' }).scene, 'creature-1');
+  assert.equal(enemy.expression, 'angry');
+  assert.ok(enemy.height > friend.height * 1.5);
+});
+
+test('formats and places are understood by their common names', () => {
+  const { scene, choices, notes } = directCover({ title: 'X', format: '1:1', world: 'tropical' });
+  assert.deepEqual([scene.width, choices.world, notes], [512, 'island', []]);
+});
+
+test('no outline or glow around the subjects of a new cover', () => {
+  for (const { id } of WORLD_TYPES) {
+    for (const l of directCover({ title: 'A B', concept: 'pets', world: id }).scene.layers.filter((l) => /3d$/.test(l.type) && l.type !== 'world3d')) {
+      assert.deepEqual([l.strokeWidth, l.rimLightSize], [0, 0], `${id} ${l.id}`);
+    }
+  }
+});
