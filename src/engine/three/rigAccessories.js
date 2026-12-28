@@ -126,7 +126,11 @@ export const HATS = {
 
   'straw-hat'(g, { mat, color }) {
     const add = sculptor(g);
-    const straw = mat(color, { roughness: 0.8, clearcoat: 0 });
+    // Straw is straw-coloured whatever the hat colour, which goes to the ribbon
+    const { h, s } = new THREE.Color(color).getHSL({});
+    const strawy = s < 0.12 || (h > 0.07 && h < 0.19);
+    const base = strawy && s >= 0.12 ? color : '#f2c14e';
+    const straw = mat(base, { roughness: 0.8, clearcoat: 0 });
     straw.side = THREE.DoubleSide;
     const brim = lathe([[0.5, 0.36], [0.8, 0.35], [1.02, 0.3], [1.04, 0.34], [1.02, 0.38], [0.8, 0.43], [0.58, 0.46]], 44);
     const p = brim.attributes.position;
@@ -138,21 +142,22 @@ export const HATS = {
     add(brim, straw);
     add(lathe([[0.62, 0.36], [0.6, 0.7], [0.5, 0.88], [0.3, 0.93], [0.001, 0.9]], 36), straw);
     // Woven rings and a red ribbon
-    const dark = mat(new THREE.Color(color).multiplyScalar(0.72), { roughness: 0.85, clearcoat: 0 });
+    const dark = mat(new THREE.Color(base).multiplyScalar(0.72), { roughness: 0.85, clearcoat: 0 });
     for (const [r, y] of [[0.74, 0.445], [0.9, 0.42]]) add(new THREE.TorusGeometry(r, 0.018, 6, 40), dark, [0, y, 0], [Math.PI / 2, 0, 0]);
-    add(new THREE.CylinderGeometry(0.625, 0.64, 0.17, 32), mat('#d8362c', { roughness: 0.6 }), [0, 0.52, 0]);
+    add(new THREE.CylinderGeometry(0.625, 0.64, 0.17, 32), mat(strawy ? '#d8362c' : color, { roughness: 0.6 }), [0, 0.52, 0]);
   },
 
   'police-cap'(g, { box, mat }) {
     const add = sculptor(g);
-    const cloth = mat('#24356e', { roughness: 0.6, clearcoat: 0.1 });
-    const gold = mat('#ffcf4a', { roughness: 0.2, metalness: 0.75, clearcoat: 0.7 });
+    const cloth = mat('#2f56c4', { roughness: 0.5, clearcoat: 0.25 });
+    // Little metal: at night a mirror has nothing bright to show and the badge would turn brown
+    const gold = mat('#ffcf4a', { roughness: 0.3, metalness: 0.2, clearcoat: 0.8, emissive: '#ffb020', emissiveIntensity: 0.18 });
     add(lathe([[0.6, 0.28], [0.64, 0.3], [0.65, 0.5], [0.86, 0.68], [0.84, 0.78], [0.5, 0.86], [0.001, 0.88]], 40), cloth);
-    add(new THREE.CylinderGeometry(0.66, 0.65, 0.17, 32), mat('#10162e', { roughness: 0.4 }), [0, 0.38, 0]);
+    add(new THREE.CylinderGeometry(0.66, 0.65, 0.17, 32), mat('#1a2650', { roughness: 0.4 }), [0, 0.38, 0]);
     add(new THREE.TorusGeometry(0.66, 0.035, 8, 36), gold, [0, 0.47, 0], [Math.PI / 2, 0, 0]);
     add(new THREE.CylinderGeometry(0.72, 0.78, 0.07, 32, 1, false, -Math.PI * 0.36, Math.PI * 0.72), mat('#0d1020', { roughness: 0.12, clearcoat: 1 }), [0, 0.3, 0.16], [0.2, 0, 0]);
-    const star = Array.from({ length: 10 }, (_, i) => [Math.sin((i * Math.PI) / 5) * (i % 2 ? 0.1 : 0.22), Math.cos((i * Math.PI) / 5) * (i % 2 ? 0.1 : 0.22)]);
-    add(extrude(star, 0.05, 0.02), gold, [0, 0.64, 0.8], [-0.35, 0, 0]);
+    const star = Array.from({ length: 10 }, (_, i) => [Math.sin((i * Math.PI) / 5) * (i % 2 ? 0.115 : 0.23), Math.cos((i * Math.PI) / 5) * (i % 2 ? 0.115 : 0.23)]);
+    add(extrude(star, 0.05, 0.02), gold, [0, 0.66, 0.86], [0.12, 0, 0]);
     void box;
   },
 
@@ -162,19 +167,23 @@ export const HATS = {
     shell.side = THREE.DoubleSide;
     const trim = mat(accent, { roughness: 0.2, clearcoat: 0.8 });
     const dark = mat('#14161f', { roughness: 0.35 });
-    // Round shell, open in front from the brow to the chin
-    add(new THREE.SphereGeometry(0.76, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.42).scale(1, 1.02, 1.04), shell, [0, 0.12, 0]);
-    add(lathe([[0.76, -0.12], [0.775, 0.1], [0.745, 0.33]], 40), shell).geometry = new THREE.LatheGeometry([V(0.62, -0.5), V(0.72, -0.34), V(0.77, 0), V(0.755, 0.34)], 40, Math.PI * 0.32, Math.PI * 1.36);
-    add(new THREE.TorusGeometry(0.7, 0.1, 12, 30, Math.PI * 0.72), shell, [0, -0.5, 0.05], [Math.PI / 2, 0, Math.PI * 0.14]);
-    add(box(0.34, 0.12, 1.1, 0.05, 0.04), trim, [0, 0.87, 0]);
+    // Full-face shell: dome, sides open in front, chin bar below the mouth
+    add(new THREE.SphereGeometry(0.78, 40, 18, 0, Math.PI * 2, 0, Math.PI * 0.42), shell, [0, 0.12, 0]);
+    add(new THREE.LatheGeometry([V(0.64, -0.62), V(0.75, -0.52), V(0.785, -0.1), V(0.785, 0.12), V(0.757, 0.32)], 40, Math.PI * 0.3, Math.PI * 1.4), shell);
+    add(lathe([[0.64, -0.64], [0.76, -0.6], [0.8, -0.5], [0.78, -0.4], [0.7, -0.38]], 44), shell);
+    // Stripes that follow the dome from the brow to the nape
+    const stripe = (r, middle, half) => new THREE.SphereGeometry(r, 36, 4, Math.PI * 0.62, Math.PI * 0.88, Math.PI / 2 + middle - half, half * 2).rotateZ(Math.PI / 2);
+    add(stripe(0.795, 0, 0.17), trim, [0, 0.12, 0]);
     for (const s of [-1, 1]) {
-      add(new THREE.CylinderGeometry(0.15, 0.15, 0.09, 20), trim, [s * 0.77, 0.12, 0.05], [0, 0, Math.PI / 2]);
-      add(box(0.1, 0.12, 0.9, 0.03, 0.02), trim, [s * 0.42, 0.78, 0], [0, 0, -s * 0.5]);
+      add(stripe(0.79, s * 0.34, 0.05), trim, [0, 0.12, 0]);
+      add(new THREE.CylinderGeometry(0.17, 0.17, 0.09, 20), trim, [s * 0.8, 0.16, 0.05], [0, 0, Math.PI / 2]);
     }
     // Visor pushed up on the brow
-    const visor = add(new THREE.SphereGeometry(0.81, 34, 10, -Math.PI * 0.86, Math.PI * 0.72, Math.PI * 0.2, Math.PI * 0.15), mat('#5fd0ff', { roughness: 0.05, metalness: 0.4, clearcoat: 1 }), [0, 0.14, 0.02]);
-    visor.material.side = THREE.DoubleSide;
-    add(new THREE.TorusGeometry(0.745, 0.035, 8, 30, Math.PI * 0.74), dark, [0, 0.35, 0.02], [Math.PI / 2, 0, Math.PI * 0.13]);
+    const visor = mat('#5fd0ff', { roughness: 0.05, metalness: 0.4, clearcoat: 1 });
+    visor.side = THREE.DoubleSide;
+    add(new THREE.SphereGeometry(0.83, 34, 10, Math.PI * 0.14, Math.PI * 0.72, Math.PI * 0.25, Math.PI * 0.14), visor, [0, 0.12, 0.02]);
+    add(new THREE.TorusGeometry(0.765, 0.04, 8, 30, Math.PI * 0.74), dark, [0, 0.35, 0.02], [Math.PI / 2, 0, Math.PI * 0.13]);
+    void box;
   },
 };
 
@@ -346,33 +355,40 @@ export const PROPS = {
     const add = sculptor(g);
     const turn = [Math.PI / 2, 0, 0];
     add(new THREE.CylinderGeometry(0.1, 0.12, 0.95, 14), mat('#c98a4b', { roughness: 0.7 }), [0, 0, 0], turn);
-    add(new THREE.CylinderGeometry(0.035, 0.085, 3.0, 12), mat(color, { roughness: 0.3, clearcoat: 0.6 }), [0, 0, 1.9], turn);
-    add(new THREE.CylinderGeometry(0.24, 0.24, 0.24, 20), mat(accent, { roughness: 0.25, metalness: 0.4 }), [0, -0.26, 0.42], [0, 0, Math.PI / 2]);
-    add(box(0.34, 0.08, 0.08, 0.03, 0.02), mat('#262c3d'), [0.24, -0.26, 0.42]);
-    for (const z of [1.1, 1.9, 2.7, 3.35]) add(new THREE.TorusGeometry(0.08, 0.02, 8, 16), mat('#e9eef6', { metalness: 0.7, roughness: 0.2 }), [0, -0.12, z]);
+    add(new THREE.CylinderGeometry(0.055, 0.11, 3.0, 12), mat(color, { roughness: 0.3, clearcoat: 0.6 }), [0, 0, 1.9], turn);
+    add(new THREE.CylinderGeometry(0.24, 0.24, 0.24, 20), mat(accent, { roughness: 0.25, metalness: 0.4 }), [0, -0.3, 0.74], [0, 0, Math.PI / 2]);
+    add(box(0.42, 0.1, 0.1, 0.03, 0.02), mat('#262c3d'), [0.28, -0.3, 0.74]);
+    // Float hooked at the tip: without it a rod is just a stick
+    add(new THREE.SphereGeometry(0.17, 18, 12), mat('#ff3b3b', { roughness: 0.2, clearcoat: 0.8 }), [0, -0.12, 3.42]);
+    add(new THREE.CylinderGeometry(0.175, 0.175, 0.09, 18), mat('#ffffff', { roughness: 0.2, clearcoat: 0.8 }), [0, -0.12, 3.42], turn);
+    for (const z of [1.3, 2.1, 2.85]) add(new THREE.TorusGeometry(0.1, 0.03, 8, 16), mat('#e9eef6', { metalness: 0.7, roughness: 0.2 }), [0, -0.12, z]);
     g.rotation.z = Math.PI / 4;
-    g.userData.longProp = { tip: 3.4 };
+    g.userData.longProp = { tip: 3.55 };
   },
 
   fish(g, { mat }) {
-    // Caught by the tail, head away from the hand
-    const add = sculptor(g);
+    // Caught by the tail, head away from the hand. Built with the back on +Y, then laid on its side:
+    // held props show their Y face to the viewer (clearHeadFromProps)
+    const side = new THREE.Group();
+    side.rotation.z = Math.PI / 2;
+    g.add(side);
+    const add = sculptor(side);
     const body = mat('#ff8a1f', { roughness: 0.22, clearcoat: 0.9 });
     const band = mat('#ffffff', { roughness: 0.25, clearcoat: 0.8 });
     const fin = mat('#ffc53a', { roughness: 0.3, clearcoat: 0.6 });
-    const slab = (points, d, m, z = 0) => add(extrude(points.map(([along, up]) => [up, along]), d, 0.05), m, [z, 0, 0], [Math.PI / 2, 0, 0]);
+    const slab = (points, d, m, z = 0) => add(extrude(points.map(([along, up]) => [up, along]), d, 0.05).rotateZ(Math.PI / 2).rotateY(Math.PI / 2), m, [z, 0, 0]);
     add(new THREE.SphereGeometry(0.62, 28, 20).scale(0.5, 0.92, 1.35), body, [0, 0, 1.25]);
-    for (const z of [0.95, 1.5]) add(new THREE.CylinderGeometry(0.62, 0.62, 0.17, 28).scale(0.5, 1, 0.92).rotateX(Math.PI / 2), band, [0, 0, z]).scale.setScalar(z > 1.2 ? 0.97 : 0.95);
-    slab([[-0.05, 0], [-0.35, 0.62], [0.1, 0.5], [0.52, 0.16], [0.52, -0.16], [0.1, -0.5], [-0.35, -0.62]], 0.12, fin, -0.06);
-    slab([[0.85, 0.42], [0.72, 0.92], [1.35, 0.9], [1.6, 0.5]], 0.1, fin, -0.05);
-    slab([[1.0, -0.45], [0.85, -0.85], [1.3, -0.72], [1.4, -0.5]], 0.1, fin, -0.05);
+    for (const z of [0.95, 1.5]) add(new THREE.CylinderGeometry(0.62, 0.62, 0.17, 28).rotateX(Math.PI / 2).scale(0.55, 0.92, 1), band, [0, 0, z]).scale.setScalar(z > 1.2 ? 0.97 : 0.95);
+    slab([[-0.05, 0], [-0.35, 0.62], [0.1, 0.5], [0.52, 0.16], [0.52, -0.16], [0.1, -0.5], [-0.35, -0.62]], 0.12, fin);
+    slab([[0.85, 0.42], [0.72, 0.92], [1.35, 0.9], [1.6, 0.5]], 0.1, fin);
+    slab([[1.0, -0.45], [0.85, -0.85], [1.3, -0.72], [1.4, -0.5]], 0.1, fin);
     for (const s of [-1, 1]) {
-      add(new THREE.SphereGeometry(0.17, 18, 14), band, [s * 0.24, 0.16, 1.74]);
-      add(new THREE.SphereGeometry(0.1, 14, 10), mat('#0d0f18', { roughness: 0.1, clearcoat: 1 }), [s * 0.36, 0.17, 1.78]);
+      add(new THREE.SphereGeometry(0.21, 18, 14), band, [s * 0.2, 0.14, 1.64]);
+      add(new THREE.SphereGeometry(0.1, 14, 10), mat('#0d0f18', { roughness: 0.1, clearcoat: 1 }), [s * 0.34, 0.15, 1.68]);
     }
-    g.rotation.z = Math.PI / 2.4;
-    g.scale.setScalar(0.95);
-    g.userData.longProp = { tip: 2.1 };
+    g.rotation.z = Math.PI / 4;
+    g.scale.setScalar(0.96);
+    g.userData.longProp = { tip: 2.25 };
   },
 
   staff(g, { mat, color, accent }) {
@@ -383,11 +399,9 @@ export const PROPS = {
     const turn = [Math.PI / 2, 0, 0];
     add(new THREE.CylinderGeometry(0.1, 0.12, 2.9, 14), wood, [0, 0, 0.55], turn);
     for (const z of [-0.8, 0.4, 1.9]) add(new THREE.CylinderGeometry(0.15, 0.15, 0.12, 18), gold, [0, 0, z], turn);
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2;
-      add(new THREE.TorusGeometry(0.36, 0.055, 8, 18, Math.PI * 0.8), gold, [0, 0, 2.38], [Math.PI / 2, a, Math.PI * 0.1]);
-    }
-    add(new THREE.IcosahedronGeometry(0.33, 1), orb, [0, 0, 2.42]);
+    // Four prongs rise from the wood and close around the orb
+    for (let i = 0; i < 4; i++) add(new THREE.TorusGeometry(0.42, 0.065, 8, 18, Math.PI * 0.72).rotateZ(-Math.PI / 2).rotateX(Math.PI / 2), gold, [0, 0, 2.42], [0, 0, (i / 4) * Math.PI * 2 + 0.4]);
+    add(new THREE.IcosahedronGeometry(0.37, 2), orb, [0, 0, 2.42]);
     void accent;
     g.rotation.z = Math.PI / 4;
     g.userData.longProp = { tip: 2.7 };

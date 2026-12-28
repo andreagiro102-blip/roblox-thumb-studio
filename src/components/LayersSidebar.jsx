@@ -239,10 +239,10 @@ export function LayersSidebar({
             <button className="add-layer-btn" onClick={() => onAddLayer('rig3d')} title="Personaggio 3D Posabile con giunti e pose">
               <User size={13} /> Omino 3D
             </button>
-            <button className="add-layer-btn" onClick={() => onAddLayer('world3d')} title="Scenario 3D generato: vulcano, prato, città, spazio...">
+            <button className="add-layer-btn" onClick={() => onAddLayer('world3d')} title="Scenario 3D generato: vulcano, scuola di magia, stadio, fattoria...">
               <Mountain size={13} /> Mondo
             </button>
-            <button className="add-layer-btn" onClick={() => onAddLayer('creature3d')} title="Animale, mostro o boss 3D">
+            <button className="add-layer-btn" onClick={() => onAddLayer('creature3d')} title="Animale, dinosauro, mostro, auto o boss 3D">
               <PawPrint size={13} /> Creatura
             </button>
             <button className="add-layer-btn" onClick={() => onAddLayer('text')}>

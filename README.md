@@ -2,10 +2,10 @@
 
 # BloxThumb Studio
 
-**Scrivi il titolo del tuo gioco Roblox e una frase. Esce la copertina.**
+**Scrivi il titolo del tuo gioco Roblox e una frase. Esce la copertina: mondo, personaggio, nemici e titolo, già in posa.**
 
 [![Test](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml/badge.svg)](https://github.com/andreagiro102-blip/roblox-thumb-studio/actions/workflows/tests.yml)
-[![Versione](https://img.shields.io/badge/versione-9.0.0-00a8e8)](./package.json)
+[![Versione](https://img.shields.io/badge/versione-9.1.0-00a8e8)](./package.json)
 [![Licenza MIT](https://img.shields.io/badge/licenza-MIT-22c55e)](./LICENSE)
 
 **[Provalo nel browser](https://andreagiro102-blip.github.io/roblox-thumb-studio/)** · [Installa](#installazione) · [Per gli agenti](./AGENTS.md) · [English](./README.en.md)
@@ -20,11 +20,13 @@
 - **Ogni pezzo si ritocca.** Mondo, personaggio, creature e titolo restano livelli separati: cambi una posa o una parola senza rifare tutto.
 - **Niente immagini generate dall'AI.** Tutto quello che vedi qui è disegnato dal motore 3D del progetto. Gratis e con il codice aperto.
 
-## Nove giochi, nove frasi
+## Dodici giochi, dodici frasi
 
-![Nove copertine fatte con BloxThumb](docs/media/covers.jpg)
+![Dodici copertine fatte con BloxThumb](docs/media/covers.jpg)
 
-Ognuna nasce da un titolo e una frase, senza ritocchi. *Dragon Raid*, per esempio, da «knights fighting a dragon»: il programma ha scelto da solo l'arena, l'armatura, la spada e il drago arrabbiato.
+Ognuna nasce da un titolo e una frase, senza ritocchi. Da «escape from the prison without being caught by police», per esempio, il programma ha scelto da solo il carcere, la tuta arancione e la fuga.
+
+Riconosce i generi più giocati, in italiano e in inglese: obby, corse, calcio, zombie, fattoria, pesca, prigione, supereroi, moda, scuola di magia, anime, tycoon, animaletti, horror, dinosauri. Ogni genere ha il suo posto, il suo costume e i suoi nemici, e il personaggio cambia da un gioco all'altro.
 
 ## Installazione
 
@@ -58,9 +60,9 @@ Puoi anche fare tutto a mano: trascina, ruota in 3D, incolla uno screenshot con 
 
 ## Cosa c'è dentro
 
-- **15 mondi 3D** (vulcano, prato, caramelle, corridoio infestato, città al neon, giungla, isola, spazio, caveau, dojo, arena, fabbrica, negozi, neve, obby nel cielo), di giorno, al tramonto o di notte. Un numero diverso dà una disposizione diversa.
-- **10 creature** (gatto, cane, coniglio, drago, unicorno, slime, mostro, fantasma, robot, golem).
-- **Personaggio Roblox in 3D** con 15 pose, articolazioni libere, espressioni, 5 capigliature, vestiti, cappelli e oggetti in mano. Può prendere i colori da un utente Roblox.
+- **22 mondi 3D**, di giorno, al tramonto o di notte: vulcano, prato, caramelle, corridoio infestato, città al neon, giungla, isola, spazio, caveau, dojo, arena, fabbrica, negozi, neve, obby nel cielo, pista da corsa, stadio, passerella, fattoria, prigione, città in rovina, scuola di magia. Un numero diverso dà una disposizione diversa.
+- **14 creature**: gatto, cane, coniglio, drago, unicorno, slime, mostro, fantasma, robot, golem, zombie, dinosauro, squalo, auto da corsa.
+- **Personaggio Roblox in 3D** con 18 pose, articolazioni libere, espressioni, 5 capigliature, 14 completi (pilota, calciatore, contadino, carcerato, supereroe, abito da sera…), 12 cappelli e 18 oggetti in mano. Può prendere i colori da un utente Roblox.
 - **Scritte 3D** con 11 caratteri, curve e riempimenti (oro, lava, ghiaccio, neon…), più etichette, barre HUD, 22 effetti e 12 gradazioni di colore.
 - **Le tue immagini**: screenshot del gioco, PNG, modelli `.glb` e `.obj`, avatar e oggetti ufficiali Roblox. Uno screenshot vero come sfondo batte qualunque mondo generato.
 - **Tre formati**: copertina 1920×1080, icona 512×512, verticale 1080×1920.
@@ -68,13 +70,13 @@ Puoi anche fare tutto a mano: trascina, ruota in 3D, incolla uno screenshot con 
 
 ## Basta anche un modello piccolo
 
-Stesse richieste a **Claude Haiku 5.5**, con la versione 8 (a sinistra) e con la 9 (a destra), senza aiutarlo e senza ritoccare i risultati:
+Le stesse quattro richieste a **Claude Haiku 5.5**, con la versione 9.0 (a sinistra) e con la 9.1 (a destra), senza aiutarlo e senza ritoccare i risultati:
 
-![Stesso modello, stesse richieste: 8.0 a sinistra, 9.0 a destra](docs/media/small-model.jpg)
+![Stesso modello, stesse richieste: 9.0 a sinistra, 9.1 a destra](docs/media/small-model.jpg)
 
-Il modello usava bene lo strumento già prima: il limite era il disegno. Nella 9 il mondo illumina il personaggio e ne riceve l'ombra, lo sfondo è sfocato come in una foto, e volto, capelli, vestiti e titoli sono nuovi.
+Con la 9.0 il modello capiva la richiesta ma non trovava i pezzi: per la prigione doveva adattare una fabbrica, per gli zombie un mostro dipinto di verde. Ora il programma riconosce il genere dalla frase e mette da solo posto, costume e nemici: al modello resta da guardare e, se serve, correggere.
 
-È una prova piccola, un'immagine per richiesta: un esempio, non una statistica. Con Gemini Helium la 9 non è ancora stata provata. Richieste, tempi e limiti: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
+È una prova piccola, un'immagine per richiesta: un esempio, non una statistica. Richieste, comandi e limiti: [docs/prova-modello-piccolo.md](docs/prova-modello-piccolo.md).
 
 ## Per chi sviluppa agenti
 

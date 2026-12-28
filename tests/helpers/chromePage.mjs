@@ -12,6 +12,7 @@ function findChrome() {
   const windows = [process.env.PROGRAMFILES, process.env['PROGRAMFILES(X86)'], process.env.LOCALAPPDATA].filter(Boolean);
   return [
     process.env.CHROME_PATH,
+    process.env.BLOXTHUMB_CHROME,
     ...windows.map((dir) => path.join(dir, 'Google/Chrome/Application/chrome.exe')),
     '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
     '/usr/bin/google-chrome',
@@ -22,7 +23,7 @@ function findChrome() {
 
 export const chrome = findChrome();
 /** Value for the `skip` option of a test that needs the browser. */
-export const skipWithoutChrome = chrome ? false : 'Chrome not found, set CHROME_PATH';
+export const skipWithoutChrome = chrome ? false : 'Chrome not found, set CHROME_PATH or BLOXTHUMB_CHROME';
 
 const TYPES = { '.js': 'text/javascript', '.html': 'text/html', '.css': 'text/css', '.woff2': 'font/woff2' };
 export function serveRepo() {
@@ -40,9 +41,9 @@ export async function runPage(page) {
   const profile = fs.mkdtempSync(path.join(os.tmpdir(), 'bloxthumb-chrome-'));
   try {
     const url = `http://127.0.0.1:${server.address().port}/${page}`;
-    const args = ['--headless=new', '--no-first-run', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', `--user-data-dir=${profile}`, '--virtual-time-budget=60000', '--dump-dom', url];
+    const args = ['--headless=new', '--no-first-run', '--ignore-gpu-blocklist', '--enable-unsafe-swiftshader', `--user-data-dir=${profile}`, '--virtual-time-budget=60000', ...(process.env.BLOXTHUMB_NO_SANDBOX === '1' ? ['--no-sandbox'] : []), '--dump-dom', url];
     const html = await new Promise((resolve, reject) =>
-      execFile(chrome, args, { maxBuffer: 1e7, timeout: 100_000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
+      execFile(chrome, args, { maxBuffer: 1e7, timeout: 200_000 }, (error, stdout) => (error ? reject(error) : resolve(stdout)))
     );
     const text = html.match(/<pre id="out">([\s\S]*?)<\/pre>/)?.[1].replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
     if (!text?.startsWith('{')) throw new Error(`the page did not finish: ${text}`);

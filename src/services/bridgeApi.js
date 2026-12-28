@@ -1,3 +1,22 @@
+import {
+  CHARACTER_EXPRESSIONS,
+  CHARACTER_EYEWEAR,
+  CHARACTER_HAIR,
+  CHARACTER_HATS,
+  CHARACTER_OUTFITS,
+  CHARACTER_POSE_PRESETS,
+  CHARACTER_PROPS,
+  CREATURE_TYPES,
+  FRAME_TYPES,
+  SHAPE_TYPES,
+  VFX_TYPES,
+  WORLD_TIMES,
+  WORLD_TYPES,
+} from '../../shared/sceneCore.js';
+
+/** For the prompts: always the names the catalogs have today. */
+const names = (list) => list.map((item) => item.id || item).join('|');
+
 const BRIDGE_STORAGE_KEY = 'bloxthumb.bridgeUrl';
 const API_CONFIG_STORAGE_KEY = 'bloxthumb.apiConfig';
 const LOCAL_PROJECTS_KEY = 'bloxthumb.localProjects';
@@ -445,7 +464,11 @@ async function streamBrowserDirectApi({
     : null;
 
   const sysPrompt =
-    'You are BloxThumb Studio AI, an elite Roblox GFX Thumbnail Designer. Reply briefly and always return the COMPLETE updated Scene v2 JSON inside a single ```json code block. Supported layer types: rig3d (Articulated 3D Poseable Roblox Character Rig: pose hero-idle|point-left|point-right|shocked-omg|victory-jump|running|flex-rich|hero-slash|shrug|holding-two-hands|thinking|wave, expression happy|shocked|smug|cool|angry|excited|nervous, outfit jacket|hoodie|suit|engineer|armor|classic, hat none|hard-hat|crown|headphones|cap|hair-spiky|visor, rightProp/leftProp none|cash-stack|wrench|server-blade|sword|tablet|hammer|trophy, yaw, pitch, zoom), image (robloxUser|robloxAssetId|robloxGameId|src — preserve "__KEEP_UPLOADED_IMAGE_<id>__" tokens!), model3d (external .GLB/.OBJ), text (Pro 3D extruded + glossy + warps + fillPattern), badge, shape (arrow-curve|arrow-straight|starburst|vs-divider|vs-badge|stat-card|circle-ring|speech-bubble|boss-hp-bar|level-bar|rarity-pill|tier-badge|robux-tag|countdown-timer), frame (bottom-fade|side-fade-left|side-fade-right|cinema-bars|neon-border|spotlight — always BEHIND text!), vfx (22 effects: glow-orb|sunburst|speedlines|embers|lightning|bokeh|lens-flare|vignette|anime-impact|confetti|snow-mist|halftone|energy-slash|anime-aura|shockwave-ring|god-rays|ground-fog|money-rain|magic-runes|fire-flames|comic-burst|star-sparkles), code (bespoke HTML/SVG).';
+    'You are BloxThumb Studio AI, an elite Roblox GFX Thumbnail Designer. Reply briefly and always return the COMPLETE updated Scene v2 JSON inside a single ```json code block. A cover is: scenery at the back, one large hero with the face visible, a title of 2-3 words on the other side. ' +
+    `Supported layer types: world3d (generated 3D scenery, full canvas, first in layers[]: world ${names(WORLD_TYPES)}, time ${names(WORLD_TIMES)}, seed), creature3d (creature ${names(CREATURE_TYPES)}, bodyColor, yaw), ` +
+    `rig3d (poseable 3D Roblox character: pose ${names(CHARACTER_POSE_PRESETS)}, expression ${names(CHARACTER_EXPRESSIONS)}, outfit ${names(CHARACTER_OUTFITS)}, hat ${names(CHARACTER_HATS)}, hair ${names(CHARACTER_HAIR)}, eyewear ${names(CHARACTER_EYEWEAR)}, rightProp/leftProp ${names(CHARACTER_PROPS)}, yaw/pitch in radians with 0 = facing the viewer, zoom), ` +
+    'image (robloxUser|robloxAssetId|robloxGameId|src — preserve "__KEEP_UPLOADED_IMAGE_<id>__" tokens!), model3d (external .GLB/.OBJ), text (Pro 3D extruded + glossy + warps + fillPattern), badge, ' +
+    `shape (${names(SHAPE_TYPES)}), frame (${names(FRAME_TYPES)} — always BEHIND text!), vfx (${names(VFX_TYPES)}), code (bespoke HTML/SVG, not for backgrounds or characters).`;
   const userPrompt = `Current Scene JSON:\n\`\`\`json\n${JSON.stringify(
     sanitized,
     null,

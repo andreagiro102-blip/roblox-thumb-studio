@@ -72,6 +72,24 @@ const MISSING_IMAGE = {
   onImageErrorHandler: () => {},
 };
 
+/** One click fills the form: a game of each popular kind, to see what the studio can draw. */
+const COVER_IDEAS = [
+  { label: 'Magia', title: 'School of Magic', concept: 'impari incantesimi e pozioni in una scuola di maghi' },
+  { label: 'Zombie', title: 'Last Day', concept: 'sopravvivi all’apocalisse zombie' },
+  { label: 'Prigione', title: 'Prison Escape', concept: 'evadi dalla prigione senza farti vedere dalle guardie' },
+  { label: 'Calcio', title: 'Goal Legends', concept: 'segna il gol della vittoria nello stadio' },
+  { label: 'Moda', title: 'Dress to Win', concept: 'scegli il vestito e vinci la sfilata di moda' },
+  { label: 'Fattoria', title: 'Grow a Farm', concept: 'pianta semi e raccogli carote' },
+  { label: 'Corse', title: 'Turbo Race', concept: 'guida auto velocissime sulla pista' },
+  { label: 'Dinosauri', title: 'Dino Escape', concept: 'scappa dai dinosauri nella giungla' },
+];
+
+const fillCoverForm = ({ title, concept }) => (e) => {
+  const { elements } = e.currentTarget.form;
+  elements.namedItem('title').value = title;
+  elements.namedItem('concept').value = concept;
+};
+
 export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
   {
     scene,
@@ -1247,6 +1265,13 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
                 >
                   <input className="field-input" name="title" aria-label="Titolo del gioco" placeholder="Titolo del gioco" maxLength={80} required />
                   <input className="field-input" name="concept" aria-label="Di cosa parla il gioco" placeholder="Di cosa parla? Es. scappi da un mostro nella scuola" maxLength={300} />
+                  <div className="cover-ideas" role="group" aria-label="Idee da cui partire">
+                    {COVER_IDEAS.map((idea) => (
+                      <button key={idea.label} type="button" className="mini-chip" title={`${idea.title}: ${idea.concept}`} onClick={fillCoverForm(idea)}>
+                        {idea.label}
+                      </button>
+                    ))}
+                  </div>
                   <button className="btn btn-primary" type="submit">
                     <Sparkles size={13} /> Crea
                   </button>
@@ -1487,15 +1512,15 @@ export const InteractiveCanvas = forwardRef(function InteractiveCanvas(
 
       {/* Bottom Canvas Status Pill */}
       <div className="canvas-hud-bar">
-        <span>
+        <span className="hide-tight">
           <strong>
             {scene.width}×{scene.height}
           </strong>
         </span>
-        <span className="sep">·</span>
+        <span className="sep hide-tight">·</span>
         <span>{Math.round(scale * 100)}%</span>
-        <span className="sep">·</span>
-        <span title="Shift+clic: selezione multipla · Ctrl+V: incolla un'immagine · Spazio: sposta la vista">
+        <span className="sep hide-tight">·</span>
+        <span className="hide-tight" title="Shift+clic: selezione multipla · Ctrl+V: incolla un'immagine · Spazio: sposta la vista">
           {scene.layers.length} {scene.layers.length === 1 ? 'livello' : 'livelli'}
         </span>
         {viewControls && <span className="sep">|</span>}

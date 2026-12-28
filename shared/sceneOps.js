@@ -31,10 +31,33 @@ function findLayer(scene, id) {
   return index;
 }
 
-function slotBox(slot, scene) {
-  if (!slot) return null;
-  if (!SEMANTIC_SLOTS.includes(slot)) throw new Error(`Unknown slot "${slot}". Valid: ${SEMANTIC_SLOTS.join(', ')}`);
-  return resolveSlotBox(slot, scene.width, scene.height);
+const SLOT_FAMILY = { badge: ['badge', 'hud'], text: ['title', 'subtitle'], shape: ['callout', 'hud'], rig3d: ['hero', 'rival'], creature3d: ['prop'], model3d: ['prop'], image: ['hero', 'prop'] };
+
+/** The real slot for a short name: "top-right" on a badge is "badge-top-right". */
+function slotName(slot, type) {
+  if (!slot || SEMANTIC_SLOTS.includes(slot)) return slot;
+  const asked = String(slot).trim().toLowerCase().replace(/[\s_]+/g, '-');
+  const near = [asked, ...(SLOT_FAMILY[type] || []).map((family) => `${family}-${asked}`)].find((name) => SEMANTIC_SLOTS.includes(name));
+  if (!near) throw new Error(`Unknown slot "${slot}". Valid: ${SEMANTIC_SLOTS.join(', ')}`);
+  return near;
+}
+
+function slotBox(slot, scene, type) {
+  const name = slotName(slot, type);
+  return name ? resolveSlotBox(name, scene.width, scene.height) : null;
+}
+
+/** A badge as wide as its words, in the corner that was asked or else in the top corner away from the hero. */
+function badgeBox(text, slot, scene) {
+  const { width: W, height: H } = scene;
+  const hero = scene.layers.find((l) => l.type === 'rig3d' && l.visible !== false);
+  const heroOnLeft = hero && hero.x + hero.width / 2 < W / 2;
+  const name = slotName(slot, 'badge') || (heroOnLeft ? 'badge-top-right' : 'badge-top-left');
+  const box = resolveSlotBox(name, W, H);
+  if (!name.startsWith('badge-')) return box;
+  const width = Math.min(Math.round(box.width * 1.3), Math.round(box.height * (0.9 + Math.max(3, String(text || '').length) * 0.4)));
+  const shift = { 'badge-top-right': box.width - width, 'badge-top-center': (box.width - width) / 2 }[name] || 0;
+  return { ...box, x: Math.round(box.x + shift), width };
 }
 
 export function addLayer(scene, { type, slot, props = {}, index }) {
@@ -50,7 +73,7 @@ export function addLayer(scene, { type, slot, props = {}, index }) {
   }
   const created = createDefaultLayer(realType, {
     ...(FULL_CANVAS_TYPES.includes(realType) ? { x: 0, y: 0, width: scene.width, height: scene.height } : {}),
-    ...(slotBox(slot, scene) || {}),
+    ...((realType === 'badge' ? badgeBox(clean.text, slot, scene) : slotBox(slot, scene, realType)) || {}),
     ...clean,
   });
   if (Number.isFinite(index)) {
@@ -71,7 +94,20 @@ export function updateLayer(scene, id, patch = {}) {
   const index = findLayer(scene, id);
   const current = scene.layers[index];
   const { type: _type, id: _id, ...wanted } = patch;
+  // The grade belongs to the whole picture, but the background is where one looks for it
+  const grade = current.type === 'world3d' ? wanted.colorGrade ?? wanted.grade : null;
+  if (grade) {
+    delete wanted.colorGrade;
+    delete wanted.grade;
+  }
   const { props, notes } = cleanLayerProps(current.type, wanted);
+  if (grade) {
+    try {
+      notes.push(...setColorGrade(scene, typeof grade === 'object' ? { patch: grade } : { preset: grade }).notes, 'The color grade belongs to the whole scene: applied there.');
+    } catch (err) {
+      notes.push(`${err.message}. Ignored.`);
+    }
+  }
   const next = { ...current, ...props };
   if (props.shadow) next.shadow = { ...(current.shadow || {}), ...props.shadow };
   if (current.type === 'rig3d' && (props.pose || props.joints)) {
@@ -91,7 +127,7 @@ export function alignLayer(scene, id, { slot, align, relativeTo, relation, gap =
   if (align && !ALIGNMENTS.includes(align)) throw new Error(`Unknown align "${align}". Valid: ${ALIGNMENTS.join(', ')}`);
   if (Boolean(relativeTo) !== Boolean(relation)) throw new Error('relativeTo and relation go together.');
 
-  Object.assign(layer, slotBox(slot, scene) || {});
+  Object.assign(layer, slotBox(slot, scene, layer.type) || {});
   if (relativeTo) {
     const target = scene.layers[findLayer(scene, relativeTo)];
     const { x, y } = computeRelativeAlignment(layer, target, relation, gap, bounds);

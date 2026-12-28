@@ -545,7 +545,8 @@ const SPECIES = {
   },
 
   golem(root, m, c, expression) {
-    const stone = [0, 0.045, -0.035].map((d) => makePlasticMat(liftDarkColor(shade(c.body, d), 0.03), { roughness: 0.82, clearcoat: 0.04 }));
+    // Light enough to stand out from the dark caves where it lives
+    const stone = [0.07, 0.13, 0.03].map((d) => makePlasticMat(liftDarkColor(shade(c.body, d, -0.06), 0.075), { roughness: 0.82, clearcoat: 0.04 }));
     const hot = glowMat(c.accent, 1.15);
     const core = glowMat(shade(c.accent, 0.12), 1.35);
     let n = 0;
@@ -606,7 +607,7 @@ const SPECIES = {
     const rig = buildRobloxCharacterRig({
       pose: 'hero-idle',
       joints: { headYaw: 6, headPitch: 2, headRoll: -14, torsoPitch: 14, torsoYaw: -6, torsoRoll: 5, leftArmPitch: -84, leftArmRoll: 12, leftArmYaw: 0, leftElbowBend: 14, rightArmPitch: -70, rightArmRoll: -18, rightArmYaw: 0, rightElbowBend: 30, leftLegPitch: -20, leftKneeBend: 14, rightLegPitch: 18, rightKneeBend: 26 },
-      outfit: 'jacket', skinColor: c.body, shirtColor: '#5b4a78', shirtAccent: '#40345a', pantsColor: '#4b5468', shoeColor: '#2b2522',
+      outfit: 'jacket', skinColor: c.body, shirtColor: '#8a4fc0', shirtAccent: '#5a3490', pantsColor: '#5a6b8c', shoeColor: '#2b2522',
       expression: expression === 'happy' ? 'smug' : 'zombie', eyeColor: c.accent, hair: 'none',
     });
     rig.scale.setScalar(0.96);
@@ -689,42 +690,61 @@ const SPECIES = {
     const gum = makePlasticMat('#7d1026', { roughness: 0.4, clearcoat: 0.5 });
     const foam = makePlasticMat('#eafaff', { roughness: 0.4, clearcoat: 0.4 });
     const water = makePlasticMat('#2fb6ea', { roughness: 0.1, clearcoat: 1 });
+    // Darker than the sea, or it would melt into its own splash
+    const skin = makePlasticMat(shade(c.body, -0.12, 0.06), { roughness: 0.3, clearcoat: 0.6 });
+    const deep = makePlasticMat(shade(c.body, -0.22, 0.06), { roughness: 0.32, clearcoat: 0.5 });
+    const cruel = expression !== 'happy';
     const body = new THREE.Group();
     body.position.set(0, 0.1, -0.2);
-    body.rotation.x = -0.28;
+    body.rotation.x = -0.12;
     body.userData.isHead = true;
     root.add(body);
-    soft(body, m.body, [3.1, 4.3, 2.3], [0, -0.35, -0.5], { r: 0.85, taper: 0.86 });
-    soft(body, m.accent, [2.5, 2.6, 0.6], [0, -1.35, 0.62], { r: 0.28 });
-    // Snout over an open mouth with two rows of teeth
-    soft(body, m.body, [2.9, 1.25, 2.3], [0, 1.6, 0.35], { r: 0.5, taper: [0.72, 0.7] });
-    soft(body, m.body, [1.7, 0.7, 0.8], [0, 1.72, 1.35], { r: 0.3 });
-    const open = expression === 'happy' ? 1.05 : 1.45;
-    soft(body, gum, [2.25, open, 0.5], [0, 0.98 - open / 2, 0.82], { r: 0.2 });
-    soft(body, m.tongue, [1.1, 0.36, 0.3], [0, 1.1 - open, 1.02], { r: 0.13 });
-    for (let i = 0; i < 7; i++) block(body, m.white, [0.31, i % 2 ? 0.36 : 0.5, 0.2], [(i - 3) * 0.32, 0.88, 1.14 - Math.abs(i - 3) * 0.03], { rot: [Math.PI, 0, 0], taper: 0.1, bevel: 0.03 });
-    for (let i = 0; i < 6; i++) block(body, m.white, [0.29, i % 2 ? 0.42 : 0.32, 0.18], [(i - 2.5) * 0.34, 1.06 - open, 1.14 - Math.abs(i - 2.5) * 0.03], { taper: 0.1, bevel: 0.03 });
+    soft(body, skin, [3.3, 4.4, 2.6], [0, -0.55, -0.6], { r: 0.8, taper: 0.9 });
+    // Long pointed snout over the open mouth
+    soft(body, skin, [3.15, 1.35, 2.5], [0, 1.45, 0.3], { r: 0.5, taper: [0.74, 0.8] });
+    soft(body, skin, [2.3, 0.95, 1.5], [0, 1.5, 1.35], { r: 0.4, taper: [0.7, 0.8] });
+    for (const sx of [-1, 1]) soft(body, deep, [0.2, 0.14, 0.12], [sx * 0.42, 1.5, 2.06], { r: 0.05 });
+    const open = cruel ? 1.6 : 1.25;
+    const low = 0.95 - open;
+    soft(body, gum, [2.5, open + 0.3, 0.5], [0, 0.98 - open / 2, 0.62], { r: 0.2 });
+    // Lower jaw pushed forward: the pale part of the shark, and the only one
+    soft(body, m.accent, [2.65, 0.58, 1.5], [0, low - 0.27, 0.85], { r: 0.26, taper: [1.06, 1.08] });
+    soft(body, skin, [2.75, 1.6, 1.2], [0, low - 1.15, 0.45], { r: 0.4 });
+    soft(body, m.accent, [1.35, 1.4, 0.4], [0, low - 1.1, 0.95], { r: 0.18 });
+    soft(body, m.tongue, [1.2, 0.3, 0.9], [0, low + 0.06, 1.0], { r: 0.13 });
+    for (let i = 0; i < 7; i++) block(body, m.white, [0.34, i % 2 ? 0.46 : 0.64, 0.24], [(i - 3) * 0.33, i % 2 ? 0.74 : 0.66, 1.78 - Math.abs(i - 3) * 0.17], { rot: [Math.PI, 0, 0], taper: 0.08, bevel: 0.03 });
+    for (let i = 0; i < 6; i++) block(body, m.white, [0.34, i % 2 ? 0.52 : 0.4, 0.22], [(i - 2.5) * 0.4, low + 0.2, 1.46 - Math.abs(i - 2.5) * 0.07], { taper: 0.08, bevel: 0.03 });
     for (const sx of [-1, 1]) {
+      for (let i = 0; i < 2; i++) block(body, m.white, [0.22, 0.46, 0.32], [sx * 1.22, 0.74, 1.05 - i * 0.4], { rot: [Math.PI, 0, 0], taper: 0.08, bevel: 0.03 });
+      // Eyes on the front of the head, under a heavy brow
       const eye = new THREE.Group();
-      eye.position.set(sx * 1.08, 1.42, 1.02);
-      eye.rotation.y = sx * 0.55;
+      eye.position.set(sx * 1.06, 1.62, 1.42);
+      eye.rotation.y = sx * 0.4;
+      eye.scale.setScalar(0.88);
       body.add(eye);
-      addMesh(eye, new THREE.SphereGeometry(0.36, 24, 18).scale(1, 1, 0.6), m.white);
-      addMesh(eye, new THREE.SphereGeometry(0.21, 20, 14).scale(1, 1.1, 0.6), m.dark, [-sx * 0.05, -0.03, 0.14]);
-      addMesh(eye, new THREE.SphereGeometry(0.06, 10, 8), glowMat('#ffffff', 1.1), [0.05, 0.08, 0.27]);
-      soft(eye, m.shade, [0.95, 0.28, 0.5], [0, expression === 'happy' ? 0.42 : 0.26, 0.08], { r: 0.11, rot: [0, 0, expression === 'happy' ? 0 : sx * 0.42] });
-      for (let i = 0; i < 3; i++) soft(body, m.shade, [0.1, 0.8, 0.16], [sx * 1.52, -0.5, 0.35 - i * 0.32], { r: 0.04, rot: [0.2, 0, 0] });
-      plate(body, m.shade, [[0, 0.5], [1.75 * sx, -0.75], [1.35 * sx, -1.0], [0, -0.55]], 0.26, [sx * 1.35, -0.75, 0], [0, -sx * 0.4, 0], 0.1);
+      addMesh(eye, new THREE.SphereGeometry(0.42, 24, 18).scale(1, 1, 0.6), m.white);
+      addMesh(eye, new THREE.SphereGeometry(0.24, 20, 14).scale(1, 1.1, 0.6), m.dark, [-sx * 0.08, -0.05, 0.16]);
+      addMesh(eye, new THREE.SphereGeometry(0.075, 10, 8), glowMat('#ffffff', 1.1), [0.03, 0.05, 0.31]);
+      soft(eye, skin, [1.05, 1.0, 0.7], [0, 0.02, -0.3], { r: 0.28 });
+      soft(eye, deep, [1.05, 0.36, 0.66], [0, cruel ? 0.27 : 0.46, 0.06], { r: 0.14, rot: [0, 0, cruel ? sx * 0.34 : 0] });
+      for (let i = 0; i < 3; i++) soft(body, deep, [0.14, 1.0, 0.18], [sx * 1.62, -0.5, 0.35 - i * 0.36], { r: 0.05, rot: [0.2, 0, 0] });
+      plate(body, skin, [[0, 0.6], [1.0 * sx, 0.5], [2.0 * sx, -0.35], [1.75 * sx, -0.6], [0, -0.6]], 0.3, [sx * 1.35, -0.55, 0], [0, -sx * 0.3, sx * 0.12], 0.12);
     }
-    plate(body, m.shade, [[-0.9, 0], [0.7, 0], [-0.75, 1.7], [-1.1, 1.75]], 0.28, [0, 0.6, -1.75], [0, Math.PI / 2, 0], 0.1);
-    // Ring of water and spray
-    for (let i = 0; i < 14; i++) {
-      const a = (i / 14) * Math.PI * 2;
-      const s = 0.75 + ((i * 7) % 5) * 0.09;
-      soft(root, i % 3 ? foam : water, [s * 1.3, s * 1.1, s], [Math.sin(a) * 2.15, -2.25 + (i % 2) * 0.16, Math.cos(a) * 1.65], { r: s * 0.36 });
-      if (i % 2) soft(root, i % 4 === 1 ? water : foam, [0.3, 0.4, 0.3], [Math.sin(a) * 2.6, -1.35 + ((i * 3) % 4) * 0.28, Math.cos(a) * 1.8], { r: 0.13 });
+    // Back fin, turned a little so that it shows from the front too
+    plate(body, deep, [[-1.0, 0], [0.8, 0], [-0.35, 1.9], [-0.85, 2.15]], 0.32, [-0.1, 1.35, -0.95], [0, Math.PI / 2 - 0.65, 0], 0.12);
+    const sea = makePlasticMat('#1b8fdc', { roughness: 0.1, clearcoat: 1 });
+    // It carries its own sea: a disc of water, a crown of splashes, drops
+    soft(root, water, [6.2, 0.5, 5.0], [0, -2.55, 0.1], { r: 0.24 });
+    soft(root, foam, [5.2, 0.4, 4.1], [0, -2.3, 0.1], { r: 0.19 });
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const tall = 0.85 + ((i * 7) % 5) * 0.2;
+      const [px, pz] = [Math.sin(a), Math.cos(a)];
+      block(root, i % 3 === 1 ? foam : sea, [0.85, tall, 0.7], [px * 2.45, -2.3 + tall / 2, pz * 1.95 + 0.1], { rot: [pz * 0.38, 0, -px * 0.38], taper: 0.35, bevel: 0.14 });
+      const s = 0.62 + ((i * 5) % 4) * 0.1;
+      soft(root, foam, [s * 1.3, s, s], [Math.sin(a + 0.17) * 2.7, -2.18, Math.cos(a + 0.17) * 2.2 + 0.1], { r: s * 0.36 });
+      if (i % 2 && pz < 0.4) soft(root, i % 4 === 1 ? water : foam, [0.28, 0.34, 0.28], [px * 3.0, -0.95 + ((i * 3) % 4) * 0.3, pz * 2.2], { r: 0.12 });
     }
-    soft(root, water, [4.6, 0.6, 3.8], [0, -2.5, 0], { r: 0.28 });
     return facePlane(body, 2.6, 2.4, 1.36);
   },
 

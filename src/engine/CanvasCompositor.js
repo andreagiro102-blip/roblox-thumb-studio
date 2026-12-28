@@ -167,7 +167,7 @@ function drawBadgeNative(ctx, layer) {
     ctx.translate(-w * 0.5, -h * 0.5);
   }
 
-  const maxByH = Math.round((h - borderW * 2 - 14) * 0.62);
+  const maxByH = Math.round((h - borderW * 2) * 0.7);
   const badgeStack = `'${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;
   const fontSize = fitLabelFontSize(txt, Math.max(8, Math.min(layer.fontSize || 42, maxByH)), w - borderW * 2 - badgeTextPadding(layer), badgeStack);
   ctx.font = `900 ${fontSize}px '${layer.fontFamily || 'Lilita One'}', Impact, sans-serif`;

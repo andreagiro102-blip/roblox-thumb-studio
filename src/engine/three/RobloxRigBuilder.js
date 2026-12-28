@@ -525,7 +525,12 @@ export function buildRobloxCharacterRig(layer) {
   const propColor = layer.propColor || '#22c55e';
   const outfit = layer.outfit || 'jacket';
 
-  const skinMat = makePlasticMat(skinColor, { roughness: 0.5, clearcoat: 0.12 });
+  const skinMat = makePlasticMat(skinColor, { roughness: 0.46, clearcoat: 0.2 });
+  // Dark skin drinks the light of a night scene and would come out almost black: its own color, given back, keeps it as chosen
+  const skin = new THREE.Color(skinColor);
+  const light = 0.2126 * skin.r + 0.7152 * skin.g + 0.0722 * skin.b;
+  skinMat.emissive.copy(skin);
+  skinMat.emissiveIntensity = 0.75 * Math.max(0, 1 - light * 4) ** 1.5;
   const cloth = outfit === 'armor' ? (c) => makePlasticMat(c, { roughness: 0.4, clearcoat: 0.3 }) : makeClothMat;
   const shirtMat = cloth(liftDarkColor(shirtColor));
   const sleeveMat = ['classic', 'dress'].includes(outfit) ? skinMat : cloth(liftDarkColor(shirtColor));

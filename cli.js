@@ -9,7 +9,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { BRIDGE_URL, bridgeRequest } from './server/bridgeClient.js';
+import { compactCatalog } from './server/agentGuide.js';
 import { VERSION } from './server/paths.js';
+import { closestOption } from './shared/layerInput.js';
 
 const AGENT_NAME = process.env.BLOXTHUMB_AGENT_NAME || 'CLI Agent';
 
@@ -48,20 +50,58 @@ function printProjects({ projects }) {
   console.log(JSON.stringify(projects.map(({ previewDataUrl: _picture, ...info }) => info), null, 2));
 }
 
+const idsOf = (list) => (Array.isArray(list) ? list : Object.keys(list)).join(', ');
+
+/** Options of the commands that choose names. A misspelled one would be dropped in silence. */
+const LOOK_FLAGS = ['pose', 'expression', 'outfit', 'hair', 'hat', 'eyewear', 'prop'];
+const KNOWN_FLAGS = {
+  cover: [...LOOK_FLAGS, 'title', 'concept', 'world', 'time', 'creatures', 'creature-color', 'style', 'title-color', 'badge', 'tagline', 'format', 'user', 'left', 'seed', 'background', 'hero-image', 'json', 'export'],
+  character: [...LOOK_FLAGS, 'right-prop', 'left-prop', 'name', 'joints', 'user', 'slot', 'yaw', 'pitch', 'roll', 'zoom', 'json'],
+  pose: [...LOOK_FLAGS, 'right-prop', 'left-prop', 'joints', 'mirror', 'reset', 'yaw', 'pitch', 'roll', 'zoom'],
+};
+
+function checkFlags(cmd, flags) {
+  const known = KNOWN_FLAGS[cmd];
+  const wrong = known ? Object.keys(flags).filter((f) => !known.includes(f)) : [];
+  if (!wrong.length) return;
+  for (const flag of wrong) {
+    const near = closestOption(flag, known);
+    console.error(`"${cmd}" has no option --${flag}.${near ? ` Did you mean --${near}?` : ''}`);
+  }
+  console.error(`Valid: ${known.map((f) => `--${f}`).join(' ')}`);
+  process.exit(1);
+}
+
 function printHelp() {
+  const names = compactCatalog();
   console.log(`BloxThumb Studio CLI v${VERSION} (Bridge: ${BRIDGE_URL})
 
 A whole cover in one command:
   cover "VOLCANO ESCAPE" --concept "obby where you run from lava" [--world volcano] [--time sunset]
   Leave out what the user did not ask for: the words of the concept choose it.
-        [--pose running] [--expression shocked] [--hair spiky] [--hat cap] [--prop sword] [--creatures dragon,cat]
+        [--pose running] [--expression shocked] [--outfit armor] [--hair spiky] [--hat cap] [--prop sword] [--creatures dragon,cat]
         [--style lava-boss] [--badge "UPDATE"] [--format icon-1-1] [--left] [--seed 3] [--user TanqR]
         [--title-color HEX] [--creature-color HEX] [--background shot.png] [--json '{...}'] [--export name]
+  Then look (render --out look.png), fix (pose hero ..., layer patch title ...), and export.
+
+Names (a wrong one is corrected or ignored: read "notes" in the answer):
+  --world       ${idsOf(names.worlds)}
+  --time        ${idsOf(names.times)}
+  --creatures   ${idsOf(names.creatures)}
+  --pose        ${idsOf(names.poses)}
+  --expression  ${idsOf(names.expressions)}
+  --outfit      ${idsOf(names.outfits)}
+  --hat         ${idsOf(names.hats)}
+  --hair        ${idsOf(names.hair)}
+  --eyewear     ${idsOf(names.eyewear)}
+  --prop        ${idsOf(names.props)}
+  --style       ${idsOf(names.textStyles)}
+  --format      ${idsOf(names.formats)}
 
 Orientation & Real Visual Bounds Audit:
   guide                                   Full agent manual, visualBounds rules, slots & live state
   status                                  Bridge status, renderer connection, active scene & layout score
-  catalog                                 List fonts, 3D text styles, VFX, shapes, frames, color grades, character poses, Roblox UGC
+  catalog [kind]                          Every valid name in full, or only one kind: ${idsOf(names)}
   audit                                   Find layout defects (cut subject, hidden face, covered text...) + 16x9 ASCII map
   autofix                                 Auto-fix z-order, clipping & collisions using real visualBounds
 
@@ -104,6 +144,7 @@ async function main() {
     printHelp();
     return;
   }
+  checkFlags(cmd, flags);
 
   if (cmd === 'cover') {
     const given = (props) => Object.fromEntries(Object.entries(props).filter(([, v]) => v !== undefined));
@@ -152,6 +193,16 @@ async function main() {
     return;
   }
   if (cmd === 'catalog') {
+    if (sub) {
+      const names = compactCatalog();
+      const kind = Object.keys(names).includes(sub) ? sub : closestOption(sub, Object.keys(names));
+      if (!kind) {
+        console.error(`No "${sub}" in the catalog. Valid: ${idsOf(names)}`);
+        process.exit(1);
+      }
+      console.log(JSON.stringify(names[kind], null, 2));
+      return;
+    }
     console.log(JSON.stringify(await api('/api/agent/catalog'), null, 2));
     return;
   }
@@ -180,7 +231,10 @@ async function main() {
         leftProp: flags['left-prop'] || 'none',
         robloxUser: flags.user || '',
         slot: flags.slot || 'hero-right',
-        layerProps: flags.json ? JSON.parse(flags.json) : {},
+        layerProps: {
+          ...Object.fromEntries(['yaw', 'pitch', 'roll', 'zoom'].filter((k) => flags[k] !== undefined).map((k) => [k, Number(flags[k])])),
+          ...(flags.json ? JSON.parse(flags.json) : {}),
+        },
         agentName: AGENT_NAME,
       },
     });

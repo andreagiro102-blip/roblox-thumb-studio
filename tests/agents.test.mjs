@@ -55,6 +55,20 @@ test('MCP reports a wrong call as an error, not as a success', async () => {
   assert.equal((await tool('update_layer', { id: 'missing', patch: { x: 1 } })).isError, true);
 });
 
+test('a cover asked with wrong names is made anyway, and says which names are right', async () => {
+  const res = await tool('create_cover', { title: 'Lava Run', concept: 'run from lava', world: 'vulcano', hero: { outfit: 'armour', pose: 'qqqqqqqq' }, creatures: ['zzzzzzzz'] });
+  assert.equal(res.isError, false);
+  const { choices, notes } = JSON.parse(res.text);
+  assert.equal(choices.world, 'volcano');
+  assert.equal(choices.hero.outfit, 'armor');
+  assert.match(notes.join('\n'), /armour.*armor/);
+  assert.match(notes.join('\n'), /qqqqqqqq.*victory-jump/);
+  assert.match(notes.join('\n'), /zzzzzzzz.*zombie/);
+  const posed = JSON.parse((await tool('pose_character', { id: 'hero', hair: 'bob', hat: 'qqqqqqqq' })).text);
+  assert.match(posed.notes.join('\n'), /qqqqqqqq.*witch-hat/);
+  assert.equal((await bridge.call('GET', '/api/agent/scene')).data.scene.layers.find((l) => l.id === 'hero').hair, 'bob');
+});
+
 test('CLI and MCP share the same scene', async () => {
   assert.equal((await cli(['clear'])).code, 0);
   const add = await cli(['layer', 'add', '--json', JSON.stringify({ type: 'text', id: 'from-cli', text: 'HELLO' })]);

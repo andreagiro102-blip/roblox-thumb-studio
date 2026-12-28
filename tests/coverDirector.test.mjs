@@ -144,3 +144,75 @@ test('no outline or glow around the subjects of a new cover', () => {
     }
   }
 });
+
+test('a title without letters is no title, in every format', () => {
+  for (const title of ['[]', '[ ]', ' ', undefined]) {
+    for (const format of ['thumb-16-9', 'icon-1-1', 'vertical-9-16']) {
+      const { layers } = directCover({ title, concept: 'obby', format, badge: 'NEW' }).scene;
+      assert.ok(!layers.some((l) => l.id === 'title'), `${title} ${format}`);
+      for (const l of layers) assert.ok([l.x, l.y, l.width, l.height].every(Number.isFinite), `${title} ${format} ${l.id}`);
+    }
+  }
+});
+
+test('who aims holds something to aim with', () => {
+  const prop = (spec) => directCover({ title: 'A B', ...spec }).choices.hero.rightProp;
+  assert.equal(prop({ concept: 'zombie apocalypse', hero: { pose: 'aim' } }), 'blaster');
+  assert.equal(prop({ concept: 'x', hero: { pose: 'aim' } }), 'blaster');
+  assert.equal(prop({ concept: 'x', hero: { pose: 'aim', rightProp: 'flashlight' } }), 'flashlight');
+});
+
+test('goals and scores are about football only where football is played', () => {
+  const hero = (title, concept) => directCover({ title, concept }).choices.hero;
+  assert.notEqual(hero('Mega Factory', 'the goal is to build the biggest factory').rightProp, 'football');
+  assert.notEqual(hero('Sky Obby', 'high score obby').pose, 'power-kick');
+  assert.equal(hero('Stadium Stars', 'score a goal in the stadium').rightProp, 'football');
+});
+
+test('the pursuer or the vehicle leads the picture, wherever it is in the list', () => {
+  for (const format of ['thumb-16-9', 'icon-1-1', 'vertical-9-16']) {
+    for (const creatures of [['cat', 'monster'], ['dog', 'car']]) {
+      const { scene, choices } = directCover({ title: 'A B', concept: 'x', world: 'racetrack', format, creatures, creatureColor: '#dc2626' });
+      assert.equal(choices.creatures[0], creatures[1]);
+      const [lead, pet] = [byId(scene, 'creature-1'), byId(scene, 'creature-2')];
+      assert.notEqual(lead.bodyColor, '#dc2626');
+      if (!pet) continue;
+      assert.ok(lead.height > pet.height * 1.3, `${format} ${creatures}`);
+      assert.equal(pet.bodyColor, '#dc2626');
+    }
+  }
+});
+
+test('no shark or boss among the pets, unless asked by name', () => {
+  assert.deepEqual(directCover({ title: 'Pet World', concept: 'collect pets and fight the shark' }).choices.creatures, ['cat', 'dragon', 'bunny']);
+  assert.ok(!directCover({ title: 'Pet Simulator', concept: 'pet simulator with a boss raid' }).choices.creatures.includes('golem'));
+  assert.equal(directCover({ title: 'Pet World', concept: 'pets', creatures: ['cat', 'shark'] }).choices.creatures[0], 'shark');
+});
+
+test('clothes go with the pose and with each other', () => {
+  const hero = (title, concept, look) => directCover({ title, concept, hero: look }).choices.hero;
+  const princess = hero('Princess Escape', 'a princess runs and escapes from the castle');
+  assert.equal(princess.outfit, 'dress');
+  assert.ok(!['running', 'victory-jump', 'flying-kick', 'power-kick'].includes(princess.pose));
+  const fugitive = hero('Evasione', 'evadi e scappa dalla polizia', { outfit: 'prisoner' });
+  assert.notEqual(fugitive.hat, 'police-cap');
+  assert.equal(hero('Cop Life', 'be a police officer').hat, 'police-cap');
+});
+
+test('trades, chases and fights are dressed and armed as they should', () => {
+  const pick = (title, concept) => directCover({ title, concept }).choices;
+  assert.deepEqual(pick('Murder Mystery', 'find the killer').creatures, []);
+  assert.notEqual(pick('Anime Heroes', 'anime heroes fight').hero.outfit, 'superhero');
+  assert.equal(pick('Magic Princess', 'princess with magic').hero.outfit, 'dress');
+  assert.deepEqual([pick('Hospital Life', 'work as a doctor').hero.outfit, pick('Hospital Life', 'work as a doctor').hero.rightProp], ['jacket', 'none']);
+  assert.equal(pick('Pompieri', 'sei un pompiere').hero.hat, 'hard-hat');
+  assert.equal(pick('Arena Shooter', 'shoot with weapons in the battle arena').hero.rightProp, 'blaster');
+  assert.equal(pick('Nascondino', 'nasconditi nella casa').hero.pose, 'running');
+  const cop = pick('Cop Chase', 'you are a police officer: chase the criminals').hero;
+  assert.deepEqual([cop.hat, cop.pose, cop.expression], ['police-cap', 'running', 'angry']);
+  assert.notEqual(pick('Candy Race', 'race in the candy land').hero.outfit, 'racer');
+  assert.deepEqual([pick('Slap Battles', 'slap fight in the arena').hero.pose, pick('Slap Battles', 'slap fight in the arena').hero.rightProp], ['power-up', 'none']);
+  const alien = pick('Alien War', 'fight aliens in space').hero;
+  assert.deepEqual([alien.pose, alien.rightProp], ['aim', 'blaster']);
+  assert.equal(pick('Stadium Stars', 'sports in the stadium').hero.pose, 'victory-jump');
+});

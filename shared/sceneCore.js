@@ -155,12 +155,12 @@ export const LAYER_FIELD_GUIDE = {
   },
   rig3d: {
     purpose:
-      'Articulated 3D Poseable Roblox Character Rig (beveled R15 joints) with 15 pose presets, per-joint angle controls (head, torso, arms, elbows, legs, knees), 7 facial expressions, 3D hats/eyewear/hand props, outfits, optional live Roblox username color sync, lit by the world behind it. strokeWidth and rimLightSize add an old-style outline and glow: better left at 0.',
+      'Articulated 3D Poseable Roblox Character Rig (beveled R15 joints) with ready poses, per-joint angle controls (head, torso, arms, elbows, legs, knees), 7 facial expressions, 3D hats/eyewear/hand props, outfits, optional live Roblox username color sync, lit by the world behind it. strokeWidth and rimLightSize add an old-style outline and glow: better left at 0.',
     keyProps: [
       'pose (hero-idle|point-left|point-right|shocked-omg|victory-jump|running|flex-rich|hero-slash|shrug|holding-two-hands|thinking|wave|reach|power-up|flying-kick|power-kick|aim|glam)',
       'joints ({ headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftArmYaw, leftElbowBend, rightArmPitch, rightArmRoll, rightArmYaw, rightElbowBend, leftLegPitch, leftLegRoll, leftKneeBend, rightLegPitch, rightLegRoll, rightKneeBend, bodyY } in degrees)',
       'expression (happy|shocked|smug|cool|angry|excited|nervous)',
-      'outfit (jacket|hoodie|suit|engineer|armor|classic|apron)',
+      'outfit (jacket|hoodie|suit|engineer|armor|classic|apron|racer|jersey|overalls|prisoner|tactical|superhero|dress)',
       'hat (none|hard-hat|crown|headphones|cap|visor|ninja-mask|chef-hat|witch-hat|pirate-hat|straw-hat|police-cap|helmet)',
       'hair (none|messy|spiky|long|ponytail|bob)',
       'hairColor',
@@ -203,7 +203,7 @@ export const LAYER_FIELD_GUIDE = {
     ],
   },
   creature3d: {
-    purpose: 'Blocky 3D creature: pet, companion, monster or boss, with outline and glow like the character.',
+    purpose: 'Blocky 3D creature: pet, companion, monster, boss or vehicle, lit by the world behind it. Leave strokeWidth and rimLightSize at 0.',
     keyProps: [
       `creature (${CREATURE_TYPES.map((c) => c.id).join('|')})`,
       'bodyColor',
@@ -1376,7 +1376,7 @@ export function createDefaultLayer(type, overrides = {}) {
       borderColor: '#0a0c14',
       borderWidth: 6,
       // The renderer shrinks it to fit, so a tall badge gets tall letters
-      fontSize: Math.max(44, Math.round((Number(overrides.height) || 92) * 0.48)),
+      fontSize: Math.max(44, Math.round((Number(overrides.height) || 92) * 0.62)),
       fontFamily: 'Lilita One',
       shadow: {
         enabled: true,

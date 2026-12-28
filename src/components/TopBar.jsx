@@ -157,13 +157,13 @@ export function TopBar({
 
       <div className="topbar-section">
         <button className="btn btn-outline" disabled={empty} onClick={onPolish} title="Accorda luci, contorni e colori di tutti i livelli">
-          <Wand2 size={13} style={{ color: '#60a5fa' }} /> Migliora
+          <Wand2 size={13} style={{ color: '#60a5fa' }} /> <span className="hide-tight">Migliora</span>
         </button>
         <button className="btn btn-outline" disabled={empty} onClick={onVariations} title="Crea 4 varianti da confrontare">
-          <Sparkles size={13} style={{ color: '#c084fc' }} /> Varianti
+          <Sparkles size={13} style={{ color: '#c084fc' }} /> <span className="hide-tight">Varianti</span>
         </button>
         <button className="btn btn-outline" onClick={onPreview} title="Guarda la copertina come appare nella pagina Discover di Roblox">
-          <Eye size={13} /> Anteprima
+          <Eye size={13} /> <span className="hide-tight">Anteprima</span>
         </button>
         <button
           className={`btn btn-outline ${auditOpen ? 'btn-active' : ''}`}

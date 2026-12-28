@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { WORLD_TYPES } from '../shared/worldCatalog.js';
 import { runPage, skipWithoutChrome } from './helpers/chromePage.mjs';
 
-test('every 3D world fills its box, repeats with the same seed and changes with another', { skip: skipWithoutChrome, timeout: 120_000 }, async () => {
+test('every 3D world fills its box, repeats with the same seed and changes with another', { skip: skipWithoutChrome, timeout: 220_000 }, async () => {
   const { results } = await runPage('tests/browser/worlds.html');
   assert.deepEqual(Object.keys(results), WORLD_TYPES.map((w) => w.id));
   for (const [id, r] of Object.entries(results)) {

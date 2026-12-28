@@ -69,6 +69,11 @@ const STARTER_BRIEFS = [
       'Aggiungi un titolo gigante INFERNO [BOSS] stile lava-boss, badge UPDATE 15 in alto a sinistra, fade scuro dietro il testo e scintille embers mantenendo intatto lo sfondo attuale.',
   },
   {
+    title: 'Scuola di magia',
+    prompt:
+      'Crea la copertina di School of Magic: mondo 3D arcane, omino 3D con cappello da strega e bastone magico a destra, titolo 3D grande a sinistra ben leggibile.',
+  },
+  {
     title: 'Data Center Tycoon',
     prompt:
       'Crea uno sfondo SVG custom con rack server neon blu/viola (layer code), aggiungi titolo 3D DATA CENTER + TYCOON ben separati senza sovrapposizioni, badge BUILD YOUR EMPIRE e color grade cyber-neon.',

@@ -24,6 +24,9 @@ import {
 } from '../engine/sceneSchema';
 import { CREATURE_TYPES, WORLD_TYPES } from '../../shared/worldCatalog.js';
 
+/** "citta" finds "Città" too. */
+const plain = (text) => text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+
 export function CommandPalette({
   open,
   onClose,
@@ -168,6 +171,7 @@ export function CommandPalette({
       list.push({
         id: `world-${w.id}`,
         group: 'Mondi 3D',
+        words: w.keywords,
         label: `+ Mondo: ${w.label}`,
         sub: 'Sfondo 3D generato, con il posto per il personaggio',
         icon: Mountain,
@@ -178,8 +182,9 @@ export function CommandPalette({
       list.push({
         id: `creature-${c.id}`,
         group: 'Creature 3D',
+        words: c.keywords,
         label: `+ Creatura: ${c.label}`,
-        sub: c.scary ? 'Per copertine horror' : 'Animale, compagno o boss',
+        sub: c.vehicle ? 'Da mettere accanto al personaggio' : c.scary ? 'Per copertine horror' : 'Animale, compagno o boss',
         icon: PawPrint,
         run: () => onAddLayer?.('creature3d', { creature: c.id }),
       });
@@ -259,16 +264,18 @@ export function CommandPalette({
   ]);
 
   const filtered = useMemo(() => {
-    const q = query.trim().toLowerCase();
+    const q = plain(query.trim());
     if (!q) return items.slice(0, 18);
     return items
       .filter(
         (it) =>
-          it.label.toLowerCase().includes(q) ||
-          it.sub.toLowerCase().includes(q) ||
-          it.group.toLowerCase().includes(q)
+          plain(it.label).includes(q) ||
+          plain(it.sub).includes(q) ||
+          plain(it.group).includes(q) ||
+          it.words?.some((w) => plain(w).startsWith(q))
       )
-      .slice(0, 22);
+      // What is called that comes before what only has to do with it
+      .sort((a, b) => plain(b.label).includes(q) - plain(a.label).includes(q));
   }, [items, query]);
 
   useEffect(() => {
@@ -310,7 +317,7 @@ export function CommandPalette({
             ref={inputRef}
             value={query}
             onChange={(e) => setQuery(e.target.value)}
-            placeholder="Cerca comandi, Prop 3D, item Roblox, formati, Color Grade..."
+            placeholder="Cerca comandi, mondi, creature, oggetti Roblox, formati..."
           />
           <kbd className="cmd-kbd">ESC</kbd>
         </div>

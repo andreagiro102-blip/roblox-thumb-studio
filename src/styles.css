@@ -1087,7 +1087,9 @@ textarea {
 }
 .add-layer-strip.cols-5 .add-layer-btn {
   min-width: 0;
-  padding: 6px 1px;
+  padding: 6px 0;
+  font-size: 10px;
+  letter-spacing: -0.02em;
 }
 
 .floating-action-bar {
@@ -1389,6 +1391,15 @@ textarea {
   flex-direction: column;
   gap: 8px;
   width: 100%;
+}
+
+.cover-ideas {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  max-width: 260px; /* two even rows */
+  margin: 0 auto;
 }
 
 .empty-stage-form .btn {
@@ -2264,4 +2275,23 @@ textarea {
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+}
+
+/* ---- Narrow windows (tablet, half a screen): keep the canvas usable and the top bar inside the window ---- */
+@media (max-width: 960px) {
+  .hide-tight {
+    display: none;
+  }
+  .left-sidebar {
+    width: 260px;
+  }
+  .right-sidebar {
+    width: 248px;
+  }
+  .mcp-auto-grid {
+    grid-template-columns: 1fr;
+  }
+  .empty-stage-overlay {
+    padding: 8px;
+  }
 }

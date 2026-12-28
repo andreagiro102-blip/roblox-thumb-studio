@@ -28,7 +28,8 @@ export function car(k, x, z, ry, color, s = 1, { lights = true } = {}) {
 
 export const city = {
   nativeTime: 'night',
-  mood: { glow: '#ff4fd8', key: '#c9b8ff', keyPower: 1.25, sky: '#6a5cff', ground: '#3a1f6a', ambient: 1.15, fog: [34, 190, 0.62], sun: [0.4, 0.16], disc: 0, discSize: 0.001, glowPower: 0.5, stars: 0.7, bloom: 0.45, saturation: 1.08, skyHeight: 0.36, rimPower: 0.12, vignette: 0.3, tilt: 0.06 },
+  // The light comes low and from the front: under a cap or a hood the face must still show
+  mood: { glow: '#ff6fe0', key: '#f0dcff', keyPower: 1.35, keyFrom: [0.72, 0.72, 1.15], sky: '#b4a8ff', ground: '#805068', exposure: 1.18, ambient: 0.95, fog: [34, 190, 0.62], sun: [0.4, 0.16], disc: 0, discSize: 0.001, glowPower: 0.5, stars: 0.7, bloom: 0.45, saturation: 1.08, skyHeight: 0.36, rimPower: 0.12, vignette: 0.3, tilt: 0.06 },
   build({ k, rng, pal, focus, title, aim, tanH, centered }) {
     const road = pal[2];
     const wall = pal[3];

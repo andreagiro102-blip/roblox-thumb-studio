@@ -78,3 +78,28 @@ test('a palette that is not a list of colors never reaches the page', () => {
     assert.match(notes.join(), /palette/);
   }
 });
+
+test('a badge finds its corner: short slot names, away from the hero, as wide as its words', () => {
+  const scene = (heroX) => ({ width: 1920, height: 1080, layers: [{ id: 'hero', type: 'rig3d', x: heroX, width: 700 }] });
+  const badge = (heroX, slot, text = 'NEW') => addLayer(scene(heroX), { type: 'badge', slot, props: { text } }).layer;
+  assert.ok(badge(1100).x < 960, 'hero on the right: badge on the left');
+  assert.ok(badge(100).x > 960, 'hero on the left: badge on the right');
+  assert.equal(badge(1100, 'top-right').x, badge(1100, 'badge-top-right').x);
+  assert.ok(badge(1100, 'top-right').x + badge(1100, 'top-right').width < 1920);
+  assert.ok(badge(1100, null, 'AGGIORNAMENTO').width > badge(1100).width * 1.8);
+  assert.throws(() => badge(1100, 'moon'), /Unknown slot "moon"/);
+});
+
+test('a color grade given to the background reaches the scene', () => {
+  const scene = createEmptyScene();
+  const { id } = addLayer(scene, { type: 'world3d', props: { world: 'wasteland' } });
+  const { notes } = updateLayer(scene, id, { grade: 'horror-cold', time: 'night' });
+  assert.equal(scene.colorGrade.preset, 'horror-cold');
+  assert.equal(scene.layers.find((l) => l.id === id).time, 'night');
+  assert.match(notes.join(' '), /whole scene/);
+  const wrong = updateLayer(scene, id, { colorGrade: 'zzz', time: 'day' });
+  assert.equal(scene.layers.find((l) => l.id === id).time, 'day', 'a wrong grade does not lose the rest');
+  assert.match(wrong.notes.join(' '), /Unknown color grade/);
+  updateLayer(scene, id, { colorGrade: { contrast: 1.2 } });
+  assert.equal(scene.colorGrade.contrast, 1.2);
+});

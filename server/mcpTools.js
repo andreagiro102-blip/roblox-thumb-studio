@@ -11,6 +11,7 @@ import {
   CREATURE_TYPES,
   FONTS,
   LAYER_FIELD_GUIDE,
+  PRESETS,
   SEMANTIC_SLOTS,
   TEXT_STYLE_PRESETS,
   VFX_TYPES,
@@ -19,9 +20,9 @@ import {
 } from '../shared/sceneCore.js';
 
 const ids = (list) => list.map((item) => item.id);
-const FORMATS = ['thumb-16-9', 'icon-1-1', 'banner-hd', 'vertical-9-16'];
+const FORMATS = ids(PRESETS);
 const LOOK = {
-  pose: { type: 'string', enum: ids(CHARACTER_POSE_PRESETS) },
+  pose: { type: 'string', enum: ids(CHARACTER_POSE_PRESETS), description: 'What the body does. Choose the action of the game: running, aim, hero-slash, power-kick, glam...' },
   expression: { type: 'string', enum: ids(CHARACTER_EXPRESSIONS) },
   outfit: { type: 'string', enum: ids(CHARACTER_OUTFITS) },
   hair: { type: 'string', enum: ids(CHARACTER_HAIR) },
@@ -30,6 +31,8 @@ const LOOK = {
   rightProp: { type: 'string', enum: ids(CHARACTER_PROPS), description: 'What the right hand holds.' },
   leftProp: { type: 'string', enum: ids(CHARACTER_PROPS) },
 };
+/** Only one of these fits behind the hero. */
+const BIG = CREATURE_TYPES.filter((c) => c.big || c.scary).map((c) => c.id).join(', ');
 const COLOR = { type: 'string', description: 'Hex color, e.g. #ff3347' };
 
 export const TOOLS = [
@@ -44,7 +47,7 @@ export const TOOLS = [
         title: { type: 'string', description: 'Headline, 2-3 short words. Put [brackets] around a word to give it the accent color.' },
         concept: { type: 'string', description: 'One sentence: what the player does, where, against whom. Example: "escape a haunted school chased by a monster".' },
         format: { type: 'string', enum: FORMATS, description: 'thumb-16-9 (default), icon-1-1 for the game icon.' },
-        world: { type: 'string', enum: ids(WORLD_TYPES), description: 'Scenery behind the hero.' },
+        world: { type: 'string', enum: ids(WORLD_TYPES), description: 'Scenery behind the hero. Leave out when the concept already names the place.' },
         time: { type: 'string', enum: WORLD_TIMES },
         hero: {
           type: 'object',
@@ -52,14 +55,14 @@ export const TOOLS = [
           properties: { ...LOOK, skinColor: COLOR, hairColor: COLOR, eyeColor: COLOR, shirtColor: COLOR, shirtAccent: COLOR, pantsColor: COLOR, hatColor: COLOR, propColor: COLOR },
         },
         heroSide: { type: 'string', enum: ['right', 'left'], description: 'The title goes on the other side.' },
-        creatures: { type: 'array', maxItems: 3, items: { type: 'string', enum: ids(CREATURE_TYPES) }, description: 'Pets next to the hero, or a monster looming behind. [] for none.' },
+        creatures: { type: 'array', maxItems: 3, items: { type: 'string', enum: ids(CREATURE_TYPES) }, description: `${BIG}: one of them, looming behind the hero. car: next to the hero. The others: pets in front, up to 3. [] for none.` },
         creatureColor: { ...COLOR, description: 'Body color of the first creature, when it matters (e.g. a red dragon: #dc2626).' },
         textStyle: { type: 'string', enum: ids(TEXT_STYLE_PRESETS) },
         titleColor: { ...COLOR, description: 'Whole title in this color. Leave out to use the two colors of textStyle.' },
         badge: { type: 'string', description: 'Short label above the title, e.g. "UPDATE 2" or "NEW". Leave out if there is nothing true to say.' },
         badgeColor: COLOR,
         tagline: { type: 'string', description: 'Optional small line under the title. Most covers are better without.' },
-        vfx: { type: 'array', maxItems: 2, items: { type: 'string', enum: ids(VFX_TYPES) } },
+        vfx: { type: 'array', maxItems: 2, items: { type: 'string', enum: ['none', ...ids(VFX_TYPES)] } },
         robloxUser: { type: 'string', description: 'Roblox username: the hero takes its skin, shirt and pants colors.' },
         backgroundImage: { type: 'string', description: 'Path of a real screenshot to use instead of a generated world.' },
         heroImage: { type: 'string', description: 'Path of a transparent PNG to use instead of the 3D character.' },
@@ -176,10 +179,10 @@ export const TOOLS = [
         backgroundColor: { type: 'string' },
         accentColor: { type: 'string' },
         secondaryColor: { type: 'string' },
-        textStyle: { type: 'string', enum: TEXT_STYLE_PRESETS.map((t) => t.id) },
+        textStyle: { type: 'string', enum: ids(TEXT_STYLE_PRESETS) },
         fontFamily: { type: 'string', enum: FONTS },
-        vfx: { type: 'array', items: { type: 'string' } },
-        colorGrade: { type: 'string', enum: COLOR_GRADE_PRESETS.map((g) => g.id) },
+        vfx: { type: 'array', items: { type: 'string', enum: ['none', ...ids(VFX_TYPES)] } },
+        colorGrade: { type: 'string', enum: ids(COLOR_GRADE_PRESETS) },
       },
     },
   },
@@ -208,7 +211,7 @@ export const TOOLS = [
   },
   {
     name: 'bloxthumb_set_format',
-    description: 'Switch canvas resolution/aspect ratio (thumb-16-9, icon-1-1, banner-hd, vertical-9-16, or custom width/height) with smart reflow.',
+    description: `Switch canvas resolution/aspect ratio (${FORMATS.join(', ')}, or custom width/height) with smart reflow.`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -242,14 +245,15 @@ export const TOOLS = [
       type: 'object',
       properties: {
         name: { type: 'string' },
-        pose: { type: 'string', enum: CHARACTER_POSE_PRESETS.map((p) => p.id), default: 'hero-idle' },
+        pose: { ...LOOK.pose, default: 'hero-idle' },
         joints: { type: 'object', description: 'Optional degree overrides: headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftArmYaw, leftElbowBend, rightArmPitch, rightArmRoll, rightArmYaw, rightElbowBend, leftLegPitch, leftLegRoll, leftKneeBend, rightLegPitch, rightLegRoll, rightKneeBend, bodyY.' },
-        expression: { type: 'string', enum: CHARACTER_EXPRESSIONS.map((e) => e.id), default: 'happy' },
-        outfit: { type: 'string', enum: CHARACTER_OUTFITS.map((o) => o.id), default: 'jacket' },
-        hat: { type: 'string', enum: CHARACTER_HATS.map((h) => h.id), default: 'none' },
-        eyewear: { type: 'string', enum: CHARACTER_EYEWEAR.map((e) => e.id), default: 'none' },
-        rightProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id), default: 'none' },
-        leftProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id), default: 'none' },
+        expression: { ...LOOK.expression, default: 'happy' },
+        outfit: { ...LOOK.outfit, default: 'jacket' },
+        hair: LOOK.hair,
+        hat: { ...LOOK.hat, default: 'none' },
+        eyewear: { ...LOOK.eyewear, default: 'none' },
+        rightProp: { ...LOOK.rightProp, default: 'none' },
+        leftProp: { ...LOOK.leftProp, default: 'none' },
         robloxUser: { type: 'string', description: 'Optional Roblox username to sync authentic skin/shirt/pants colors.' },
         slot: { type: 'string', enum: SEMANTIC_SLOTS, default: 'hero-right' },
         layerProps: { type: 'object', description: 'Optional overrides (skinColor, shirtColor, shirtAccent, pantsColor, hatColor, propColor, yaw in radians -0.6..0.6, zoom, strokeWidth, rimLightColor, x, y, width, height).' },
@@ -259,22 +263,23 @@ export const TOOLS = [
   {
     name: 'bloxthumb_pose_character',
     description:
-      'Repose an existing articulated 3D character (rig3d) by switching pose preset, tweaking individual limb/head/torso joints in degrees, mirroring the pose left-to-right, or changing expression/hat/eyewear/hand props.',
+      'Repose an existing articulated 3D character (rig3d) by switching pose preset, tweaking individual limb/head/torso joints in degrees, mirroring the pose left-to-right, or changing expression/outfit/hair/hat/eyewear/hand props. The hero of a cover has the id "hero". Colors: bloxthumb_update_layer.',
     inputSchema: {
       type: 'object',
       required: ['id'],
       properties: {
         id: { type: 'string', description: 'Layer ID of the rig3d character.' },
-        pose: { type: 'string', enum: CHARACTER_POSE_PRESETS.map((p) => p.id) },
+        pose: LOOK.pose,
         joints: { type: 'object', description: 'Individual joint overrides in degrees (headYaw, rightArmPitch, rightElbowBend, leftLegPitch, bodyY, etc.).' },
         mirror: { type: 'boolean', default: false, description: 'Mirror pose & yaw left-to-right.' },
         reset: { type: 'boolean', default: false },
-        expression: { type: 'string', enum: CHARACTER_EXPRESSIONS.map((e) => e.id) },
-        outfit: { type: 'string', enum: CHARACTER_OUTFITS.map((o) => o.id) },
-        hat: { type: 'string', enum: CHARACTER_HATS.map((h) => h.id) },
-        eyewear: { type: 'string', enum: CHARACTER_EYEWEAR.map((e) => e.id) },
-        rightProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id) },
-        leftProp: { type: 'string', enum: CHARACTER_PROPS.map((p) => p.id) },
+        expression: LOOK.expression,
+        outfit: LOOK.outfit,
+        hair: LOOK.hair,
+        hat: LOOK.hat,
+        eyewear: LOOK.eyewear,
+        rightProp: LOOK.rightProp,
+        leftProp: LOOK.leftProp,
         yaw: { type: 'number', description: 'Radians: 0 faces the viewer, good values are -0.6..0.6.' },
         pitch: { type: 'number' },
         roll: { type: 'number' },
@@ -284,13 +289,13 @@ export const TOOLS = [
   },
   {
     name: 'bloxthumb_update_layer',
-    description: 'Change some properties of one layer, e.g. {"id":"title","patch":{"text":"PET\\n[WORLD]","fontSize":220}}. Answers with notes when a name or a value was wrong.',
+    description: 'Change some properties of one layer, e.g. {"id":"title","patch":{"text":"PET\\n[WORLD]","fontSize":220}}, {"id":"world","patch":{"world":"jungle","time":"day"}}, {"id":"creature-1","patch":{"creature":"dino"}}. A wrong name or value comes back in "notes" with the valid ones.',
     inputSchema: {
       type: 'object',
       required: ['id', 'patch'],
       properties: {
         id: { type: 'string' },
-        patch: { type: 'object', description: 'Only the properties to change. yaw/pitch/roll are radians, 0 faces the viewer.' },
+        patch: { type: 'object', description: 'Only the properties to change (names: bloxthumb_list_catalog). yaw/pitch/roll are radians, 0 faces the viewer.' },
       },
     },
   },

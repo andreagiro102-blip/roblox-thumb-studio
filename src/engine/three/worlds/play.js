@@ -310,7 +310,7 @@ export const farm = {
 
 export const prison = {
   nativeTime: 'night',
-  mood: { glow: '#9cc4ff', key: '#c4d6ff', keyPower: 1.6, sky: '#6f8fe0', ground: '#2a3150', ambient: 1.25, fog: [34, 180, 0.6], sun: [-0.35, 0.34], disc: 1.5, discSize: 0.05, moon: true, glowPower: 0.5, stars: 0.9, bloom: 0.42, saturation: 1.1, skyHeight: 0.45, rimPower: 0.4, vignette: 0.28, tilt: 0.05, exposure: 1.12 },
+  mood: { glow: '#a8ccff', key: '#ffe9cf', keyPower: 1.6, keyFrom: [0.72, 0.72, 1.15], sky: '#8fa8ee', ground: '#5a5464', ambient: 1.15, fog: [34, 180, 0.6], sun: [-0.35, 0.34], disc: 1.5, discSize: 0.05, moon: true, glowPower: 0.5, stars: 0.9, bloom: 0.42, saturation: 1.1, skyHeight: 0.45, rimPower: 0.4, vignette: 0.28, tilt: 0.05, exposure: 1.12 },
   build({ k, rng, pal, x, half, focus, title, scatter }) {
     const [, , ground, wall, accent] = pal;
     for (let i = -11; i <= 11; i++) for (let j = 0; j < 12; j++) k.box('matte', tint(ground, 0, 0, rng.range(-0.02, 0.02)), [4.92, 0.5, 4.92], [i * 5, -0.5, 6 - j * 5], { bevel: 0.05, shade: 0 });
