@@ -446,7 +446,11 @@ export function directCover(input = {}) {
   // "tropical" or "beach" are not names of worlds, but say well enough which one
   const askedWorld = spec.world ? closestOption(spec.world, worldIds) || rankByKeywords(WORLD_TYPES, String(spec.world).slice(0, 60))[0] : '';
   if (spec.world && !askedWorld) notes.push(`world "${spec.world}" does not exist. Valid: ${worldIds.join(', ')}.`);
-  const worldId = askedWorld || rankByKeywords(WORLD_TYPES, brief)[0] || 'sky-obby';
+  const fitting = rankByKeywords(WORLD_TYPES, brief)[0];
+  const worldId = askedWorld || fitting || 'sky-obby';
+  if (askedWorld && fitting && fitting !== askedWorld && !spec.backgroundImage) {
+    notes.push(`The words of the brief suggest the world "${fitting}": unless the user asked for "${askedWorld}", create the cover again without "world".`);
+  }
   const world = WORLD_TYPES.find((w) => w.id === worldId);
 
   /** The nearest valid name; an unknown one is reported with the names that exist. */

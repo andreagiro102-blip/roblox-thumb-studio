@@ -72,6 +72,22 @@ export function measureFaceVisibility(face, root, camera) {
   return seen / samples.length;
 }
 
+/** Turns a blade around its own length when only its edge would be seen. */
+function showFlatSide(prop, camera) {
+  const world = prop.getWorldQuaternion(new THREE.Quaternion());
+  const axis = new THREE.Vector3(0, 0, 1).applyQuaternion(world);
+  const flat = new THREE.Vector3(0, 1, 0).applyQuaternion(world);
+  const toCamera = camera.getWorldPosition(new THREE.Vector3()).sub(prop.getWorldPosition(new THREE.Vector3())).normalize();
+  const face = toCamera.addScaledVector(axis, -toCamera.dot(axis)).normalize();
+  if (Math.abs(face.dot(flat)) > 0.75) return;
+  // A little less than frontal, so that the edge still gives depth
+  face.applyAxisAngle(axis, 0.35);
+  const side = face.clone().cross(axis).normalize();
+  const turned = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(side, axis.clone().cross(side).normalize(), axis));
+  prop.quaternion.copy(turned.premultiply(prop.parent.getWorldQuaternion(new THREE.Quaternion()).invert()));
+  prop.updateWorldMatrix(false, true);
+}
+
 /**
  * Keeps long props (sword) readable. The pose decides the angle; only when the blade crosses the head or
  * hair, or points so far into depth that it looks like a stub, it is raised outwards in the picture plane.
@@ -114,7 +130,10 @@ export function clearHeadFromProps(root, camera) {
       return { gap: a.addScaledVector(ab, t).distanceTo(centre) / radius, visible: ab.length() / flat, outside };
     };
     const now = score();
-    if (now.gap >= 0.9 && now.visible >= 0.5) continue;
+    if (now.gap >= 0.9 && now.visible >= 0.5) {
+      if (prop.userData.longProp.flat) showFlatSide(prop, camera);
+      continue;
+    }
 
     const outward = project(grip).x < centre.x ? -1 : 1;
     const parentInv = prop.parent.getWorldQuaternion(new THREE.Quaternion()).invert();

@@ -6,7 +6,7 @@ Both start the studio by themselves if it is not running, and draw in a hidden C
 ## The short way
 
 1. `bloxthumb_create_cover { "title": "VOLCANO ESCAPE", "concept": "obby where you run from rising lava" }`
-   builds the whole cover and returns a picture. The concept says who the hero is, what they do, where and against whom: its words choose world, clothes, pose and creatures. Everything else is optional: `world`, `time`, `hero { pose, expression, outfit, hair, hat, eyewear, rightProp, leftProp, skinColor, hairColor, shirtColor, pantsColor }`, `creatures`, `creatureColor`, `textStyle`, `titleColor`, `badge`, `format`, `heroSide`, `robloxUser`, `backgroundImage`, `seed`.
+   builds the whole cover and returns a picture. The concept says who the hero is, what they do, where and against whom: its words choose world, clothes, pose and creatures. **Start with only these two**: the program knows which place, clothes and enemies go together, and a `world` or `pose` chosen by hand often breaks the match. Add options for what the user asked for, or to fix what you saw: `world`, `time`, `hero { pose, expression, outfit, hair, hat, eyewear, rightProp, leftProp, skinColor, hairColor, shirtColor, pantsColor }`, `creatures`, `creatureColor`, `textStyle`, `titleColor`, `badge`, `format`, `heroSide`, `robloxUser`, `backgroundImage`, `seed`.
 2. **Look at the picture.** If it is good, export it. Otherwise fix only what is wrong (table below). The layers are called `world`, `fade`, `fx-1`, `creature-1`, `hero`, `badge`, `title`, `tagline`.
 3. `bloxthumb_render_preview { "withGuides": false }`, look again. One or two rounds are enough.
 4. `bloxthumb_export_thumbnail`. For the icon, call `bloxthumb_set_format { "preset": "icon-1-1" }` first.
@@ -23,11 +23,13 @@ A real screenshot of the game beats any generated world: pass its path as `backg
 | Hero the same color as the background | `update_layer` on `hero`: `"shirtColor": "#ff3d5e"` |
 | Wrong or useless creature | `update_layer` on `creature-1`: `"creature": "dino"`, or `remove_layer` |
 | Title long or hard to read | `update_layer` on `title`: shorter `"text": "RUN\n[NOW]"`, or `"textStyle": "comic-yellow"` |
+| Creature in the way | Leave its place to the program: another `"creature"`, or `remove_layer`. If you do shrink it, keep `y + height` the same, or it floats in the air |
 | Almost everything wrong | `create_cover` again, with `world`, `hero` and `creatures` written out |
 
 ## Names
 A wrong name is corrected or ignored, and `notes` lists the valid ones. Everything else: `bloxthumb_list_catalog`.
 - `world`: volcano, meadow, candy, haunted-hall, city-night, jungle, island, space, vault, dojo, arena, factory, shop-street, snow, sky-obby, racetrack, stadium, runway, farm, prison, wasteland, arcane
+  (`wasteland` is the ruined city of the zombies, `city-night` the neon city of heists and superheroes, `haunted-hall` the horror place, `arcane` the school of magic)
 - `creatures`: cat, dog, bunny, dragon, unicorn, slime, monster, ghost, robot, golem, zombie, dino, shark, car
 - `pose`: hero-idle, point-left, point-right, shocked-omg, victory-jump, running, flex-rich, hero-slash, shrug, holding-two-hands, thinking, wave, reach, power-up, flying-kick, power-kick, aim, glam
 - `expression`: happy, shocked, smug, cool, angry, excited, nervous

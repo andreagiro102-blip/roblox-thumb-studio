@@ -216,3 +216,11 @@ test('trades, chases and fights are dressed and armed as they should', () => {
   assert.deepEqual([alien.pose, alien.rightProp], ['aim', 'blaster']);
   assert.equal(pick('Stadium Stars', 'sports in the stadium').hero.pose, 'victory-jump');
 });
+
+test('a world that does not match the brief is used, with a word of advice', () => {
+  const brief = { title: 'Zombie City', concept: 'survive the zombie apocalypse in a ruined city' };
+  const { notes, choices } = directCover({ ...brief, world: 'city-night' });
+  assert.equal(choices.world, 'city-night');
+  assert.match(notes.join(' '), /suggest the world "wasteland"/);
+  assert.doesNotMatch(directCover({ ...brief, world: 'wasteland' }).notes.join(' '), /suggest the world/);
+});

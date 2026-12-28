@@ -216,7 +216,7 @@ export const PROPS = {
     add(line, edge);
     add(box(0.05, 0.05, 0.4, 0.02, 0.01), mat(accent), [0.05, -0.12, -0.5], [0.5, 0.3, 0]);
     g.rotation.z = Math.PI / 4;
-    g.userData.longProp = { tip: 2.75 };
+    g.userData.longProp = { tip: 2.75, flat: true };
   },
 
   pizza(g, { mat }) {
@@ -281,7 +281,7 @@ export const PROPS = {
     for (const sx of [-1, 1]) add(box(0.3, 0.12, 0.09, 0.03, 0.02), bright, [sx * 0.84, 0, 1.5], [0, sx * 0.78, 0]);
     add(box(0.32, 0.32, 0.36, 0.05, 0.03), mat('#2a2f3d', { roughness: 0.4, metalness: 0.4 }), [0, 0, 1.74]);
     g.rotation.z = Math.PI / 4;
-    g.userData.longProp = { tip: 1.95 };
+    g.userData.longProp = { tip: 1.95, flat: true };
   },
 
   carrot(g, { mat }) {
