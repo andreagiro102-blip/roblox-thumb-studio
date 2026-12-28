@@ -8,7 +8,7 @@
     "bloxthumb-mcp": "./server/mcp.js",
     "bloxthumb-cli": "./cli.js"
   },
-  "description": "Roblox thumbnails and game icons from a title and one sentence. 3D worlds, characters and pets you can edit, by hand or with your AI agent (MCP and CLI).",
+  "description": "Beautiful Roblox thumbnails and game icons from a title and one sentence. 22 3D worlds, posed characters and creatures, all editable by you or by your AI agent, even a small one (MCP & CLI).",
   "scripts": {
     "dev": "concurrently -k -n BRIDGE,WEB -c cyan,magenta \"node server/index.js --dev\" \"vite\"",
     "dev:web": "vite",

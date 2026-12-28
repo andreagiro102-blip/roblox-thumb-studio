@@ -696,7 +696,10 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       // A car has no face: a title on its bonnet is fine as long as most of it stays in sight.
       const faceless = !hero.vb.face && CREATURE_TYPES.find((c) => c.id === hero.layer.creature)?.vehicle;
       if (faceless && rectIntersect(t.vb, hero.vb) < hero.vb.width * hero.vb.height * 0.6) continue;
-      const upperHero = hero.vb.face || {
+      // Before the first drawing the face of a 3D character is in the upper quarter, around the middle.
+      const guess = hero.layer.type === 'rig3d' && { x: hero.vb.x + hero.vb.width * 0.28, y: hero.vb.y + hero.vb.height * 0.04, width: hero.vb.width * 0.44, height: hero.vb.height * 0.23 };
+      const face = hero.vb.face || guess;
+      const upperHero = face || {
         x: hero.vb.x + hero.vb.width * 0.1,
         y: hero.vb.y + hero.vb.height * 0.04,
         width: hero.vb.width * 0.8,
@@ -704,13 +707,13 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       };
       const inter = rectIntersect(t.vb, upperHero);
       const heroArea = Math.max(1, upperHero.width * upperHero.height);
-      const overlapRatio = inter / (hero.vb.face ? heroArea : Math.min(tArea, heroArea));
+      const overlapRatio = inter / (face ? heroArea : Math.min(tArea, heroArea));
       if (overlapRatio > 0.25) {
         score -= 12;
         issues.push({
           code: 'TEXT_OVERLAPS_SUBJECT',
           severity: 'warning',
-          message: `"${t.layer.name}" (${t.layer.id}) overlaps the focal subject "${hero.layer.name}" (${hero.layer.id}) by ${Math.round(overlapRatio * 100)}% (measured on real visible pixels).`,
+          message: `"${t.layer.name}" (${t.layer.id}) overlaps the focal subject "${hero.layer.name}" (${hero.layer.id}) by ${Math.round(overlapRatio * 100)}%.`,
           layerIds: [t.layer.id, hero.layer.id],
           suggestion: `Use bloxthumb_align_layer with relativeTo="${hero.layer.id}" (left-of/right-of) or nudge x/y.`,
         });

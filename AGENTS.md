@@ -97,4 +97,4 @@ The score starts at 100 and loses points for each known defect. **It does not sa
 - `src/engine/` draws: every layer type has one drawing function used both on screen and in exports.
 - 3D is an average of many passes with moving lights and lens (`AccumulationPass.js`): soft shadows, depth of field and clean edges come from there. The world lights the subjects (`characterCanvas.js`) and takes their shadows (`stage.js`). While something is dragged `renderQueue.js` shows a draft.
 - `node tests/browser/bench.mjs <folder> <briefs.json>` draws many covers at once: the quickest way to judge a change of look.
-- `npm test` (10 s, or 90 s without a graphics card), `npm run build`. Tests use their own data folder and never touch your scenes.
+- `npm test` (about 10 s, or 2 minutes without a graphics card), `npm run build`. Tests use their own data folder and never touch your scenes.

@@ -224,3 +224,10 @@ test('a world that does not match the brief is used, with a word of advice', () 
   assert.match(notes.join(' '), /suggest the world "wasteland"/);
   assert.doesNotMatch(directCover({ ...brief, world: 'wasteland' }).notes.join(' '), /suggest the world/);
 });
+
+test('an icon is not blamed for its title over the body, before it is drawn', () => {
+  for (const concept of ['car racing', 'zombie apocalypse', 'collect pets', 'soccer game', 'wizard school']) {
+    const { scene } = directCover({ title: 'TURBO RACERS', concept, format: 'icon-1-1' });
+    assert.deepEqual(analyzeSceneLayout(scene).issues.filter((i) => i.code === 'TEXT_OVERLAPS_SUBJECT').map((i) => i.message), [], concept);
+  }
+});
