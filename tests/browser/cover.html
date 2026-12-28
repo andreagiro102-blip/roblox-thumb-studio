@@ -19,9 +19,16 @@
 <script type="module">
   import { directCover } from '/shared/coverDirector.js';
   import { compositeSceneToDataUrl } from '/src/engine/CanvasCompositor.js';
+  import * as THREE from 'three';
+  import { buildRobloxCharacterRig } from '/src/engine/three/RobloxRigBuilder.js';
+  import { clearHeadFromProps, measureProjectedRect } from '/src/engine/three/projectedRect.js';
+  import { subjectCamera } from '/src/engine/three/subjectCamera.js';
+  import { webglStudio } from '/src/engine/three/WebGLStudioRenderer.js';
   import { ensureFonts } from '/src/engine/fonts.js';
 
-  window.drawCover = async (spec, { format = 'png', pixelRatio = 1, patch = null } = {}) => {
+  window.drawCover = async (spec, { format = 'png', pixelRatio = 1, patch = null, quick = false } = {}) => {
+    // Fewer passes: grainier shadows, same composition
+    if (quick) webglStudio.samples = (kind) => Object.getPrototypeOf(webglStudio).samples.call(webglStudio, kind, true);
     await ensureFonts();
     const { scene, choices, notes } = directCover(spec);
     for (const [id, props] of Object.entries(patch || {})) Object.assign(scene.layers.find((l) => l.id === id) || {}, props);
@@ -29,5 +36,19 @@
     const { dataUrl } = await compositeSceneToDataUrl(scene, null, { format, pixelRatio });
     return { dataUrl, ms: Math.round(performance.now() - t), choices, notes };
   };
+  /** Where head, hair and hat (`head`) and the whole figure (`all`) begin and end, in fractions of the layer box. */
+  window.measureHero = (layer) => {
+    const root = new THREE.Group();
+    root.rotation.order = 'YXZ';
+    root.rotation.set(layer.pitch ?? 0.06, layer.yaw ?? -0.34, layer.roll ?? 0);
+    const rig = buildRobloxCharacterRig(layer);
+    root.add(rig);
+    const camera = subjectCamera(layer, 1.05);
+    clearHeadFromProps(root, camera);
+    const { width, height } = layer;
+    const share = (r) => [r.left / width, r.top / height, r.right / width, r.bottom / height].map((v) => Math.round(v * 1000) / 1000);
+    return { head: share(measureProjectedRect(rig.userData.bones.head, camera, width, height)), all: share(measureProjectedRect(root, camera, width, height)) };
+  };
+  window.directCover = directCover;
   window.ready = true;
 </script>

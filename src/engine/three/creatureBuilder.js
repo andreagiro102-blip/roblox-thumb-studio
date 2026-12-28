@@ -6,7 +6,7 @@
  */
 import * as THREE from 'three';
 import { CREATURE_TYPES } from '../../../shared/worldCatalog.js';
-import { liftDarkColor, makePlasticMat } from './RobloxRigBuilder.js';
+import { buildRobloxCharacterRig, liftDarkColor, makePlasticMat } from './RobloxRigBuilder.js';
 import { shapeGeometry } from './worlds/kit.js';
 
 const hex = (c) => `#${new THREE.Color(c).getHexString()}`;
@@ -599,6 +599,183 @@ const SPECIES = {
       block(root, hot, [0.95, 0.3, 0.95], [sx * 0.85, -2.05, 0.05], { bevel: 0.04 });
     }
     return facePlane(head, 1.6, 1.3, 0.85);
+  },
+
+  /** A Roblox character that has seen better days: same body as the hero, so the two belong to the same game. */
+  zombie(root, m, c, expression) {
+    const rig = buildRobloxCharacterRig({
+      pose: 'hero-idle',
+      joints: { headYaw: 6, headPitch: 2, headRoll: -14, torsoPitch: 14, torsoYaw: -6, torsoRoll: 5, leftArmPitch: -84, leftArmRoll: 12, leftArmYaw: 0, leftElbowBend: 14, rightArmPitch: -70, rightArmRoll: -18, rightArmYaw: 0, rightElbowBend: 30, leftLegPitch: -20, leftKneeBend: 14, rightLegPitch: 18, rightKneeBend: 26 },
+      outfit: 'jacket', skinColor: c.body, shirtColor: '#5b4a78', shirtAccent: '#40345a', pantsColor: '#4b5468', shoeColor: '#2b2522',
+      expression: expression === 'happy' ? 'smug' : 'zombie', eyeColor: c.accent, hair: 'none',
+    });
+    rig.scale.setScalar(0.96);
+    rig.position.y -= 0.25;
+    root.add(rig);
+    const { head, torso, leftShoulder } = rig.userData.bones;
+    // Open brain, stitches and torn holes that show the skin
+    const brain = makePlasticMat('#ff8fa8', { roughness: 0.25, clearcoat: 0.8 });
+    for (const [x, y, z, s] of [[-0.3, 1.56, 0.3, 0.46], [-0.6, 1.44, 0.12, 0.42], [-0.22, 1.6, -0.08, 0.48], [-0.56, 1.48, -0.26, 0.42], [-0.48, 1.36, 0.42, 0.34]]) soft(head, brain, [s, s * 0.8, s], [x, y, z], { r: s * 0.36 });
+    for (const [x, y, w, h, rz] of [[0.5, 0.62, 0.34, 0.5, 0.3], [-0.62, 1.2, 0.42, 0.26, -0.2]]) block(torso, m.shade, [w, h, 0.08], [x, y, 0.64], { rot: [0, 0, rz], bevel: 0.03 });
+    for (const y of [-0.2, -0.55]) block(leftShoulder, m.shade, [0.88, 0.2, 0.92], [0, y, 0], { rot: [0, 0, 0.1], bevel: 0.03 });
+    return rig.userData.face;
+  },
+
+  dino(root, m, c, expression) {
+    const angry = expression === 'angry';
+    const claw = makePlasticMat('#fff4dc', { roughness: 0.3, clearcoat: 0.6 });
+    // Heavy trunk leaning forward, legs like pillars, a tail that comes round the side
+    soft(root, m.body, [2.5, 2.5, 2.6], [0, -0.75, -0.6], { r: 0.55, rot: [0.3, 0, 0] });
+    soft(root, m.accent, [1.7, 2.1, 0.5], [0, -0.75, 0.72], { r: 0.22, rot: [0.16, 0, 0] });
+    for (let i = 0; i < 4; i++) soft(root, m.shadeAccent, [1.5, 0.12, 0.2], [0, -0.05 - i * 0.44, 1.02 - i * 0.05], { r: 0.05 });
+    soft(root, m.body, [1.8, 1.5, 1.6], [0, 0.55, -0.1], { r: 0.4, rot: [0.4, 0, 0] });
+    chain(root, 8, [0.2, -1.15, -1.7], 0.6, (i) => 1.45 - i * 0.16, () => m.body, 0.12, 0.13, -0.8);
+    for (const sx of [-1, 1]) {
+      soft(root, m.body, [1.15, 1.6, 1.7], [sx * 1.2, -1.35, -0.45], { r: 0.36, rot: [-0.15, 0, 0] });
+      soft(root, m.shade, [0.95, 1.0, 0.95], [sx * 1.25, -2.0, -0.3], { r: 0.24 });
+      soft(root, m.body, [1.2, 0.48, 1.6], [sx * 1.27, -2.34, 0.2], { r: 0.2 });
+      for (const q of [-0.38, 0, 0.38]) block(root, claw, [0.27, 0.3, 0.45], [sx * 1.27 + q, -2.42, 1.08], { taper: [0.7, 0.3], bevel: 0.05 });
+      // Tiny arms
+      const arm = new THREE.Group();
+      arm.position.set(sx * 1.15, 0.05, 0.6);
+      arm.rotation.set(-0.9, 0, sx * 0.25);
+      root.add(arm);
+      soft(arm, m.body, [0.42, 0.85, 0.42], [0, -0.3, 0], { r: 0.15 });
+      for (const q of [-0.11, 0.11]) block(arm, claw, [0.14, 0.34, 0.16], [q, -0.85, 0.05], { rot: [Math.PI, 0, 0], taper: 0.2, bevel: 0.03 });
+    }
+    // Head: a big box with a bigger mouth
+    const head = new THREE.Group();
+    head.position.set(0, 1.5, 0.55);
+    head.rotation.x = 0.12;
+    head.userData.isHead = true;
+    root.add(head);
+    const gape = angry || expression === 'shocked' ? 0.4 : 0.2;
+    soft(head, m.body, [2.75, 1.7, 2.2], [0, 0.35, -0.2], { r: 0.42 });
+    soft(head, m.body, [2.4, 1.05, 2.0], [0, 0.12, 1.25], { r: 0.34 });
+    soft(head, makePlasticMat('#8c1a2e', { roughness: 0.5 }), [1.95, 0.7, 2.2], [0, -0.55, 0.75], { r: 0.14, rot: [gape * 0.5, 0, 0] });
+    const jaw = new THREE.Group();
+    jaw.position.set(0, -0.62, -0.35);
+    jaw.rotation.x = gape;
+    head.add(jaw);
+    soft(jaw, m.shade, [2.25, 0.6, 2.5], [0, -0.3, 1.2], { r: 0.24 });
+    soft(jaw, m.tongue, [1.1, 0.24, 1.7], [0, 0.08, 1.2], { r: 0.1 });
+    for (let i = 0; i < 6; i++) block(head, m.white, [0.27, i % 2 ? 0.34 : 0.48, 0.24], [(i - 2.5) * 0.39, -0.48, 2.04 - Math.abs(i - 2.5) * 0.05], { rot: [Math.PI, 0, 0], taper: 0.15, bevel: 0.04 });
+    for (let i = 0; i < 5; i++) block(jaw, m.white, [0.25, 0.38, 0.22], [(i - 2) * 0.4, 0.14, 2.24 - Math.abs(i - 2) * 0.05], { taper: 0.15, bevel: 0.04 });
+    for (const sx of [-1, 1]) {
+      for (let i = 0; i < 4; i++) {
+        block(head, m.white, [0.22, 0.34, 0.26], [sx * 1.08, -0.42, 1.7 - i * 0.42], { rot: [Math.PI, 0, 0], taper: 0.15, bevel: 0.03 });
+        block(jaw, m.white, [0.2, 0.3, 0.24], [sx * 1.0, 0.12, 1.9 - i * 0.44], { taper: 0.15, bevel: 0.03 });
+      }
+      soft(head, m.dark, [0.24, 0.17, 0.12], [sx * 0.5, 0.42, 2.2], { r: 0.05 });
+      // Eyes stand on the brow, over the snout
+      const eye = new THREE.Group();
+      eye.position.set(sx * 0.78, 1.08, 0.78);
+      eye.rotation.y = sx * 0.12;
+      head.add(eye);
+      soft(eye, m.body, [0.98, 0.95, 0.7], [0, 0, -0.22], { r: 0.28 });
+      addMesh(eye, new THREE.SphereGeometry(0.4, 26, 20).scale(1, 1.08, 0.55), m.white, [0, 0, 0.12]);
+      addMesh(eye, new THREE.SphereGeometry(0.25, 22, 16).scale(1, 1.15, 0.5), glowMat('#ffb21a', 0.75), [-sx * 0.07, -0.02, 0.26]);
+      addMesh(eye, new THREE.SphereGeometry(0.15, 18, 14).scale(0.62, 1.4, 0.5), m.dark, [-sx * 0.08, -0.02, 0.36]);
+      addMesh(eye, new THREE.SphereGeometry(0.06, 10, 8), glowMat('#ffffff', 1.1), [0.04, 0.13, 0.44]);
+      soft(eye, m.shade, [1.12, 0.34, 0.62], [0, angry ? 0.36 : 0.52, 0.16], { r: 0.14, rot: [0.1, 0, angry ? sx * 0.36 : -sx * 0.08] });
+    }
+    for (let i = 0; i < 4; i++) block(head, m.accent, [0.36, 0.62 - i * 0.05, 0.5], [0, 1.12 - i * 0.08, 0.25 - i * 0.5], { taper: [0.6, 0.15], bevel: 0.05 });
+    for (let i = 0; i < 4; i++) block(root, m.accent, [0.36, 0.7, 0.6], [0, 0.85 - i * 0.5, -1.2 - i * 0.28], { rot: [-0.7 - i * 0.12, 0, 0], taper: [0.5, 0.15], bevel: 0.05 });
+    return facePlane(head, 2.6, 2.2, 2.3);
+  },
+
+  /** Jumps out of the water with its mouth open. */
+  shark(root, m, c, expression) {
+    const gum = makePlasticMat('#7d1026', { roughness: 0.4, clearcoat: 0.5 });
+    const foam = makePlasticMat('#eafaff', { roughness: 0.4, clearcoat: 0.4 });
+    const water = makePlasticMat('#2fb6ea', { roughness: 0.1, clearcoat: 1 });
+    const body = new THREE.Group();
+    body.position.set(0, 0.1, -0.2);
+    body.rotation.x = -0.28;
+    body.userData.isHead = true;
+    root.add(body);
+    soft(body, m.body, [3.1, 4.3, 2.3], [0, -0.35, -0.5], { r: 0.85, taper: 0.86 });
+    soft(body, m.accent, [2.5, 2.6, 0.6], [0, -1.35, 0.62], { r: 0.28 });
+    // Snout over an open mouth with two rows of teeth
+    soft(body, m.body, [2.9, 1.25, 2.3], [0, 1.6, 0.35], { r: 0.5, taper: [0.72, 0.7] });
+    soft(body, m.body, [1.7, 0.7, 0.8], [0, 1.72, 1.35], { r: 0.3 });
+    const open = expression === 'happy' ? 1.05 : 1.45;
+    soft(body, gum, [2.25, open, 0.5], [0, 0.98 - open / 2, 0.82], { r: 0.2 });
+    soft(body, m.tongue, [1.1, 0.36, 0.3], [0, 1.1 - open, 1.02], { r: 0.13 });
+    for (let i = 0; i < 7; i++) block(body, m.white, [0.31, i % 2 ? 0.36 : 0.5, 0.2], [(i - 3) * 0.32, 0.88, 1.14 - Math.abs(i - 3) * 0.03], { rot: [Math.PI, 0, 0], taper: 0.1, bevel: 0.03 });
+    for (let i = 0; i < 6; i++) block(body, m.white, [0.29, i % 2 ? 0.42 : 0.32, 0.18], [(i - 2.5) * 0.34, 1.06 - open, 1.14 - Math.abs(i - 2.5) * 0.03], { taper: 0.1, bevel: 0.03 });
+    for (const sx of [-1, 1]) {
+      const eye = new THREE.Group();
+      eye.position.set(sx * 1.08, 1.42, 1.02);
+      eye.rotation.y = sx * 0.55;
+      body.add(eye);
+      addMesh(eye, new THREE.SphereGeometry(0.36, 24, 18).scale(1, 1, 0.6), m.white);
+      addMesh(eye, new THREE.SphereGeometry(0.21, 20, 14).scale(1, 1.1, 0.6), m.dark, [-sx * 0.05, -0.03, 0.14]);
+      addMesh(eye, new THREE.SphereGeometry(0.06, 10, 8), glowMat('#ffffff', 1.1), [0.05, 0.08, 0.27]);
+      soft(eye, m.shade, [0.95, 0.28, 0.5], [0, expression === 'happy' ? 0.42 : 0.26, 0.08], { r: 0.11, rot: [0, 0, expression === 'happy' ? 0 : sx * 0.42] });
+      for (let i = 0; i < 3; i++) soft(body, m.shade, [0.1, 0.8, 0.16], [sx * 1.52, -0.5, 0.35 - i * 0.32], { r: 0.04, rot: [0.2, 0, 0] });
+      plate(body, m.shade, [[0, 0.5], [1.75 * sx, -0.75], [1.35 * sx, -1.0], [0, -0.55]], 0.26, [sx * 1.35, -0.75, 0], [0, -sx * 0.4, 0], 0.1);
+    }
+    plate(body, m.shade, [[-0.9, 0], [0.7, 0], [-0.75, 1.7], [-1.1, 1.75]], 0.28, [0, 0.6, -1.75], [0, Math.PI / 2, 0], 0.1);
+    // Ring of water and spray
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const s = 0.75 + ((i * 7) % 5) * 0.09;
+      soft(root, i % 3 ? foam : water, [s * 1.3, s * 1.1, s], [Math.sin(a) * 2.15, -2.25 + (i % 2) * 0.16, Math.cos(a) * 1.65], { r: s * 0.36 });
+      if (i % 2) soft(root, i % 4 === 1 ? water : foam, [0.3, 0.4, 0.3], [Math.sin(a) * 2.6, -1.35 + ((i * 3) % 4) * 0.28, Math.cos(a) * 1.8], { r: 0.13 });
+    }
+    soft(root, water, [4.6, 0.6, 3.8], [0, -2.5, 0], { r: 0.28 });
+    return facePlane(body, 2.6, 2.4, 1.36);
+  },
+
+  /** Sports car seen from the front: `body` is the paint, `accent` the stripes. */
+  car(root, m, c) {
+    const paint = makePlasticMat(c.body, { roughness: 0.14, clearcoat: 1 });
+    const stripe = makePlasticMat(c.accent, { roughness: 0.16, clearcoat: 1 });
+    const glass = makePlasticMat('#16203a', { roughness: 0.05, metalness: 0.5, clearcoat: 1 });
+    const dark = makePlasticMat('#171a24', { roughness: 0.4, clearcoat: 0.4 });
+    const steel = makePlasticMat('#dfe6f0', { roughness: 0.18, metalness: 0.7, clearcoat: 0.8 });
+    const car = new THREE.Group();
+    car.scale.setScalar(1.16);
+    car.position.y = -0.35;
+    car.userData.isHead = true;
+    root.add(car);
+    soft(car, paint, [3.5, 0.85, 6.4], [0, -0.85, 0], { r: 0.34 });
+    soft(car, paint, [3.3, 0.6, 2.7], [0, -0.42, 1.75], { r: 0.26, taper: [0.9, 0.78], rot: [0.09, 0, 0] });
+    soft(car, paint, [3.35, 0.6, 1.7], [0, -0.32, -2.1], { r: 0.26 });
+    // Cabin
+    soft(car, glass, [2.75, 1.05, 2.9], [0, 0.3, -0.45], { r: 0.3, taper: [0.74, 0.6] });
+    soft(car, paint, [2.0, 0.2, 1.65], [0, 0.82, -0.5], { r: 0.08 });
+    for (const x of [-0.3, 0.3]) {
+      soft(car, stripe, [0.34, 0.06, 2.5], [x, -0.1, 1.75], { r: 0.02, rot: [0.14, 0, 0] });
+      soft(car, stripe, [0.34, 0.06, 1.6], [x, 0.93, -0.5], { r: 0.02 });
+      soft(car, stripe, [0.34, 0.5, 0.06], [x, -0.62, 3.16], { r: 0.02 });
+    }
+    // Nose: air intake, splitter, lights
+    soft(car, dark, [2.1, 0.42, 0.3], [0, -0.95, 3.12], { r: 0.1 });
+    for (let i = 0; i < 5; i++) block(car, steel, [0.06, 0.34, 0.1], [(i - 2) * 0.38, -0.95, 3.27], { bevel: 0.01 });
+    soft(car, dark, [3.6, 0.16, 0.9], [0, -1.28, 2.95], { r: 0.07 });
+    for (const sx of [-1, 1]) {
+      soft(car, dark, [0.92, 0.42, 0.4], [sx * 1.16, -0.52, 2.98], { r: 0.12, rot: [-0.1, sx * 0.2, -sx * 0.12] });
+      soft(car, glowMat('#fff8e0', 1.35), [0.74, 0.24, 0.34], [sx * 1.16, -0.5, 3.08], { r: 0.09, rot: [-0.1, sx * 0.2, -sx * 0.12] });
+      soft(car, glowMat('#ff3040', 1), [0.9, 0.2, 0.1], [sx * 1.05, -0.5, -3.18], { r: 0.04 });
+      soft(car, paint, [0.42, 0.26, 0.3], [sx * 1.72, 0.14, 0.75], { r: 0.1 });
+      soft(car, dark, [0.16, 0.24, 2.6], [sx * 1.74, -1.12, 0], { r: 0.06 });
+      block(car, dark, [0.16, 0.62, 0.3], [sx * 1.1, 0.16, -2.65], { bevel: 0.04 });
+      for (const z of [1.95, -1.95]) {
+        soft(car, paint, [0.5, 0.72, 1.85], [sx * 1.6, -0.6, z], { r: 0.24 });
+        const wheel = new THREE.Group();
+        wheel.position.set(sx * 1.6, -1.12, z);
+        wheel.rotation.z = Math.PI / 2;
+        car.add(wheel);
+        addMesh(wheel, new THREE.CylinderGeometry(0.72, 0.72, 0.62, 30), dark);
+        addMesh(wheel, new THREE.CylinderGeometry(0.46, 0.46, 0.66, 24), steel);
+        addMesh(wheel, new THREE.CylinderGeometry(0.36, 0.36, 0.68, 24), dark);
+        for (let i = 0; i < 5; i++) block(wheel, steel, [0.14, 0.7, 0.82], [0, 0, 0], { rot: [0, (i / 5) * Math.PI, 0], bevel: 0.03 });
+      }
+    }
+    soft(car, stripe, [3.5, 0.14, 0.8], [0, 0.52, -2.75], { r: 0.05, rot: [-0.14, 0, 0] });
+    return facePlane(car, 3, 1.5, 3.32);
   },
 };
 

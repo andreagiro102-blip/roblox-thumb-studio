@@ -157,17 +157,17 @@ export const LAYER_FIELD_GUIDE = {
     purpose:
       'Articulated 3D Poseable Roblox Character Rig (beveled R15 joints) with 15 pose presets, per-joint angle controls (head, torso, arms, elbows, legs, knees), 7 facial expressions, 3D hats/eyewear/hand props, outfits, optional live Roblox username color sync, lit by the world behind it. strokeWidth and rimLightSize add an old-style outline and glow: better left at 0.',
     keyProps: [
-      'pose (hero-idle|point-left|point-right|shocked-omg|victory-jump|running|flex-rich|hero-slash|shrug|holding-two-hands|thinking|wave|reach|power-up|flying-kick)',
+      'pose (hero-idle|point-left|point-right|shocked-omg|victory-jump|running|flex-rich|hero-slash|shrug|holding-two-hands|thinking|wave|reach|power-up|flying-kick|power-kick|aim|glam)',
       'joints ({ headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftArmYaw, leftElbowBend, rightArmPitch, rightArmRoll, rightArmYaw, rightElbowBend, leftLegPitch, leftLegRoll, leftKneeBend, rightLegPitch, rightLegRoll, rightKneeBend, bodyY } in degrees)',
       'expression (happy|shocked|smug|cool|angry|excited|nervous)',
       'outfit (jacket|hoodie|suit|engineer|armor|classic|apron)',
-      'hat (none|hard-hat|crown|headphones|cap|visor|ninja-mask|chef-hat|witch-hat|pirate-hat)',
+      'hat (none|hard-hat|crown|headphones|cap|visor|ninja-mask|chef-hat|witch-hat|pirate-hat|straw-hat|police-cap|helmet)',
       'hair (none|messy|spiky|long|ponytail|bob)',
       'hairColor',
       'eyeColor',
       'eyewear (none|shades|cyber-glasses)',
-      'rightProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy|katana|pizza|flashlight|pickaxe)',
-      'leftProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy|katana|pizza|flashlight|pickaxe)',
+      'rightProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy|katana|pizza|flashlight|pickaxe|carrot|football|blaster|fishing-rod|fish|staff|microphone)',
+      'leftProp (none|cash-stack|wrench|sword|server-blade|tablet|hammer|trophy|katana|pizza|flashlight|pickaxe|carrot|football|blaster|fishing-rod|fish|staff|microphone)',
       'robloxUser (optional username to sync Roblox body colors)',
       'skinColor',
       'shirtColor',
@@ -732,6 +732,42 @@ export const CHARACTER_POSE_PRESETS = [
       leftLegPitch: -20, leftLegRoll: 6, leftKneeBend: 100, rightLegPitch: -84, rightLegRoll: -10, rightKneeBend: 4, bodyY: 0.5,
     },
   },
+  {
+    id: 'power-kick',
+    label: 'Tiro in porta',
+    yaw: -0.42,
+    pitch: 0.06,
+    joints: {
+      headYaw: 18, headPitch: 6, headRoll: 6, torsoPitch: -10, torsoYaw: 18, torsoRoll: 8,
+      leftArmPitch: -52, leftArmRoll: 50, leftArmYaw: 0, leftElbowBend: 34,
+      rightArmPitch: 34, rightArmRoll: -52, rightArmYaw: 0, rightElbowBend: 40,
+      leftLegPitch: 8, leftLegRoll: 6, leftKneeBend: 16, rightLegPitch: -62, rightLegRoll: -16, rightKneeBend: 12, bodyY: 0.06,
+    },
+  },
+  {
+    id: 'aim',
+    label: 'Prende la mira',
+    yaw: -0.4,
+    pitch: 0.08,
+    joints: {
+      headYaw: 18, headPitch: 4, headRoll: -6, torsoPitch: 6, torsoYaw: 14, torsoRoll: -3,
+      leftArmPitch: 18, leftArmRoll: 24, leftArmYaw: 0, leftElbowBend: 62,
+      rightArmPitch: -28, rightArmRoll: -24, rightArmYaw: 0, rightElbowBend: 58,
+      leftLegPitch: 18, leftLegRoll: 10, leftKneeBend: 22, rightLegPitch: -22, rightLegRoll: -10, rightKneeBend: 24, bodyY: -0.04,
+    },
+  },
+  {
+    id: 'glam',
+    label: 'Posa da sfilata',
+    yaw: -0.24,
+    pitch: 0.05,
+    joints: {
+      headYaw: 12, headPitch: -6, headRoll: 9, torsoPitch: -3, torsoYaw: -8, torsoRoll: -6,
+      leftArmPitch: 8, leftArmRoll: 44, leftArmYaw: 0, leftElbowBend: 96,
+      rightArmPitch: -128, rightArmRoll: -34, rightArmYaw: 0, rightElbowBend: 66,
+      leftLegPitch: 10, leftLegRoll: 6, leftKneeBend: 10, rightLegPitch: -14, rightLegRoll: -4, rightKneeBend: 20, bodyY: 0,
+    },
+  },
 ];
 
 export const CHARACTER_EXPRESSIONS = [
@@ -755,6 +791,9 @@ export const CHARACTER_HATS = [
   { id: 'chef-hat', label: 'Cappello da Chef' },
   { id: 'witch-hat', label: 'Cappello da Strega' },
   { id: 'pirate-hat', label: 'Cappello da Pirata' },
+  { id: 'straw-hat', label: 'Cappello di Paglia' },
+  { id: 'police-cap', label: 'Cappello da Poliziotto' },
+  { id: 'helmet', label: 'Casco da Corsa' },
 ];
 
 export const CHARACTER_HAIR = [
@@ -780,6 +819,13 @@ export const CHARACTER_OUTFITS = [
   { id: 'armor', label: 'Armatura Cyber' },
   { id: 'classic', label: 'Classico Roblox' },
   { id: 'apron', label: 'Grembiule da Cuoco' },
+  { id: 'racer', label: 'Tuta da Pilota' },
+  { id: 'jersey', label: 'Maglia da Calcio' },
+  { id: 'overalls', label: 'Salopette da Contadino' },
+  { id: 'prisoner', label: 'Divisa da Detenuto' },
+  { id: 'tactical', label: 'Giubbotto Tattico' },
+  { id: 'superhero', label: 'Supereroe con Mantello' },
+  { id: 'dress', label: 'Vestito da Sfilata' },
 ];
 
 export const CHARACTER_PROPS = [
@@ -795,6 +841,13 @@ export const CHARACTER_PROPS = [
   { id: 'pizza', label: 'Trancio di Pizza' },
   { id: 'flashlight', label: 'Torcia' },
   { id: 'pickaxe', label: 'Piccone' },
+  { id: 'carrot', label: 'Carota Gigante' },
+  { id: 'football', label: 'Pallone' },
+  { id: 'blaster', label: 'Blaster Giocattolo' },
+  { id: 'fishing-rod', label: 'Canna da Pesca' },
+  { id: 'fish', label: 'Pesce' },
+  { id: 'staff', label: 'Bastone Magico' },
+  { id: 'microphone', label: 'Microfono' },
 ];
 
 export function resolveCharacterPoseJoints(poseId = 'hero-idle', customJoints = {}) {

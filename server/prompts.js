@@ -54,9 +54,9 @@ Build the cover from these layers. A new cover needs scenery at the back (a "wor
    - html, css
 
 9. "rig3d" — Articulated 3D Poseable Roblox Character Rig (lit by the world behind it, leaves a shadow on its ground)
-   - pose ("hero-idle"|"point-left"|"point-right"|"shocked-omg"|"victory-jump"|"running"|"flex-rich"|"hero-slash"|"shrug"|"holding-two-hands"|"thinking"|"wave"|"reach"|"power-up"|"flying-kick")
+   - pose ("hero-idle"|"point-left"|"point-right"|"shocked-omg"|"victory-jump"|"running"|"flex-rich"|"hero-slash"|"shrug"|"holding-two-hands"|"thinking"|"wave"|"reach"|"power-up"|"flying-kick"|"power-kick"|"aim"|"glam")
    - joints (optional degree overrides: headYaw, headPitch, headRoll, torsoPitch, torsoYaw, torsoRoll, leftArmPitch, leftArmRoll, leftElbowBend, rightArmPitch, rightArmRoll, rightElbowBend, leftLegPitch, leftKneeBend, rightLegPitch, rightKneeBend, bodyY)
-   - expression ("happy"|"shocked"|"smug"|"cool"|"angry"|"excited"|"nervous"), outfit ("jacket"|"hoodie"|"suit"|"engineer"|"armor"|"classic"|"apron"), hat ("none"|"hard-hat"|"crown"|"headphones"|"cap"|"visor"|"pirate-hat"|"chef-hat"|"ninja-mask"), hair ("none"|"messy"|"spiky"|"long"|"ponytail"|"bob"), eyewear ("none"|"shades"|"cyber-glasses"), rightProp / leftProp ("none"|"cash-stack"|"wrench"|"server-blade"|"sword"|"tablet"|"hammer"|"trophy")
+   - expression ("happy"|"shocked"|"smug"|"cool"|"angry"|"excited"|"nervous"), outfit ("jacket"|"hoodie"|"suit"|"engineer"|"armor"|"classic"|"apron"|"racer"|"jersey"|"overalls"|"prisoner"|"tactical"|"superhero"|"dress"), hat ("none"|"hard-hat"|"crown"|"headphones"|"cap"|"visor"|"pirate-hat"|"chef-hat"|"ninja-mask"|"straw-hat"|"police-cap"|"helmet"), hair ("none"|"messy"|"spiky"|"long"|"ponytail"|"bob"), eyewear ("none"|"shades"|"cyber-glasses"), rightProp / leftProp ("none"|"cash-stack"|"wrench"|"server-blade"|"sword"|"tablet"|"hammer"|"trophy"|"katana"|"pizza"|"flashlight"|"pickaxe"|"carrot"|"football"|"blaster"|"fishing-rod"|"fish"|"staff"|"microphone")
    - robloxUser (optional color sync), skinColor, hairColor, eyeColor, shirtColor, shirtAccent, pantsColor, hatColor, propColor, yaw, pitch, roll, zoom, lens (0..1: how close the camera is), rimLightColor. Leave strokeWidth and rimLightSize at 0
 
 ## REAL VISUAL BOUNDS & COMPOSITION RULES

@@ -13,7 +13,9 @@ import { haunted } from './halls.js';
 import { meadow } from './nature.js';
 import { volcano } from './fantasy.js';
 import { candy, skyObby, space } from './dreams.js';
+import { arcane } from './arcane.js';
 import { arena, dojo } from './battle.js';
+import { farm, prison, racetrack, runway, stadium, wasteland } from './play.js';
 import { city, factory, shopStreet } from './urban.js';
 import { vault } from './vault.js';
 import { island, jungle, snow } from './wild.js';
@@ -34,6 +36,13 @@ const BUILDERS = {
   vault,
   dojo,
   arena,
+  racetrack,
+  stadium,
+  runway,
+  farm,
+  prison,
+  wasteland,
+  arcane,
 };
 
 export const CAMERA_Z = 10;

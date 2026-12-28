@@ -300,11 +300,13 @@ export function shapeGeometry(kind, w, h, d, bevel, ...rest) {
   if (kind === 'soft') {
     const [seg, taper = 1] = rest;
     shape = roundedBox(w, h, d, bevel, seg);
-    if (taper !== 1) {
+    // One number for both sides, or [across, deep]
+    const [tx, tz] = [taper].flat().length === 2 ? taper : [taper, taper];
+    if (tx !== 1 || tz !== 1) {
       for (let i = 0; i < shape.p.length; i += 3) {
-        const k = 1 + (taper - 1) * (shape.p[i + 1] / h);
-        shape.p[i] *= k;
-        shape.p[i + 2] *= k;
+        const t = shape.p[i + 1] / h;
+        shape.p[i] *= 1 + (tx - 1) * t;
+        shape.p[i + 2] *= 1 + (tz - 1) * t;
       }
     }
   } else {

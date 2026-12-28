@@ -4,7 +4,7 @@ import { blockTree, building, cloud, coin, crate } from './props.js';
 
 const NEON = ['#22e6ff', '#ff3df0', '#8a5cff', '#ffd23c', '#3dffa2'];
 
-function car(k, x, z, ry, color, s = 1) {
+export function car(k, x, z, ry, color, s = 1, { lights = true } = {}) {
   k.at(x, 0, z, { ry, s }, () => {
     k.box('gloss', color, [2.3, 0.75, 4.8], [0, 0.42, 0], { bevel: 0.2, shade: 0.3 });
     k.box('gloss', color, [2.25, 0.3, 1.5], [0, 1.05, 1.55], { bevel: 0.12, taper: [0.94, 0.8] });
@@ -13,9 +13,9 @@ function car(k, x, z, ry, color, s = 1) {
     k.box('gloss', color, [2.2, 0.12, 0.5], [0, 1.55, -2.25], { bevel: 0.04 });
     for (const sx of [-1, 1]) {
       k.box('matte', '#14161f', [0.14, 0.4, 0.2], [sx * 0.8, 1.15, -2.25], {});
-      k.box('glow', mul('#fff6d8', 1.3), [0.56, 0.26, 0.14], [sx * 0.76, 0.74, 2.38], { bevel: 0.04 });
-      k.box('glow', mul('#ff2840', 1.2), [0.72, 0.2, 0.14], [sx * 0.68, 0.84, -2.4], { bevel: 0.03 });
-      k.halo('#fff2c8', 1.7, [sx * 0.76, 0.87, 2.6], 0.5);
+      k.box(lights ? 'glow' : 'gloss', lights ? mul('#fff6d8', 1.3) : '#8f9a86', [0.56, 0.26, 0.14], [sx * 0.76, 0.74, 2.38], { bevel: 0.04 });
+      k.box(lights ? 'glow' : 'gloss', lights ? mul('#ff2840', 1.2) : '#6b2a2a', [0.72, 0.2, 0.14], [sx * 0.68, 0.84, -2.4], { bevel: 0.03 });
+      if (lights) k.halo('#fff2c8', 1.7, [sx * 0.76, 0.87, 2.6], 0.5);
       for (const wz of [1.5, -1.5]) {
         k.at(sx * 1.08, 0.46, wz, { rz: Math.PI / 2 }, () => {
           k.cyl('matte', '#0d0f16', [0.47, 0.47, 0.4], [0, -0.2, 0], { seg: 16, shade: 0 });

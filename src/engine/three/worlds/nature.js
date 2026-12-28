@@ -9,7 +9,7 @@ export function terrace(k, x, z, w, h, d, { grass, dirt, ry = 0 }) {
   return h - 0.1;
 }
 
-function windmill(k, x, z, s, ry, { wall = '#fff1dc', roof = '#e2483d', spin = 0.4 } = {}) {
+export function windmill(k, x, z, s, ry, { wall = '#fff1dc', roof = '#e2483d', spin = 0.4 } = {}) {
   k.at(x, 0, z, { s, ry }, () => {
     k.box('matte', wall, [4, 6.6, 4], [0, 0, 0], { taper: 0.72, bevel: 0.16, shade: 0.3 });
     k.box('matte', '#a8a29a', [4.3, 0.8, 4.3], [0, -0.1, 0], { bevel: 0.14 });

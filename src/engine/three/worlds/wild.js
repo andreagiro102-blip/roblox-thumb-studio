@@ -34,7 +34,7 @@ function vine(k, x, y, z, length, color) {
 }
 
 export const jungle = {
-  mood: { sky: '#d8f0c0', ground: '#4d7a3c', ambient: 0.95, key: '#fff0c0', keyPower: 2.7, fog: [20, 95, 0.9], sun: [0.7, 0.3], disc: 0, discSize: 0.001, glowPower: 0.32, rays: 0.4, bloom: 0.3, saturation: 1.05, mist: 0.08, tilt: 0.04, skyHeight: 0.42 },
+  mood: { sky: '#d8f0c0', ground: '#4d7a3c', ambient: 1.25, key: '#fff0c0', keyPower: 3.3, fog: [20, 95, 0.9], sun: [0.7, 0.3], disc: 0, discSize: 0.001, glowPower: 0.32, rays: 0.4, bloom: 0.3, saturation: 1.05, mist: 0.08, tilt: 0.04, exposure: 1.22, skyHeight: 0.42 },
   build({ k, rng, pal, x, half, focus, title, scatter, aspect }) {
     const leaf = pal[2];
     const stone = pal[3];

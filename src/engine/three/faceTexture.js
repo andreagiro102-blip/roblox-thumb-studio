@@ -16,6 +16,8 @@ const EXPRESSIONS = {
   nervous: { open: 1.12, iris: 0.5, brow: [-30, -26, 22], mouth: 'wobble', sweat: true },
   angry: { open: 0.92, iris: 0.62, brow: [38, 34, -30], lid: 0.3, mouth: 'grit' },
   smug: { open: 0.92, iris: 0.68, brow: [4, 6, -18], lid: 0.3, raise: true, mouth: 'smirk' },
+  // Not in the list of a hero: it belongs to the zombie creature
+  zombie: { open: 0.98, iris: 0.4, brow: [26, 26, -20], lid: 0.2, mouth: 'groan' },
   cool: { open: 0.95, iris: 0.7, brow: [2, 12, -8], lid: 0.16, mouth: 'grin' },
 };
 
@@ -166,6 +168,24 @@ const MOUTHS = {
     ctx.moveTo(626, MOUTH_TOP - 40);
     ctx.quadraticCurveTo(664, MOUTH_TOP - 22, 668, MOUTH_TOP + 8);
     ctx.stroke();
+  },
+  groan(ctx) {
+    const path = new Path2D(`M 352 ${MOUTH_TOP + 24} Q 430 ${MOUTH_TOP - 30} 520 ${MOUTH_TOP - 8} T 676 ${MOUTH_TOP + 4} Q 690 ${MOUTH_TOP + 170} 540 ${MOUTH_TOP + 182} Q 360 ${MOUTH_TOP + 190} 352 ${MOUTH_TOP + 24} Z`);
+    openMouth(ctx, path, { tongue: 176 });
+    // Few teeth, none of them straight
+    ctx.save();
+    ctx.clip(path);
+    ctx.fillStyle = '#f3e7b8';
+    ctx.lineWidth = 9;
+    for (const [x, y, w, h, tilt] of [[392, -30, 58, 92, 0.1], [468, -34, 50, 74, -0.08], [586, -30, 60, 98, 0.06], [646, -20, 46, 66, -0.1], [430, 118, 54, 90, -0.1], [560, 126, 58, 90, 0.1]]) {
+      ctx.save();
+      ctx.translate(x, MOUTH_TOP + y);
+      ctx.rotate(tilt);
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeRect(0, 0, w, h);
+      ctx.restore();
+    }
+    ctx.restore();
   },
   wobble(ctx) {
     const path = new Path2D(`M 388 ${MOUTH_TOP + 26} Q 432 ${MOUTH_TOP - 14} 470 ${MOUTH_TOP + 12} T 554 ${MOUTH_TOP + 12} T 636 ${MOUTH_TOP + 26} Q 640 ${MOUTH_TOP + 108} 594 ${MOUTH_TOP + 88} T 512 ${MOUTH_TOP + 94} T 430 ${MOUTH_TOP + 88} T 388 ${MOUTH_TOP + 26} Z`);

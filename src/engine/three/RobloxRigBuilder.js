@@ -5,8 +5,8 @@
  * - Chamfered/beveled limbs & torso (catches studio softbox specular highlights like Blender GFX!)
  * - Authentic lathe-sculpted Roblox dome head + crisp 512x512 procedural expression textures
  * - Full kinematic joint hierarchy (Head, Torso, Shoulders, Elbows, Hips, Knees)
- * - 6 sculpted 3D outfits (jacket, hoodie, suit, engineer, armor, classic)
- * - 10 3D hats + 2 3D eyewear styles + 11 3D hand props attached to hand bones (the newer ones in rigAccessories.js)
+ * - Sculpted 3D outfits (here and in rigOutfits.js)
+ * - 3D hats, eyewear and hand props attached to the bones (the newer ones in rigAccessories.js)
  */
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
@@ -15,6 +15,7 @@ import { createBendableLimbGeometry, createLimbCurve } from './limbGeometry.js';
 import { makeFaceTexture } from './faceTexture.js';
 import { buildHair, HAIR_STYLES } from './hair.js';
 import { HATS, PROPS } from './rigAccessories.js';
+import { OUTFITS } from './rigOutfits.js';
 
 const DEG = Math.PI / 180;
 const HEAD_SCALE = 1.3;
@@ -502,8 +503,12 @@ function addOutfitDetails(torsoGroup, outfit, shirtColor, shirtAccent) {
     put(createBeveledBoxGeometry(2.04, 0.2, 1.1, 0.06, 0.04), trim, 0, 0.12, 0);
     put(createBeveledBoxGeometry(0.4, 0.3, 0.14, 0.08, 0.05), goldMat, 0, 0.12, 0.55);
     put(createBeveledBoxGeometry(1.3, 0.24, 1.12, 0.1, 0.07), deep, 0, 1.72, 0);
+  } else if (Object.hasOwn(OUTFITS, outfit)) {
+    OUTFITS[outfit]({ put, box: createBeveledBoxGeometry, cloth: makeClothMat, plastic: makePlasticMat, shirt: liftDarkColor(shirtColor), accent: shirtAccent || '#38bdf8' });
   }
 }
+
+const kicksBall = (layer) => layer.rightProp === 'football' && ['power-kick', 'flying-kick'].includes(layer.pose);
 
 /**
  * Builds an articulated 3D Roblox R15 character group ready for Three.js rendering.
@@ -523,7 +528,7 @@ export function buildRobloxCharacterRig(layer) {
   const skinMat = makePlasticMat(skinColor, { roughness: 0.5, clearcoat: 0.12 });
   const cloth = outfit === 'armor' ? (c) => makePlasticMat(c, { roughness: 0.4, clearcoat: 0.3 }) : makeClothMat;
   const shirtMat = cloth(liftDarkColor(shirtColor));
-  const sleeveMat = outfit === 'classic' ? skinMat : cloth(liftDarkColor(shirtColor));
+  const sleeveMat = ['classic', 'dress'].includes(outfit) ? skinMat : cloth(liftDarkColor(shirtColor));
   const cuffMat = cloth(shirtAccent);
   const pantsMat = makeClothMat(liftDarkColor(pantsColor));
   const hemMat = makeClothMat(liftDarkColor(pantsColor).multiplyScalar(1.5));
@@ -665,7 +670,7 @@ export function buildRobloxCharacterRig(layer) {
     shoulder.add(wrist);
     bones[isLeft ? 'leftWrist' : 'rightWrist'] = wrist;
 
-    if (outfit !== 'classic') {
+    if (!['classic', 'dress'].includes(outfit)) {
       const cuff = new THREE.Mesh(createBeveledBoxGeometry(0.88, 0.16, 0.92, 0.04, 0.025), cuffMat);
       cuff.position.set(0, 0.03, 0);
       cuff.castShadow = true;
@@ -688,7 +693,9 @@ export function buildRobloxCharacterRig(layer) {
     const propAnchor = new THREE.Group();
     propAnchor.position.set(0, -0.28, 0.14);
     wrist.add(propAnchor);
-    addHandPropMesh(propAnchor, isLeft ? layer.leftProp : layer.rightProp, propColor, shirtAccent);
+    const held = isLeft ? layer.leftProp : layer.rightProp;
+    // In a kick the ball leaves the hand for the foot (buildLeg)
+    if (!kicksBall(layer) || isLeft) addHandPropMesh(propAnchor, held, propColor, shirtAccent);
     propAnchor.userData.isHandProp = true;
   };
 
@@ -741,6 +748,15 @@ export function buildRobloxCharacterRig(layer) {
     part(createBeveledBoxGeometry(1.06, 0.17, 1.4, 0.08, 0.05), soleMat, 0, -0.35, 0.15);
     for (const z of [0.36, 0.5]) part(createBeveledBoxGeometry(0.56, 0.07, 0.08, 0.03, 0.02), soleMat, 0, 0.09 - (z - 0.36) * 0.5, z, 0.3);
     for (const x of [-0.5, 0.5]) part(createBeveledBoxGeometry(0.05, 0.14, 0.6, 0.02, 0.015), stripeMat, x, -0.12, 0.05, 0.25);
+
+    if (!isLeft && kicksBall(layer)) {
+      const ball = new THREE.Group();
+      ball.position.set(-0.12, -0.35, 1.42);
+      ball.scale.setScalar(1.12);
+      ankle.add(ball);
+      addHandPropMesh(ball, 'football');
+      ball.children[0].position.y = 0.86;
+    }
   };
 
   buildLeg('left');
