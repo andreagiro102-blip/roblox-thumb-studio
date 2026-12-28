@@ -120,3 +120,11 @@ export function rankByKeywords(list, text) {
     .sort((a, b) => b.hits - a.hits || a.order - b.order)
     .map((m) => m.id);
 }
+
+/** The world that goes with the brief when its words leave no doubt ("zombies", "prison"), or null. */
+export function settledWorld(text) {
+  const words = wordsOf(text);
+  const [best] = rankByKeywords(WORLD_TYPES, text);
+  const sure = WORLD_TYPES.find((w) => w.id === best)?.keywords.some((k) => (weights.get(stemOf(k)) ?? 1) > 1 && (words.includes(` ${k} `) || words.includes(` ${k}s `)));
+  return sure ? best : null;
+}

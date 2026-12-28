@@ -54,7 +54,7 @@ With the studio open you watch the cover change live. With it closed, the agent 
 
 The same four requests, given to **Claude Haiku 5.5** with version 9.0 (left) and version 9.1 (right), with no help and no retouching:
 
-![Same model, same requests: 9.0 on the left, 9.1 on the right](docs/media/small-model.jpg)
+![Same model, same requests: 9.0 on the left, 9.1 on the right](docs/media/small-model-9.1.jpg)
 
 With 9.0 the model understood the request but did not find the parts: a factory had to do as a prison, a monster painted green as a zombie. Now the program reads the kind of game from the sentence and brings the place, the costume and the enemies: the model only has to look and, if needed, correct.
 

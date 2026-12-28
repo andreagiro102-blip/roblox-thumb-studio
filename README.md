@@ -72,7 +72,7 @@ Puoi anche fare tutto a mano: trascina, ruota in 3D, incolla uno screenshot con 
 
 Le stesse quattro richieste a **Claude Haiku 5.5**, con la versione 9.0 (a sinistra) e con la 9.1 (a destra), senza aiutarlo e senza ritoccare i risultati:
 
-![Stesso modello, stesse richieste: 9.0 a sinistra, 9.1 a destra](docs/media/small-model.jpg)
+![Stesso modello, stesse richieste: 9.0 a sinistra, 9.1 a destra](docs/media/small-model-9.1.jpg)
 
 Con la 9.0 il modello capiva la richiesta ma non trovava i pezzi: per la prigione doveva adattare una fabbrica, per gli zombie un mostro dipinto di verde. Ora il programma riconosce il genere dalla frase e mette da solo posto, costume e nemici: al modello resta da guardare e, se serve, correggere.
 

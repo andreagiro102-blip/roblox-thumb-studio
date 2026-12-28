@@ -20,6 +20,25 @@ A ogni richiesta aggiungi: *"Usa solo gli strumenti MCP bloxthumb-studio (lo stu
 | tycoon | Crea una copertina 16:9 per il mio gioco Roblox 'Pizza Tycoon', dove costruisci la tua pizzeria e diventi ricco. |
 | detail | Crea una copertina 16:9 per il mio gioco Roblox 'Sky Pirates': isola tropicale al tramonto, un pirata a SINISTRA con la spada, un drago rosso, titolo azzurro, etichetta 'BETA'. |
 
+## La 9.1 con Claude Haiku 5.5, dicembre 2026
+
+Quattro richieste sui generi che la 9.0 non conosceva, date con le stesse parole alle due versioni, un agente nuovo per ciascuna:
+
+| Nome | Richiesta |
+| :--- | :--- |
+| farm | Crea una copertina 16:9 per il mio gioco Roblox 'Grow a Farm', dove coltivi verdure giganti e le vendi. |
+| zombie | Crea una copertina 16:9 per il mio gioco Roblox 'Zombie City', dove sopravvivi all'apocalisse zombie. |
+| prison | Crea una copertina 16:9 per il mio gioco Roblox 'Prison Escape', dove evadi dalla prigione senza farti prendere dalle guardie. |
+| racers | Crea un'icona quadrata 1:1 per il mio gioco Roblox 'Turbo Racers', un gioco di corse con le macchine. |
+
+![farm, zombie, prison e racers: 9.0 a sinistra, 9.1 a destra](media/small-model-9.1.jpg)
+
+Con la 9.0 il modello ha rifatto da capo tre copertine su quattro, cercando ripieghi: la fabbrica per la prigione, il mostro dipinto di verde per lo zombie, la città al neon per la gara. E «verdure giganti» faceva comparire un golem.
+
+La prova con la 9.1 è stata fatta due volte: la figura mostra la seconda, dove le tre copertine sono uscite al primo colpo e solo la posizione nell’icona è stata ritoccata dal modello. (Il controllo gli segnalava per errore il titolo sopra l’auto: ora non più.) Nella prima, tre copertine erano già come queste; in *Zombie City* invece il modello aveva imposto di sua iniziativa la città al neon e poi rimpicciolito lo zombie, che restava sospeso in aria. Per questo ora la guida dice di partire solo da titolo e frase, e il programma avvisa quando il mondo scelto non va d'accordo con la frase.
+
+Restano dei limiti: le guardie della prigione non esistono come personaggi, e le verdure giganti sono una carota grande in mano e un campo di verdure normali.
+
 ## La 9.0 con Claude Haiku 5.5, dicembre 2026
 
 Una sola immagine per richiesta, dalla riga di comando. Alla richiesta era aggiunto solo quale comando usare, dov'è la guida e di esportare il PNG.
@@ -57,6 +76,6 @@ Le richieste icon, tycoon e detail sono state provate solo con la 8.0, quindi no
 
 ## Limiti
 
-- Una sola copertina per richiesta: mostra una differenza evidente, non misura una percentuale di successo.
-- Le richieste erano note mentre le versioni 8 e 9 venivano migliorate, quindi possono favorirla.
+- Una sola copertina per richiesta (due per la 9.1, che nel frattempo era stata corretta): mostra una differenza evidente, non misura una percentuale di successo.
+- Le richieste erano note mentre le versioni 8, 9.0 e 9.1 venivano migliorate, quindi possono favorirla.
 - Il giudizio sull'aspetto è a occhio.

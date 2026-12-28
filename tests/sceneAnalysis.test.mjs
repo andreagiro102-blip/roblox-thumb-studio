@@ -147,3 +147,15 @@ test('a character standing in front of the title is reported and moved behind it
   assert.deepEqual(fixed.scene.layers.map((l) => l.id), ['bg', 'hero', 'title']);
   assert.ok(!codes(analyzeSceneLayout(fixed.scene, live)).includes('TEXT_COVERED'));
 });
+
+test('a title on the bonnet of a car is not a defect, one that hides the car is', () => {
+  const scene = createEmptyScene(512, 512);
+  scene.layers = [
+    createDefaultLayer('creature3d', { id: 'car', creature: 'car', x: 40, y: 200, width: 400, height: 260 }),
+    createDefaultLayer('text', { id: 'title', text: 'GO', x: 60, y: 330, width: 380, height: 120 }),
+  ];
+  const [car, title] = scene.layers;
+  const live = (y, height) => ({ car: measured(car, { x: 40, y: 200, width: 400, height: 260 }), title: measured(title, { x: 60, y, width: 380, height }) });
+  assert.ok(!codes(analyzeSceneLayout(scene, live(330, 120))).includes('TEXT_OVERLAPS_SUBJECT'));
+  assert.ok(codes(analyzeSceneLayout(scene, live(200, 250))).includes('TEXT_OVERLAPS_SUBJECT'));
+});

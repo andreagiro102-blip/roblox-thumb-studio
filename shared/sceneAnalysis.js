@@ -12,6 +12,7 @@
 
 import { isBackdropLayer, isLabelLayer, isSubjectLayer, LABEL_SHAPES, PARTICLE_VFX, moveBelow } from './layerOrder.js';
 import { resolveLayerVisualBounds } from './visualBoundsEstimator.js';
+import { CREATURE_TYPES } from './worldCatalog.js';
 
 function clamp(v, min, max) {
   return Math.max(min, Math.min(max, v));
@@ -692,6 +693,9 @@ export function analyzeSceneLayout(scene, liveVisualBounds = null) {
       }
       // Letters over legs or torso are normal, over the face they are not. The 3D rig tells where the
       // face is; for images the upper part of the subject is the best guess.
+      // A car has no face: a title on its bonnet is fine as long as most of it stays in sight.
+      const faceless = !hero.vb.face && CREATURE_TYPES.find((c) => c.id === hero.layer.creature)?.vehicle;
+      if (faceless && rectIntersect(t.vb, hero.vb) < hero.vb.width * hero.vb.height * 0.6) continue;
       const upperHero = hero.vb.face || {
         x: hero.vb.x + hero.vb.width * 0.1,
         y: hero.vb.y + hero.vb.height * 0.04,
